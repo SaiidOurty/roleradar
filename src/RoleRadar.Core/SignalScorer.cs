@@ -39,6 +39,15 @@ public static class SignalScorer
                     : "Apply once, through one of them, or you may be put forward twice.")));
         }
 
+        var places = cluster.Locations;
+        if (places.Count >= 2)
+        {
+            var shown = string.Join(", ", places.Take(4)) + (places.Count > 4 ? $" and {places.Count - 4} more" : "");
+            flags.Add(new("multi-location", FlagSeverity.Info,
+                $"The same advert is listed under {places.Count} locations ({shown}). It's one job, often remote or hybrid, " +
+                "spread across towns to appear in more searches."));
+        }
+
         var reposts = cluster.RepostCount;
         if (reposts > 0)
         {

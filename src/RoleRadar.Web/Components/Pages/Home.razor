@@ -62,14 +62,14 @@ else
                 <div class="role-main">
                     <h2>@r.Cluster.Title</h2>
                     <div class="role-meta">
-                        <span>@r.Cluster.Location</span>
+                        <span title="@string.Join(", ", r.Cluster.Locations)">@UiFormat.Places(r.Cluster)</span>
                         <span>@SalaryText(r)</span>
                         <span>First seen @UiFormat.Ago(r.Cluster.FirstSeenAt, _now)</span>
                     </div>
                     <div class="role-posters">
                         @if (r.Cluster.Listings.Count > 1)
                         {
-                            <span class="pill">@r.Cluster.Listings.Count adverts · @r.Cluster.Posters.Count advertisers</span>
+                            <span class="pill">@r.Cluster.Listings.Count adverts · @r.Cluster.Posters.Count @(r.Cluster.Posters.Count == 1 ? "advertiser" : "advertisers")</span>
                         }
                         @foreach (var f in r.Signal.Flags.Where(f => f.Severity is FlagSeverity.Warning or FlagSeverity.High).Take(3))
                         {

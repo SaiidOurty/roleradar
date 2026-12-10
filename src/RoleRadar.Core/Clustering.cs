@@ -24,6 +24,12 @@ public sealed class RoleCluster
         Listings.Where(l => l.PosterType == PosterType.Agency).Select(l => Text.PosterKey(l.Company)).Distinct().Count();
 
     public bool HasDirectEmployer => Listings.Any(l => l.PosterType == PosterType.DirectEmployer);
+
+    /// <summary>Distinct places this role is advertised under, representative's first.</summary>
+    public IReadOnlyList<string> Locations =>
+        Listings.Select(l => l.Location.Trim()).Where(l => l.Length > 0)
+                .Prepend(Representative.Location.Trim()).Where(l => l.Length > 0)
+                .DistinctBy(l => Text.Canonicalise(l)).ToList();
     public DateTimeOffset FirstSeenAt => Listings.Min(l => l.FirstSeenAt);
     public DateTimeOffset LastSeenAt => Listings.Max(l => l.LastSeenAt);
 
@@ -138,9 +144,11 @@ public static class DuplicateClusterer
             if (a.Source == b.Source && a.ExternalId == b.ExternalId) return true;
             if (!SeniorityCompatible(seniority[i], seniority[j])) return false;
 
-            // Two different companies hiring directly are two different jobs, however similar.
+            // Two different companies hiring directly are two different jobs, however similar,
+            // unless one advert is a word-for-word copy of the other (group companies cross-posting).
             if (a.PosterType == PosterType.DirectEmployer && b.PosterType == PosterType.DirectEmployer &&
-                posters[i] != posters[j]) return false;
+                posters[i] != posters[j])
+                return Text.Jaccard(shingles[i], shingles[j]) >= options.SameAdvertiserCopyThreshold;
 
             var titleSim = Text.Jaccard(titles[i], titles[j]);
             if (titleSim < options.TitleThreshold) return false;

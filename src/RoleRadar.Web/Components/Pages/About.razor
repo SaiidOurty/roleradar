@@ -16,7 +16,8 @@
     <p>
         Every few hours the app searches the Reed and Adzuna job APIs for .NET, C# and Blazor roles and records
         when each advert was first and last seen. Job boards don't expose that history, and it is what makes
-        reposts visible.
+        reposts visible. Off-topic results (recruitment consultants, CAD technicians, Python or Java roles) are
+        dropped, and postcodes are turned into towns with the open postcodes.io dataset.
     </p>
 
     <h2>2. Group adverts into roles</h2>
@@ -25,6 +26,12 @@
         text is split into word 3-grams. Two adverts are the same role when their titles are similar <em>and</em>
         either their text overlaps, or they share a location and salary band. Groups are built with union-find,
         so if A matches B and B matches C, all three are one role. Junior and senior versions are never merged.
+    </p>
+    <p>
+        Agencies run many different openings under one generic title and template, so adverts from the same
+        advertiser only count as one role when the text is a near-identical copy, and each advertiser's
+        repeated template text is ignored when comparing it with others. When one advert is listed under
+        several towns, the role page says so: it's one job spread out to appear in more searches.
     </p>
 
     <h2>3. Score each role</h2>

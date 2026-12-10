@@ -72,6 +72,25 @@ public class SourceParsingTests
     }
 
     [Fact]
+    public void Postcodes_io_bulk_response_maps_postcodes_to_towns()
+    {
+        const string json = """
+        { "status": 200, "result": [
+            { "query": "M160TT", "result": { "postcode": "M16 0TT", "admin_district": "Trafford", "region": "North West" } },
+            { "query": "EC3R8EE", "result": { "postcode": "EC3R 8EE", "admin_district": "City of London" } },
+            { "query": "HU12AA", "result": { "postcode": "HU1 2AA", "admin_district": "Kingston upon Hull, City of" } },
+            { "query": "ZZ99 9ZZ", "result": null } ] }
+        """;
+
+        var towns = PostcodeTowns.Parse(JsonDocument.Parse(json).RootElement).ToDictionary();
+
+        Assert.Equal(3, towns.Count);
+        Assert.Equal("Kingston upon Hull", towns["HU1 2AA"]);
+        Assert.Equal("Trafford", towns["M16 0TT"]);
+        Assert.Equal("City of London", towns["EC3R 8EE"]);
+    }
+
+    [Fact]
     public void Missing_results_array_yields_nothing() =>
         Assert.Empty(AdzunaJobSource.Parse(JsonDocument.Parse("""{"exception":"AUTH_FAIL"}""").RootElement));
 }

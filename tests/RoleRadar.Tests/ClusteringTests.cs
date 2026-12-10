@@ -47,6 +47,21 @@ public class ClusteringTests
     }
 
     [Fact]
+    public void Group_companies_cross_posting_the_identical_advert_are_one_role()
+    {
+        const string text = "Software Engineer - Mission Management Systems. Leonardo in Yeovil is seeking experienced " +
+                            "software engineers to develop mission systems for helicopters using C# and .NET.";
+        var listings = new[]
+        {
+            Listing("Software Engineer - Mission Management Systems", "Leonardo SpA", PosterType.DirectEmployer, "Yeovil", description: text),
+            Listing("Software Engineer - Mission Management Systems", "Telespazio", PosterType.DirectEmployer, "Yeovil", description: text),
+        };
+
+        var cluster = Assert.Single(DuplicateClusterer.Cluster(listings));
+        Assert.Equal(2, cluster.Posters.Count);
+    }
+
+    [Fact]
     public void Remote_does_not_match_a_named_city_on_title_and_salary_alone()
     {
         var listings = new[]

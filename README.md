@@ -15,7 +15,9 @@ Job hunting in UK tech means seeing the same vacancy again and again. Three agen
 ## Features
 
 - **Duplicate detection.** Titles are normalised ("Snr C# Engineer" ≈ "Senior .NET Developer") and compared with Jaccard similarity. Advert text is compared with word 3-gram shingles. Matches are merged with union-find, and junior and senior roles are never merged.
-- **Repost detection.** When the same advertiser posts the same title in the same place under a new listing ID, it counts as a repost.
+- **Agency-aware grouping.** Agencies post many different jobs under one generic title and template. Same-advertiser adverts only merge when the text is a near-identical copy, and each advertiser's repeated boilerplate is ignored when comparing against others.
+- **Repost detection.** The same advert published again by the same advertiser 7+ days later counts as a repost. Same-day copies in other towns are flagged as one job listed in several locations.
+- **Relevance and places.** Off-topic search results (recruiters, CAD technicians, Python/Java roles) are filtered out, and Reed's postcodes are turned into towns with [postcodes.io](https://postcodes.io).
 - **Salary estimation.** A hidden salary is estimated as the p25–p75 range of comparable disclosed salaries. Each advertiser counts once, and day rates and job-board guesses are excluded.
 - **Signal score.** Each role starts at 75. Every adjustment, such as direct employer, agency-only, multi-agency, reposts, age, hidden salary or scam patterns, is shown with its reason.
 - **Scam checks.** Rule-based detection of WhatsApp-only contact, upfront fees, crypto pay, personal email addresses and pressure tactics.
@@ -40,7 +42,7 @@ src/
   RoleRadar.Infrastructure/  EF Core, job-board clients, ingestion worker, Claude enricher, demo data
   RoleRadar.Web/             Blazor UI + minimal API
 tests/
-  RoleRadar.Tests/           xUnit: 52 tests (algorithms, API parsing, SQLite upsert, prompt building)
+  RoleRadar.Tests/           xUnit: 82 tests (algorithms, API parsing, SQLite upsert, prompt building)
 ```
 
 ## Run it

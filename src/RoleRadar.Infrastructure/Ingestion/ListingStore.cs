@@ -34,6 +34,7 @@ public sealed class ListingStore(RoleRadarDbContext db)
                 current.LastSeenAt = now;
                 current.TimesSeen++;
                 current.Title = l.Title;
+                current.Location = l.Location;
                 current.SalaryMin = l.SalaryMin;
                 current.SalaryMax = l.SalaryMax;
                 current.SalaryIsPredicted = l.SalaryIsPredicted;

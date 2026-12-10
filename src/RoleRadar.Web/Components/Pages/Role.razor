@@ -24,7 +24,7 @@ else
         <div>
             <h1>@c.Title</h1>
             <p class="role-meta">
-                <span>@c.Location</span>
+                <span>@(c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(5)) + (c.Locations.Count > 5 ? $" +{c.Locations.Count - 5}" : "") : UiFormat.Places(c))</span>
                 <span>@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
                 <span>First seen @UiFormat.Ago(c.FirstSeenAt, _now)</span>
                 <span>@(Snapshots.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>

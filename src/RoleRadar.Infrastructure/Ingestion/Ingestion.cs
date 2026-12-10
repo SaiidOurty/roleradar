@@ -54,7 +54,7 @@ public sealed class MarketSnapshotService(IServiceScopeFactory scopes, IOptions<
             var listings = (await db.Listings.AsNoTracking().ToListAsync(ct))
                 .Where(l => l.LastSeenAt >= cutoff)
                 .ToList();
-            _snapshot = MarketAnalyzer.Analyze(listings, now);
+            _snapshot = MarketAnalyzer.Analyze(listings.Where(RelevanceFilter.IsRelevant).ToList(), now);
             return _snapshot;
         }
         finally
@@ -69,6 +69,7 @@ public sealed class MarketSnapshotService(IServiceScopeFactory scopes, IOptions<
 
 public sealed class IngestionService(
     IEnumerable<IJobSource> sources,
+    PostcodeTowns towns,
     ListingStore store,
     RoleRadarDbContext db,
     IOptions<RoleRadarOptions> options,
@@ -93,7 +94,13 @@ public sealed class IngestionService(
                 fetched.AddRange(found);
             }
 
-            var result = await store.UpsertAsync(fetched, clock.GetUtcNow(), ct);
+            var relevant = fetched.Where(RelevanceFilter.IsRelevant).ToList();
+            var dropped = fetched.Except(relevant).Select(l => l.Title).Distinct().ToList();
+            log.LogInformation("Kept {Relevant} of {Fetched} listings as .NET roles; dropped {Dropped} off-topic titles, e.g. {Examples}",
+                relevant.Count, fetched.Count, dropped.Count, string.Join(" | ", dropped.Take(25)));
+            await towns.ResolveAsync(relevant, ct);
+
+            var result = await store.UpsertAsync(relevant, clock.GetUtcNow(), ct);
             run.Fetched = fetched.Count;
             run.Added = result.Added;
             run.Updated = result.Updated;

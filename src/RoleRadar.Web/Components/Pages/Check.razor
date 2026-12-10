@@ -48,7 +48,7 @@
                 @foreach (var (role, similarity) in _matches)
                 {
                     <li>
-                        <a href="/roles/@role.Cluster.Key">@role.Cluster.Title</a>, @role.Cluster.Location
+                        <a href="/roles/@role.Cluster.Key">@role.Cluster.Title</a>, @UiFormat.Places(role.Cluster)
                         · @role.Cluster.Listings.Count @(role.Cluster.Listings.Count == 1 ? "advert" : "adverts") by @string.Join(", ", role.Cluster.Posters.Take(4))
                         <span class="muted small">(@Math.Round(similarity * 100)% similar)</span>
                     </li>

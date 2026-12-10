@@ -44,6 +44,10 @@ public static class UiFormat
 
     public static string Percent(double share) => $"{Math.Round(share * 100):0}%";
 
+    /// <summary>"Leeds" or "Leeds +2" when the same role is listed under several towns.</summary>
+    public static string Places(RoleCluster c) =>
+        c.Locations.Count switch { 0 => "Location not stated", 1 => c.Locations[0], var n => $"{c.Locations[0]} +{n - 1}" };
+
     public static string Poster(PosterType p) => p switch
     {
         PosterType.Agency => "Agency",
