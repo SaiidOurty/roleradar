@@ -39,12 +39,30 @@ public sealed class RoleCluster
         }
     }
 
+    /// <summary>Gap after which the same advertiser publishing the role again counts as a repost.</summary>
+    public static readonly TimeSpan RepostGap = TimeSpan.FromDays(7);
+
     /// <summary>
-    /// Number of times the same advertiser re-published the same title under a new listing id.
+    /// Number of times the same advertiser re-published this role as a new listing at least
+    /// <see cref="RepostGap"/> after its previous posting. Same-day copies (e.g. one advert in
+    /// two cities) are duplicates, not reposts.
     /// </summary>
     public int RepostCount =>
-        Listings.GroupBy(l => (Text.PosterKey(l.Company), string.Join(' ', Text.TitleTokens(l.Title).Order())))
-                .Sum(g => g.Select(l => l.SourceKey).Distinct().Count() - 1);
+        Listings.GroupBy(l => Text.PosterKey(l.Company))
+                .Sum(g =>
+                {
+                    var reposts = 0;
+                    DateTimeOffset? previous = null;
+                    foreach (var posted in g.DistinctBy(l => l.SourceKey).Select(PostedOn).Order())
+                    {
+                        if (previous is { } p && posted - p >= RepostGap) reposts++;
+                        previous = posted;
+                    }
+                    return reposts;
+                });
+
+    private static DateTimeOffset PostedOn(JobListing l) =>
+        l.PostedAt is { } posted && posted < l.FirstSeenAt ? posted : l.FirstSeenAt;
 }
 
 public sealed record ClusterOptions
@@ -57,6 +75,18 @@ public sealed record ClusterOptions
 
     /// <summary>Title similarity strong enough to match on salary + location alone (agencies rewrite the text).</summary>
     public double StrongTitleThreshold { get; init; } = 0.75;
+
+    /// <summary>Title-only matches need at least this many title tokens; ".NET Developer" is too generic.</summary>
+    public int SpecificTitleTokens { get; init; } = 3;
+
+    /// <summary>Raw text similarity for two adverts by the same advertiser to be the same advert.</summary>
+    public double SameAdvertiserCopyThreshold { get; init; } = 0.85;
+
+    /// <summary>
+    /// A shingle an advertiser uses in at least this many of its adverts is treated as its template
+    /// boilerplate and ignored when comparing against other advertisers.
+    /// </summary>
+    public int BoilerplateMinAdverts { get; init; } = 3;
 }
 
 /// <summary>
@@ -72,6 +102,7 @@ public static class DuplicateClusterer
         var titles = listings.Select(l => Text.TitleTokens(l.Title)).ToArray();
         var shingles = listings.Select(l => Text.Shingles(l.Description)).ToArray();
         var posters = listings.Select(l => Text.PosterKey(l.Company)).ToArray();
+        var distinctive = WithoutAdvertiserBoilerplate(shingles, posters, options.BoilerplateMinAdverts);
         var seniority = listings.Select(l => SeniorityClassifier.FromTitle(l.Title)).ToArray();
         var parent = Enumerable.Range(0, n).ToArray();
 
@@ -114,14 +145,42 @@ public static class DuplicateClusterer
             var titleSim = Text.Jaccard(titles[i], titles[j]);
             if (titleSim < options.TitleThreshold) return false;
 
-            // Same advertiser, same title, same place = a repost of the same advert.
-            if (posters[i].Length > 0 && posters[i] == posters[j] && titleSim >= 0.99 && SameLocation(a, b))
-                return true;
+            // One advertiser: agencies run many different openings under one generic title and
+            // template, so only a near-identical copy of the advert is the same role.
+            if (posters[i].Length > 0 && posters[i] == posters[j])
+            {
+                if (a.Source == b.Source)
+                    return Text.Jaccard(shingles[i], shingles[j]) >= options.SameAdvertiserCopyThreshold;
+                // Different job boards clean snippets differently: fall back to title, place and pay.
+                return titleSim >= 0.99 && SameLocation(a, b) && SalariesOverlap(a, b);
+            }
 
-            if (Text.Jaccard(shingles[i], shingles[j]) >= options.DescriptionThreshold) return true;
+            if (Text.Jaccard(distinctive[i], distinctive[j]) >= options.DescriptionThreshold) return true;
 
-            return titleSim >= options.StrongTitleThreshold && SameLocation(a, b) && SalariesOverlap(a, b);
+            return titleSim >= options.StrongTitleThreshold &&
+                   Math.Min(titles[i].Count, titles[j].Count) >= options.SpecificTitleTokens &&
+                   SameLocation(a, b) && SalariesOverlap(a, b);
         }
+    }
+
+    /// <summary>
+    /// Removes each advertiser's template text: shingles it repeats across many of its own adverts.
+    /// What is left is what makes each advert specific (client, product, location).
+    /// </summary>
+    private static IReadOnlySet<string>[] WithoutAdvertiserBoilerplate(IReadOnlySet<string>[] shingles, string[] posters, int minAdverts)
+    {
+        var boilerplate = Enumerable.Range(0, shingles.Length)
+            .Where(i => posters[i].Length > 0)
+            .GroupBy(i => posters[i])
+            .Where(g => g.Count() >= minAdverts)
+            .ToDictionary(
+                g => g.Key,
+                g => g.SelectMany(i => shingles[i]).CountBy(s => s)
+                      .Where(kv => kv.Value >= minAdverts).Select(kv => kv.Key).ToHashSet());
+
+        return shingles.Select((set, i) =>
+                boilerplate.TryGetValue(posters[i], out var common) ? set.Where(s => !common.Contains(s)).ToHashSet() : set)
+            .ToArray();
     }
 
     private static bool SeniorityCompatible(Seniority a, Seniority b) =>

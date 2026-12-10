@@ -88,6 +88,100 @@ public class ClusteringTests
         Assert.Equal(2, cluster.RepostCount);
     }
 
+    private const string AgencyStackBoilerplate =
+        "(Tech stack: .NET 10, ASP.NET Core, C# 14, Azure, Angular, TypeScript, EF Core, RESTful APIs, " +
+        "Microservices, Docker, Kubernetes, CI/CD, Programmer, Full Stack Engineer, Architect) We are pleased to " +
+        "be working with a fantastic client who are looking for talented developers to join their growing team.";
+
+    private static readonly string[] AgencyClients =
+    [
+        "Global record label in Salford rebuilding its royalty statements platform for artists worldwide.",
+        "World class entertainment company in Farnham modernising ticketing and venue booking systems.",
+        "Internet icon in Manchester scaling recommendation services for millions of daily shoppers.",
+        "Insurance market pioneer in the City replacing a legacy claims engine with cloud services.",
+        "Healthcare scale-up in Leeds building patient triage tooling for NHS partner trusts.",
+    ];
+
+    [Fact]
+    public void An_agency_advertising_many_different_jobs_under_one_title_is_not_one_role()
+    {
+        var listings = AgencyClients
+            .Select((client, i) => Listing(".NET Developer", "Noir", location: "EC3R8EE",
+                min: 45_000 + i * 5_000, max: 70_000, description: $"{client} {AgencyStackBoilerplate}", firstSeenDaysAgo: 0))
+            .ToArray();
+
+        var clusters = DuplicateClusterer.Cluster(listings);
+
+        Assert.Equal(AgencyClients.Length, clusters.Count);
+        Assert.All(clusters, c => Assert.Equal(0, c.RepostCount));
+    }
+
+    [Fact]
+    public void Short_client_intros_on_a_long_shared_template_are_still_different_jobs()
+    {
+        string[] intros = ["Leading E-Book Firm - Leicester", "Global Record Label - Salford", "Online Retail Giant - Leeds", "Fintech Unicorn - London"];
+        var template = string.Concat(Enumerable.Repeat(AgencyStackBoilerplate + " ", 3));
+        var listings = intros
+            .Select(intro => Listing(".NET Developer", "Noir", location: "EC3R8EE", description: $".NET Developer - {intro} {template}", firstSeenDaysAgo: 0))
+            .ToArray();
+
+        Assert.Equal(intros.Length, DuplicateClusterer.Cluster(listings).Count);
+    }
+
+    [Fact]
+    public void An_identical_agency_advert_posted_again_weeks_later_is_a_repost()
+    {
+        var text = $".NET Developer - Leading E-Book Firm - Leicester {AgencyStackBoilerplate}";
+        var others = AgencyClients.Select(c => Listing(".NET Developer", "Noir", description: $"{c} {AgencyStackBoilerplate}", firstSeenDaysAgo: 0));
+        var listings = others
+            .Append(Listing(".NET Developer", "Noir", location: "LE11AJ", description: text, firstSeenDaysAgo: 28))
+            .Append(Listing(".NET Developer", "Noir", location: "LE11AJ", description: text, firstSeenDaysAgo: 0))
+            .ToArray();
+
+        var clusters = DuplicateClusterer.Cluster(listings);
+
+        Assert.Equal(AgencyClients.Length + 1, clusters.Count);
+        Assert.Equal(1, clusters.Single(c => c.Listings.Count == 2).RepostCount);
+    }
+
+    [Fact]
+    public void Shared_agency_boilerplate_does_not_link_to_another_agencys_different_job()
+    {
+        var noir = AgencyClients
+            .Select(client => Listing(".NET Developer", "Noir", location: "London", description: $"{client} {AgencyStackBoilerplate}"))
+            .ToList();
+        var other = Listing(".NET Developer", "Bright Talent", location: "London",
+            description: $"Retail bank in Canary Wharf hiring for payments reconciliation services. {AgencyStackBoilerplate}");
+
+        var clusters = DuplicateClusterer.Cluster([.. noir, other]);
+
+        Assert.Equal(noir.Count + 1, clusters.Count);
+    }
+
+    [Fact]
+    public void Generic_titles_from_different_agencies_need_matching_text_not_just_title_and_place()
+    {
+        var listings = new[]
+        {
+            Listing(".NET Developer", "Acme Recruitment", location: "London", description: "Trading platform team at a hedge fund."),
+            Listing(".NET Developer", "Bright Talent", location: "London", description: "Charity donor management system rebuild."),
+        };
+        Assert.Equal(2, DuplicateClusterer.Cluster(listings).Count);
+    }
+
+    [Fact]
+    public void The_same_advert_published_in_two_cities_on_one_day_is_not_a_repost()
+    {
+        var listings = new[]
+        {
+            Listing("Senior .NET Developer", "Acme Recruitment", location: "Leeds", firstSeenDaysAgo: 2),
+            Listing("Senior .NET Developer", "Acme Recruitment", location: "York", firstSeenDaysAgo: 2),
+        };
+
+        var cluster = Assert.Single(DuplicateClusterer.Cluster(listings));
+        Assert.Equal(0, cluster.RepostCount);
+    }
+
     [Fact]
     public void Cluster_key_is_stable_and_uses_the_earliest_listing()
     {
