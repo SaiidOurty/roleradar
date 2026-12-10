@@ -1,0 +1,39 @@
+using JobSignal.Core;
+
+namespace JobSignal.Tests;
+
+internal static class TestData
+{
+    public static readonly DateTimeOffset Now = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
+    private static int _nextId = 1;
+
+    public const string CloudPlatformAd =
+        "Our client, a growing cloud platform business, is looking for a Senior .NET Developer to build " +
+        "ASP.NET Core APIs and Blazor front ends. You will work with Azure, SQL Server and Docker in an agile team, " +
+        "owning features end to end and mentoring junior engineers.";
+
+    public static JobListing Listing(
+        string title = "Senior .NET Developer",
+        string company = "Acme Recruitment",
+        PosterType poster = PosterType.Agency,
+        string location = "Cambridge",
+        decimal? min = 60_000, decimal? max = 70_000,
+        string? description = null,
+        int firstSeenDaysAgo = 3,
+        JobSource source = JobSource.Reed,
+        string? externalId = null) => new()
+    {
+        Source = source,
+        ExternalId = externalId ?? (_nextId++).ToString(),
+        Title = title,
+        Company = company,
+        PosterType = poster,
+        Location = location,
+        SalaryMin = min,
+        SalaryMax = max,
+        Description = description ?? CloudPlatformAd,
+        Url = "https://example.test/job",
+        FirstSeenAt = Now.AddDays(-firstSeenDaysAgo),
+        LastSeenAt = Now,
+    };
+}
