@@ -149,3 +149,27 @@ th { color: var(--muted); font-weight: 600; white-space: nowrap; }
 
 .show-more { display: block; margin: 1rem auto 0; padding: .6rem 1.2rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: inherit; font: inherit; cursor: pointer; }
 .show-more:hover { border-color: currentColor; }
+
+/* Insights, advertisers, status, API pages (restyled in the UI pass) */
+.page-intro { margin-bottom: 1.25rem; max-width: 760px; }
+.page-intro p { color: var(--ink-2); }
+.report td.num, .report th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.warn-text { color: var(--mixed); font-weight: 600; }
+.sort-link, .sort-current { margin-left: .5rem; }
+.bars { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .45rem; }
+.bars li { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr minmax(6rem, auto); gap: .75rem; align-items: center; }
+.bar-track { height: .65rem; background: var(--brand-soft); border-radius: 999px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+.bar-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.timeline { list-style: none; padding: 0; margin: .5rem 0 0; border-left: 2px solid var(--line); }
+.timeline li { position: relative; padding: 0 0 .7rem 1rem; display: flex; gap: .75rem; flex-wrap: wrap; }
+.timeline li::before { content: ""; position: absolute; left: -6px; top: .4rem; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); }
+.timeline li.timeline-repost::before { background: var(--mixed); }
+.timeline li.timeline-lastseen::before { background: var(--muted); }
+.timeline time { min-width: 7rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
+.dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .35rem; }
+.dot.pos { background: var(--good); }
+.dot.info { background: var(--muted); }
+pre { background: var(--brand-soft); padding: .8rem 1rem; border-radius: var(--radius); overflow-x: auto; font-size: .85rem; }
+@media (max-width: 600px) { .bars li { grid-template-columns: 1fr; gap: .2rem; } }

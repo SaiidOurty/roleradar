@@ -1,0 +1,86 @@
+@page "/insights"
+@inject MarketSnapshotService Snapshots
+
+<PageTitle>Market insights · RoleRadar</PageTitle>
+
+<section class="page-intro">
+    <h1>The UK .NET market right now</h1>
+    <p>
+        Counted per role, not per advert, so a job advertised by six agencies counts once.
+        Skills come from advert titles and the short snippets the job boards share, so real demand is higher than shown.
+    </p>
+</section>
+
+@if (_live is null)
+{
+    <p class="muted">Analysing adverts…</p>
+}
+else
+{
+    <section class="card">
+        <h2>Skills in demand</h2>
+        <p class="muted small">Share of the @_live.Count live roles that mention each skill.</p>
+        @if (_skills!.Count == 0) { <p class="muted">No skills found yet.</p> }
+        <ul class="bars">
+            @foreach (var s in _skills)
+            {
+                <li>
+                    <span class="bar-label">@s.Skill</span>
+                    <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth(s.Share, _skills[0].Share)"></span></span>
+                    <span class="bar-value">@UiFormat.Percent(s.Share) <span class="muted">(@s.Roles)</span></span>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <section class="card">
+        <h2>Pay by seniority</h2>
+        <p class="muted small">Advertised salaries of live roles (midpoint of each role's range; day rates excluded).</p>
+        <SalaryTable Buckets="_bySeniority" Heading="Level" />
+    </section>
+
+    <section class="card">
+        <h2>Pay by town</h2>
+        <p class="muted small">Towns with at least three salaried live roles. Roles listed under many towns are left out.</p>
+        <SalaryTable Buckets="_byPlace" Heading="Town" />
+    </section>
+
+    <section class="card">
+        <h2>Median advertised pay by month</h2>
+        <p class="muted small">All roles first seen in each month, live or not. Grows as RoleRadar collects history.</p>
+        @if (_byMonth!.Count == 0) { <p class="muted">Not enough salaried roles yet.</p> }
+        else
+        {
+            <ul class="bars">
+                @foreach (var m in _byMonth)
+                {
+                    <li>
+                        <span class="bar-label">@m.Month.ToString("MMM yyyy")</span>
+                        <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth((double)m.Median, (double)_byMonth.Max(x => x.Median))"></span></span>
+                        <span class="bar-value">@UiFormat.Money(m.Median) <span class="muted">(@m.Roles roles)</span></span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<RoleView>? _live;
+    private IReadOnlyList<SkillCount>? _skills;
+    private IReadOnlyList<SalaryBucket>? _bySeniority, _byPlace;
+    private IReadOnlyList<MonthlySalary>? _byMonth;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var snapshot = await Snapshots.GetAsync();
+        _live = snapshot.Roles.Where(r => Snapshots.IsLive(r.Cluster)).ToList();
+        _skills = Insights.Skills(_live);
+        _bySeniority = Insights.SalaryBySeniority(_live);
+        _byPlace = Insights.SalaryByPlace(_live);
+        _byMonth = Insights.SalaryByMonth(snapshot.Roles);
+    }
+
+    private static string BarWidth(double value, double max) =>
+        max <= 0 ? "0%" : $"{Math.Round(value / max * 100, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";
+}

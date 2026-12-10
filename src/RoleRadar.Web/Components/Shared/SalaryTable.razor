@@ -1,0 +1,31 @@
+@if (Buckets.Count == 0)
+{
+    <p class="muted">Not enough salaried roles yet.</p>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="report">
+            <thead>
+                <tr><th>@Heading</th><th class="num">Roles</th><th class="num">Lower quarter</th><th class="num">Median</th><th class="num">Upper quarter</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var b in Buckets)
+                {
+                    <tr>
+                        <td>@b.Label</td>
+                        <td class="num">@b.Roles</td>
+                        <td class="num">@UiFormat.Money(b.P25)</td>
+                        <td class="num"><strong>@UiFormat.Money(b.Median)</strong></td>
+                        <td class="num">@UiFormat.Money(b.P75)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SalaryBucket> Buckets { get; set; } = [];
+    [Parameter] public string Heading { get; set; } = "";
+}

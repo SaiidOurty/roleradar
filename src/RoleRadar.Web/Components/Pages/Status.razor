@@ -1,0 +1,89 @@
+@page "/status"
+@using Microsoft.EntityFrameworkCore
+@using RoleRadar.Infrastructure.Sources
+@inject MarketSnapshotService Snapshots
+@inject RoleRadarDbContext Db
+@inject IEnumerable<IJobSource> Sources
+@inject RoleEnricher Enricher
+@inject TimeProvider Clock
+
+<PageTitle>Status · RoleRadar</PageTitle>
+
+<section class="page-intro">
+    <h1>Status</h1>
+    <p>What RoleRadar is doing behind the scenes: which job boards it reads, when it last fetched adverts, and how fresh the analysis is.</p>
+</section>
+
+@if (_snapshot is null)
+{
+    <p class="muted">Loading…</p>
+}
+else
+{
+    <section class="stats">
+        <div class="stat"><span class="stat-value">@_listings</span><span class="stat-label">adverts stored</span></div>
+        <div class="stat"><span class="stat-value">@_snapshot.Stats.UniqueRoles</span><span class="stat-label">roles in the analysis</span></div>
+        <div class="stat"><span class="stat-value">@UiFormat.Ago(_snapshot.GeneratedAt, _now)</span><span class="stat-label">analysis last run (@_snapshot.GeneratedAt.ToString("HH:mm") UTC)</span></div>
+        <div class="stat"><span class="stat-value">@_insights</span><span class="stat-label">AI role explanations cached</span></div>
+    </section>
+
+    <section class="card">
+        <h2>Sources</h2>
+        <ul class="plain">
+            @foreach (var s in Sources)
+            {
+                <li><span class="dot @(s.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> @s.Source: @(s.IsConfigured ? "connected" : "not configured")</li>
+            }
+            <li><span class="dot @(Enricher.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Claude (role explanations): @(Enricher.IsConfigured ? "connected" : "not configured")</li>
+        </ul>
+    </section>
+
+    <section class="card">
+        <h2>Recent fetches</h2>
+        @if (_runs!.Count == 0)
+        {
+            <p class="muted">No fetches yet@(Sources.Any(s => s.IsConfigured) ? "." : ": no job board is configured, so the site shows demo data.")</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="report">
+                    <thead><tr><th>Started (UTC)</th><th class="num">Took</th><th>Sources</th><th class="num">Fetched</th><th class="num">New</th><th class="num">Seen again</th><th>Result</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in _runs)
+                        {
+                            <tr>
+                                <td>@r.StartedAt.ToString("d MMM HH:mm")</td>
+                                <td class="num">@(r.FinishedAt is { } f ? $"{(f - r.StartedAt).TotalSeconds:0}s" : "running")</td>
+                                <td>@r.Sources</td>
+                                <td class="num">@r.Fetched</td>
+                                <td class="num">@r.Added</td>
+                                <td class="num">@r.Updated</td>
+                                <td>@(r.Error is null ? "OK" : "Failed")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <p class="muted small">Health check: <a href="/health">/health</a> · API: <a href="/api-docs">documentation</a></p>
+}
+
+@code {
+    private MarketSnapshot? _snapshot;
+    private List<IngestionRun>? _runs;
+    private int _listings, _insights;
+    private DateTimeOffset _now;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _now = Clock.GetUtcNow();
+        _snapshot = await Snapshots.GetAsync();
+        _listings = await Db.Listings.CountAsync();
+        _insights = await Db.RoleInsights.CountAsync();
+        // Ids increase with time, so ordering by id avoids DateTimeOffset ordering, which SQLite can't translate.
+        _runs = await Db.IngestionRuns.AsNoTracking().OrderByDescending(r => r.Id).Take(12).ToListAsync();
+    }
+}

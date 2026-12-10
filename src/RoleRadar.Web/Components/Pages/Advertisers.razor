@@ -1,0 +1,89 @@
+@page "/advertisers"
+@inject MarketSnapshotService Snapshots
+
+<PageTitle>Advertisers · RoleRadar</PageTitle>
+
+<section class="page-intro">
+    <h1>Advertiser report cards</h1>
+    <p>
+        How each recruiter and employer behaves across every role RoleRadar has tracked in the last
+        @Options.HistoryDays days: how often they re-post the same job as new, how often other advertisers
+        are chasing the same role, and how often they hide the salary.
+    </p>
+</section>
+
+@if (_reports is null)
+{
+    <p class="muted">Analysing adverts…</p>
+}
+else if (_reports.Count == 0)
+{
+    <p class="muted">No advertisers with @MinAdverts or more adverts yet.</p>
+}
+else
+{
+    <p class="muted result-count">@_reports.Count advertisers with @MinAdverts or more adverts. Sort by:
+        @foreach (var (key, label) in SortOptions)
+        {
+            @if (key == SortKey) { <strong class="sort-current">@label</strong> }
+            else { <a class="sort-link" href="/advertisers?sort=@key">@label</a> }
+        }
+    </p>
+
+    <div class="table-wrap">
+        <table class="report">
+            <thead>
+                <tr>
+                    <th>Advertiser</th><th>Type</th><th class="num">Adverts</th><th class="num">Roles</th>
+                    <th class="num" title="Roles it re-posted as new at least a week later">Re-post rate</th>
+                    <th class="num" title="Roles other advertisers were also advertising">Shared roles</th>
+                    <th class="num">Salary hidden</th><th class="num">Average score</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in Sorted)
+                {
+                    <tr>
+                        <td>@a.Name</td>
+                        <td>@UiFormat.Poster(a.Type)</td>
+                        <td class="num">@a.Adverts</td>
+                        <td class="num">@a.Roles</td>
+                        <td class="num @(a.RepostRate >= 0.25 ? "warn-text" : "")">@UiFormat.Percent(a.RepostRate)</td>
+                        <td class="num">@UiFormat.Percent(a.SharedRate)</td>
+                        <td class="num @(a.HiddenSalaryShare >= 0.5 ? "warn-text" : "")">@UiFormat.Percent(a.HiddenSalaryShare)</td>
+                        <td class="num">@a.AverageScore</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="muted small">
+        Advertisers are matched by name, so one company trading under two names appears twice.
+        A high re-post rate isn't proof of a fake job, but it often means the role is hard to fill or not really open.
+    </p>
+}
+
+@code {
+    private const int MinAdverts = 2;
+    private static readonly (string Key, string Label)[] SortOptions =
+        [("adverts", "most adverts"), ("reposts", "re-post rate"), ("hidden", "salary hidden"), ("score", "average score")];
+
+    [SupplyParameterFromQuery(Name = "sort")] private string? Sort { get; set; }
+    [Inject] private Microsoft.Extensions.Options.IOptions<RoleRadarOptions> OptionsAccessor { get; set; } = default!;
+
+    private RoleRadarOptions Options => OptionsAccessor.Value;
+    private IReadOnlyList<AdvertiserReport>? _reports;
+
+    private string SortKey => SortOptions.Any(o => o.Key == Sort) ? Sort! : "adverts";
+
+    private IEnumerable<AdvertiserReport> Sorted => SortKey switch
+    {
+        "reposts" => _reports!.OrderByDescending(a => a.RepostRate).ThenByDescending(a => a.Roles),
+        "hidden" => _reports!.OrderByDescending(a => a.HiddenSalaryShare).ThenByDescending(a => a.Adverts),
+        "score" => _reports!.OrderByDescending(a => a.AverageScore).ThenByDescending(a => a.Adverts),
+        _ => _reports!,
+    };
+
+    protected override async Task OnInitializedAsync() =>
+        _reports = Insights.Advertisers((await Snapshots.GetAsync()).Roles, MinAdverts);
+}

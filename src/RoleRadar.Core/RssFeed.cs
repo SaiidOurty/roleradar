@@ -1,0 +1,56 @@
+using System.Globalization;
+using System.Xml.Linq;
+
+namespace RoleRadar.Core;
+
+/// <summary>RSS 2.0 feed of roles, newest first, so a saved search works as an alert in any feed reader.</summary>
+public static class RssFeed
+{
+    public const int MaxItems = 50;
+
+    public static XDocument Build(IEnumerable<RoleView> roles, Uri siteRoot, RoleQuery query, DateTimeOffset now)
+    {
+        var self = new UriBuilder(new Uri(siteRoot, "feed.xml")) { Query = QueryString(query) }.Uri;
+        var title = string.IsNullOrWhiteSpace(query.Q) ? "RoleRadar: new .NET roles" : $"RoleRadar: new roles matching “{query.Q.Trim()}”";
+        if (query.MinScore is > 0) title += $", score {query.MinScore}+";
+
+        var items = query.Apply(roles)
+            .OrderByDescending(r => r.Cluster.FirstSeenAt)
+            .Take(MaxItems)
+            .Select(r =>
+            {
+                var link = new Uri(siteRoot, $"roles/{Uri.EscapeDataString(r.Cluster.Key)}").AbsoluteUri;
+                var c = r.Cluster;
+                var salary = c.DisclosedSalary is { } d ? $"£{d.Min:N0}–£{d.Max:N0}"
+                    : r.EstimatedSalary is { } e ? $"around £{e.P25:N0}–£{e.P75:N0} (estimated)" : "salary not stated";
+                var summary = $"{c.Location} · {salary} · {c.Listings.Count} advert(s) from {c.Posters.Count} advertiser(s) · " +
+                              $"signal score {r.Signal.Score}/100";
+                return new XElement("item",
+                    new XElement("title", $"{c.Title} ({r.Signal.Score})"),
+                    new XElement("link", link),
+                    new XElement("guid", new XAttribute("isPermaLink", "true"), link),
+                    new XElement("pubDate", c.FirstSeenAt.ToString("r", CultureInfo.InvariantCulture)),
+                    new XElement("description", summary));
+            });
+
+        return new XDocument(new XDeclaration("1.0", "utf-8", null),
+            new XElement("rss", new XAttribute("version", "2.0"),
+                new XElement("channel",
+                    new XElement("title", title),
+                    new XElement("link", siteRoot.AbsoluteUri),
+                    new XElement("description", "De-duplicated UK .NET roles with a signal score for how likely each is to be real and open."),
+                    new XElement("language", "en-gb"),
+                    new XElement("lastBuildDate", now.ToString("r", CultureInfo.InvariantCulture)),
+                    new XElement("ttl", 360),
+                    new XElement("generator", self.AbsoluteUri),
+                    items)));
+    }
+
+    private static string QueryString(RoleQuery q)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(q.Q)) parts.Add($"q={Uri.EscapeDataString(q.Q.Trim())}");
+        if (q.MinScore is > 0) parts.Add($"minScore={q.MinScore}");
+        return string.Join('&', parts);
+    }
+}

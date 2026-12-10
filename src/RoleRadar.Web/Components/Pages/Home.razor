@@ -53,7 +53,7 @@ else
         <label class="check"><input type="checkbox" @bind="_liveOnly" @bind:after="ApplyFilters" /> Live roles only</label>
     </section>
 
-    <p class="muted result-count" aria-live="polite">@_visible.Count @(_visible.Count == 1 ? "role" : "roles")</p>
+    <p class="muted result-count" aria-live="polite">@_visible.Count @(_visible.Count == 1 ? "role" : "roles") · <a href="@FeedUrl" data-enhance-nav="false" title="Get new roles matching this search in any RSS reader">RSS for this search</a></p>
 
     <div class="roles">
         @foreach (var r in _visible.Take(_shown))
@@ -129,6 +129,8 @@ else
         _shown = PageSize;
         _visible = Filter().ToList();
     }
+
+    private string FeedUrl => string.IsNullOrWhiteSpace(_query) ? "/feed.xml" : $"/feed.xml?q={Uri.EscapeDataString(_query.Trim())}";
 
     private IEnumerable<RoleView> Filter()
     {

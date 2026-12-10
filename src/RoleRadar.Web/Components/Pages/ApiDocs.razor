@@ -1,0 +1,63 @@
+@page "/api-docs"
+
+<PageTitle>API · RoleRadar</PageTitle>
+
+<section class="page-intro">
+    <h1>Public API</h1>
+    <p>
+        Free, read-only JSON. No key needed. Limited to 60 requests a minute per IP address; responses are cached for a minute.
+        The machine-readable OpenAPI description is at <a href="/openapi/v1.json" data-enhance-nav="false">/openapi/v1.json</a>.
+    </p>
+</section>
+
+<section class="card">
+    <h2><code>GET /api/stats</code></h2>
+    <p>Market-wide numbers for the adverts tracked in the history window.</p>
+    <pre><code>@StatsExample</code></pre>
+    <p><a href="/api/stats" data-enhance-nav="false">Try it</a></p>
+</section>
+
+<section class="card">
+    <h2><code>GET /api/roles</code></h2>
+    <p>Live, de-duplicated roles. Each role groups every advert for the same job.</p>
+    <div class="table-wrap">
+        <table class="report">
+            <thead><tr><th>Parameter</th><th>Type</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td><code>minScore</code></td><td>integer 0–100</td><td>Only roles with at least this signal score.</td></tr>
+                <tr><td><code>q</code></td><td>text</td><td>Only roles whose title contains this text.</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <pre><code>@RolesExample</code></pre>
+    <p><a href="/api/roles?minScore=70" data-enhance-nav="false">Try it: roles scoring 70 or more</a></p>
+</section>
+
+<section class="card">
+    <h2><code>GET /feed.xml</code></h2>
+    <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>q</code> and <code>minScore</code> parameters, e.g.
+        <a href="/feed.xml?q=blazor" data-enhance-nav="false">/feed.xml?q=blazor</a>.</p>
+</section>
+
+@code {
+    private const string StatsExample =
+        """
+        {
+          "totalListings": 285, "uniqueRoles": 205,
+          "duplicateShare": 0.28, "agencyShare": 0.8, "hiddenSalaryShare": 0.22,
+          "repostedRoles": 4, "multiAgencyRoles": 19
+        }
+        """;
+
+    private const string RolesExample =
+        """
+        [{
+          "id": "reed-57623284", "title": ".NET Developer", "location": "Leeds", "locations": ["Leeds"],
+          "seniority": "Unknown", "adverts": 3, "posters": ["Agency A", "Agency B", "Employer C"],
+          "agencies": 2, "reposts": 0,
+          "salary": { "min": 45000, "max": 55000, "estimated": false },
+          "firstSeen": "2026-12-04T09:00:00+00:00", "lastSeen": "2026-12-10T09:00:00+00:00",
+          "score": 80, "verdict": "LikelyReal", "flags": ["direct-employer", "multi-agency"]
+        }]
+        """;
+}

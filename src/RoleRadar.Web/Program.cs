@@ -70,6 +70,17 @@ api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, C
     })
     .WithSummary("Live roles, best signal first. Filter by minimum score (0-100) and a title search.");
 
+// RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
+app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, int? minScore, string? q, CancellationToken ct) =>
+    {
+        var snapshot = await s.GetAsync(ct);
+        var root = new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/");
+        var feed = RssFeed.Build(snapshot.Roles.Where(r => s.IsLive(r.Cluster)), root,
+            new RoleQuery(minScore, q is { Length: > 100 } ? q[..100] : q), clock.GetUtcNow());
+        return Results.Text(feed.Declaration + Environment.NewLine + feed.ToString(), "application/rss+xml; charset=utf-8");
+    })
+    .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();
+
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.Run();

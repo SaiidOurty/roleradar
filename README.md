@@ -22,8 +22,19 @@ Job hunting in UK tech means seeing the same vacancy again and again. Three agen
 - **Signal score.** Each role starts at 75. Every adjustment, such as direct employer, agency-only, multi-agency, reposts, age, hidden salary or scam patterns, is shown with its reason.
 - **Scam checks.** Rule-based detection of WhatsApp-only contact, upfront fees, crypto pay, personal email addresses and pressure tactics.
 - **Check an advert.** Paste any advert, including from LinkedIn or Indeed, to run the scam checks and find the same role among the tracked adverts.
-- **AI explanation (optional).** Claude reads a role's adverts and returns structured JSON with the likely employer behind agency adverts, sector, real stack and what to check. Advert text is treated as untrusted input, and results are cached per role.
-- **JSON API.** `GET /api/stats` and `GET /api/roles?minScore=70&q=blazor`.
+- **Role timeline.** Each role shows its history: first advert, each further advertiser, reposts and when it was last seen.
+- **Advertiser report cards.** Per recruiter or employer: adverts, roles, re-post rate, how often other advertisers chase the same role, and how often the salary is hidden.
+- **Market insights.** Skills in demand across live roles, pay by seniority and town (quartiles), and median advertised pay by month, counted per role rather than per advert.
+- **AI explanation (optional).** Claude reads a role's adverts and returns structured JSON with the likely employer behind agency adverts, sector, real stack and what to check. Advert text is treated as untrusted input, results are cached per role, and daily and hourly caps limit spend.
+- **JSON API and RSS.** `GET /api/stats`, `GET /api/roles?minScore=70&q=blazor` and `GET /feed.xml?q=blazor`, described at `/openapi/v1.json` and `/api-docs`. Rate limited and cached.
+- **Status page.** `/status` shows connected sources, recent fetches and how fresh the analysis is.
+
+## Security and performance
+
+- Strict Content-Security-Policy and other hardening headers, HSTS, per-IP API rate limiting, only `http(s)` links accepted from job boards, input limits, and data-protection keys stored in the database.
+- EF Core migrations, with automatic baselining of a database created before migrations existed.
+- The analysis is served from memory and rebuilt in the background after each fetch, so pages never wait for it. Pairwise similarity runs on sorted integer token ids: 3,000 adverts are analysed in under a second.
+- Dependabot and a vulnerable-package check in CI.
 
 ## Stack
 
@@ -42,7 +53,7 @@ src/
   RoleRadar.Infrastructure/  EF Core, job-board clients, ingestion worker, Claude enricher, demo data
   RoleRadar.Web/             Blazor UI + minimal API
 tests/
-  RoleRadar.Tests/           xUnit: 101 tests (algorithms, API parsing, SQLite upsert, prompt building)
+  RoleRadar.Tests/           xUnit: 108 tests (algorithms, API parsing, SQLite upsert, prompt building)
 ```
 
 ## Run it
