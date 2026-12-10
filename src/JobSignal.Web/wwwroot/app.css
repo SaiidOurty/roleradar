@@ -103,11 +103,16 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-2); o
 .big { font-size: 1.6rem; font-weight: 700; margin: .25rem 0; }
 
 .flags { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .45rem; }
-.flags li { padding: .5rem .75rem; border-radius: 8px; border-left: 4px solid; font-size: .95rem; }
-.flags li.pos { background: var(--good-bg); border-color: var(--good); }
-.flags li.info { background: var(--info-bg); border-color: var(--info); }
-.flags li.warn { background: var(--mixed-bg); border-color: #ca8a04; }
-.flags li.high { background: var(--bad-bg); border-color: var(--bad); }
+.flags li { display: flex; gap: .6rem; align-items: baseline; padding: .5rem .75rem; border-radius: 8px; font-size: .95rem; }
+.flags li::before { content: ""; flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; transform: translateY(-.05rem); }
+.flags li.pos { background: var(--good-bg); }
+.flags li.pos::before { background: var(--good); }
+.flags li.info { background: var(--info-bg); }
+.flags li.info::before { background: var(--info); }
+.flags li.warn { background: var(--mixed-bg); }
+.flags li.warn::before { background: #ca8a04; }
+.flags li.high { background: var(--bad-bg); }
+.flags li.high::before { background: var(--bad); }
 
 .ai { border-color: #99f6e4; background: linear-gradient(180deg, #f0fdfa, #fff 60%); }
 .ai-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
