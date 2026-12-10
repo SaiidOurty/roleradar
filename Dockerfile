@@ -11,7 +11,9 @@ COPY src/RoleRadar.Web/RoleRadar.Web.csproj src/RoleRadar.Web/
 RUN dotnet restore src/RoleRadar.Web/RoleRadar.Web.csproj
 
 COPY src/ src/
-RUN dotnet publish src/RoleRadar.Web/RoleRadar.Web.csproj -c Release -o /app --no-restore
+# No --no-restore: publish needs its own restore pass to pull the Blazor framework
+# assets package (blazor.web.js); without it the interactive UI never starts.
+RUN dotnet publish src/RoleRadar.Web/RoleRadar.Web.csproj -c Release -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
