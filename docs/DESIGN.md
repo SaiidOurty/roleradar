@@ -65,5 +65,5 @@ Footer keeps the owner's portfolio credit (personal project, not a Scentro site)
 - Role hero tint and Ping pose follow the verdict: mint/cheer, butter/think, peach/oops. Check results react the same way.
 - Phone tab bar below 900 px with a raised Check scope; header links collapse into it.
 - Reduced motion turns every animation and transition off, including the Blazor reconnect modal.
-- Font: Onest is declared but the files are not added yet, so the system sans fallback is used until they are.
+- Font: Onest variable (Latin, 33 KB, SIL OFL) self-hosted in `wwwroot/fonts` with its licence, preloaded in `App.razor`.
 - Credit: the footer keeps "A portfolio project by Saïd Ourty" by owner decision, instead of the Scentro credit.
