@@ -14,7 +14,7 @@
     <p>What RoleRadar is doing behind the scenes: which job boards it reads, when it last fetched adverts, and how fresh the analysis is.</p>
 </section>
 
-@if (_snapshot is null)
+@if (_snapshot is null || _runs is null)
 {
     <p class="muted">Loading…</p>
 }
@@ -40,7 +40,7 @@ else
 
     <section class="card">
         <h2>Recent fetches</h2>
-        @if (_runs!.Count == 0)
+        @if (_runs.Count == 0)
         {
             <p class="muted">No fetches yet@(Sources.Any(s => s.IsConfigured) ? "." : ": no job board is configured, so the site shows demo data.")</p>
         }
