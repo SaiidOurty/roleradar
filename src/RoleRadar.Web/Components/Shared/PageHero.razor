@@ -1,0 +1,30 @@
+@* Shared hero for inner pages: title, one sentence, Ping in a fitting pose on a halo, closed by the seam. *@
+<section class="page-hero tint-@Tint">
+    <div class="wrap page-hero__grid">
+        <div>
+            @Before
+            <h1>@Title</h1>
+            @if (Lead is not null) { <p class="lead">@Lead</p> }
+            @ChildContent
+        </div>
+        @if (Side is not null)
+        {
+            <div class="page-hero__side">@Side</div>
+        }
+        else
+        {
+            <div class="page-hero__art halo"><Ping Pose="Pose" Size="170" /></div>
+        }
+    </div>
+    <Seam />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Lead { get; set; }
+    [Parameter] public PingPose Pose { get; set; } = PingPose.Happy;
+    [Parameter] public string Tint { get; set; } = "lagoon";
+    [Parameter] public RenderFragment? Before { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Side { get; set; }
+}

@@ -1,0 +1,8 @@
+@* Ping, the one character. Decorative by default; pass Title when the pose carries meaning. *@
+@((MarkupString)PingArt.Svg(Pose, Size, Title))
+
+@code {
+    [Parameter] public PingPose Pose { get; set; } = PingPose.Happy;
+    [Parameter] public int Size { get; set; } = 200;
+    [Parameter] public string? Title { get; set; }
+}

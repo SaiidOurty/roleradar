@@ -6,152 +6,159 @@
 
 @if (_role is null)
 {
-    <PageTitle>Role not found · RoleRadar</PageTitle>
+    <PageTitle>Role not found · Role Radar</PageTitle>
     @if (_loaded)
     {
-        <h1>Role not found</h1>
-        <p>This role may have closed and dropped out of the history window. <a href="/">Back to all roles</a>.</p>
+        <PageHero Title="This role has left the radar" Pose="PingPose.Oops" Tint="peach"
+                  Lead="It may have closed and dropped out of the history window, or the link is mistyped.">
+            <div class="actions"><a class="btn" href="/">See live roles</a></div>
+        </PageHero>
     }
 }
 else
 {
     var c = _role.Cluster;
-    <PageTitle>@c.Title · RoleRadar</PageTitle>
+    <PageTitle>@c.Title · Role Radar</PageTitle>
 
-    <a class="back" href="/">← All roles</a>
+    <PageHero Title="@c.Title" Tint="@HeroTint">
+        <Before><a class="back" href="/"><Icon Name="back" Size="18" />All roles</a></Before>
+        <ChildContent>
+            <div class="role-hero__meta">
+                <span class="chip chip--white"><Icon Name="pin" Size="16" />@(c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(4)) + (c.Locations.Count > 4 ? $" +{c.Locations.Count - 4}" : "") : UiFormat.Places(c))</span>
+                <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
+                <span class="chip chip--white"><Icon Name="clock" Size="16" />First seen @UiFormat.Ago(c.FirstSeenAt, _now)</span>
+                <span class="chip chip--white">@(Snapshots.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
+            </div>
+        </ChildContent>
+        <Side>
+            <div class="role-hero__side">
+                <ScoreBadge Signal="_role.Signal" Large="true" />
+                <Ping Pose="HeroPose" Size="132" Title="@($"Ping: {UiFormat.VerdictLabel(_role.Signal.Verdict).ToLowerInvariant()}")" />
+            </div>
+        </Side>
+    </PageHero>
 
-    <section class="role-header">
-        <div>
-            <h1>@c.Title</h1>
-            <p class="role-meta">
-                <span>@(c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(5)) + (c.Locations.Count > 5 ? $" +{c.Locations.Count - 5}" : "") : UiFormat.Places(c))</span>
-                <span>@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
-                <span>First seen @UiFormat.Ago(c.FirstSeenAt, _now)</span>
-                <span>@(Snapshots.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
-            </p>
-        </div>
-        <ScoreBadge Signal="_role.Signal" Large="true" />
-    </section>
+    <div class="wrap section--tight">
+        <div class="grid-2">
+            <section class="card">
+                <h2>Why this score</h2>
+                <ul class="flags">
+                    @foreach (var f in _role.Signal.Flags)
+                    {
+                        <li class="@UiFormat.SeverityClass(f.Severity)">@f.Message</li>
+                    }
+                </ul>
+            </section>
 
-    <div class="grid-2">
-        <section class="card">
-            <h2>Why this score</h2>
-            <ul class="flags">
-                @foreach (var f in _role.Signal.Flags)
+            <section class="card">
+                <h2>Salary</h2>
+                @if (c.DisclosedSalary is not null)
                 {
-                    <li class="@UiFormat.SeverityClass(f.Severity)">@f.Message</li>
+                    <p class="big">@UiFormat.Salary(_role)</p>
+                    <p class="muted">Stated in at least one advert for this role.</p>
                 }
-            </ul>
-        </section>
+                else if (_role.EstimatedSalary is { } e)
+                {
+                    <p class="big">@UiFormat.Money(e.P25) to @UiFormat.Money(e.P75)</p>
+                    <p class="muted">
+                        Estimated. No advert states a salary, so this is the middle half of @e.SampleSize similar adverts
+                        that do (median @UiFormat.Money(e.Median)). Day rates and job-board guesses are left out.
+                    </p>
+                }
+                else
+                {
+                    <p class="big">Not stated</p>
+                    <p class="muted">Not enough similar adverts with a salary to estimate it.</p>
+                }
+            </section>
+        </div>
 
-        <section class="card">
-            <h2>Salary</h2>
-            @if (c.DisclosedSalary is { } d)
+        <section class="card card--lilac">
+            <div class="ai-head">
+                <h2>What is this job really?</h2>
+                <span class="chip chip--white">AI analysis by Claude</span>
+            </div>
+            @if (_insight is { } i)
             {
-                <p class="big">@UiFormat.Salary(_role)</p>
-                <p class="muted">Stated in at least one advert for this role.</p>
+                <p>@i.Summary</p>
+                <dl class="facts">
+                    <dt>Likely employer</dt><dd>@i.LikelyEndClient</dd>
+                    <dt>Sector</dt><dd>@i.Sector</dd>
+                    <dt>Tech stack</dt><dd>@i.TechStack</dd>
+                    <dt>Seniority</dt><dd>@i.Seniority</dd>
+                </dl>
+                @if (!string.IsNullOrWhiteSpace(i.Concerns))
+                {
+                    <h3>Things to check before applying</h3>
+                    <ul>
+                        @foreach (var line in i.Concerns.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            <li>@line</li>
+                        }
+                    </ul>
+                }
+                <p class="muted small">Generated @UiFormat.Ago(i.GeneratedAt, _now) by @i.Model. AI can be wrong, so check the adverts too.</p>
             }
-            else if (_role.EstimatedSalary is { } e)
+            else if (!Enricher.IsConfigured)
             {
-                <p class="big">@UiFormat.Money(e.P25) – @UiFormat.Money(e.P75)</p>
-                <p class="muted">
-                    Estimated. No advert states a salary, so this is the middle half of @e.SampleSize similar adverts
-                    that do (median @UiFormat.Money(e.Median)). Day rates and job-board guesses are excluded.
-                </p>
+                <p class="muted">When a Claude API key is added, Ping can read the adverts and name the likely employer, the real stack and anything to check.</p>
             }
             else
             {
-                <p class="big">Not stated</p>
-                <p class="muted">Not enough similar adverts with a salary to estimate it.</p>
+                <p>Claude reads the adverts for this role and explains who is probably hiring, the real stack, and what to check.</p>
+                <button class="btn" disabled="@_busy" @onclick="EnrichAsync">@(_busy ? "Reading the adverts…" : "Explain this role")</button>
+                @if (_error is not null) { <p class="error" role="alert">@_error</p> }
             }
         </section>
+
+        <section class="card">
+            <h2>Timeline</h2>
+            <ol class="timeline">
+                @foreach (var e in Insights.Timeline(c))
+                {
+                    <li class="timeline-@e.Kind.ToString().ToLowerInvariant()">
+                        <time datetime="@e.At.ToString("yyyy-MM-dd")">@e.At.ToString("d MMM yyyy")</time>
+                        <span>@e.Detail@(e.Kind == TimelineEventKind.Repost ? $" by {e.Advertiser}" : "")</span>
+                    </li>
+                }
+            </ol>
+        </section>
+
+        <section class="card">
+            <h2>@c.Listings.Count @(c.Listings.Count == 1 ? "advert" : "adverts") for this role</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Advertiser</th><th>Type</th><th>Title as advertised</th><th>Town</th><th>Salary</th><th>First seen</th><th>Last seen</th><th>Source</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in c.Listings.OrderBy(l => l.FirstSeenAt))
+                        {
+                            <tr>
+                                <td>@l.Company</td>
+                                <td>@UiFormat.Poster(l.PosterType)</td>
+                                <td>@l.Title</td>
+                                <td>@(l.Location.Length > 0 ? l.Location : "Not stated")</td>
+                                <td>@(l.SalaryRange is { } s ? $"{UiFormat.Money(s.Min)} to {UiFormat.Money(s.Max)}" : "Not stated")</td>
+                                <td>@l.FirstSeenAt.ToString("d MMM yyyy")</td>
+                                <td>@l.LastSeenAt.ToString("d MMM yyyy")</td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(l.Url))
+                                    {
+                                        <a href="@l.Url" target="_blank" rel="noopener nofollow">@l.Source <Icon Name="external" Size="14" Label="opens in a new tab" /></a>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">@l.Source</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
-
-    <section class="card ai">
-        <div class="ai-head">
-            <h2>What is this job really?</h2>
-            <span class="muted small">AI analysis by Claude</span>
-        </div>
-        @if (_insight is { } i)
-        {
-            <p>@i.Summary</p>
-            <dl class="facts">
-                <dt>Likely employer</dt><dd>@i.LikelyEndClient</dd>
-                <dt>Sector</dt><dd>@i.Sector</dd>
-                <dt>Tech stack</dt><dd>@i.TechStack</dd>
-                <dt>Seniority</dt><dd>@i.Seniority</dd>
-            </dl>
-            @if (!string.IsNullOrWhiteSpace(i.Concerns))
-            {
-                <h3>Things to check before applying</h3>
-                <ul>
-                    @foreach (var line in i.Concerns.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-                    {
-                        <li>@line</li>
-                    }
-                </ul>
-            }
-            <p class="muted small">Generated @UiFormat.Ago(i.GeneratedAt, _now) by @i.Model. AI can be wrong: check the adverts.</p>
-        }
-        else if (!Enricher.IsConfigured)
-        {
-            <p class="muted">Add a Claude API key (<code>Claude__ApiKey</code>) to read the adverts and name the likely employer, stack and red flags.</p>
-        }
-        else
-        {
-            <p class="muted">Claude reads the adverts for this role and explains who is probably hiring, the real stack, and what to check.</p>
-            <button class="btn" disabled="@_busy" @onclick="EnrichAsync">@(_busy ? "Reading the adverts…" : "Explain this role")</button>
-            @if (_error is not null) { <p class="error">@_error</p> }
-        }
-    </section>
-
-    <section class="card">
-        <h2>Timeline</h2>
-        <ol class="timeline">
-            @foreach (var e in Insights.Timeline(c))
-            {
-                <li class="timeline-@e.Kind.ToString().ToLowerInvariant()">
-                    <time datetime="@e.At.ToString("yyyy-MM-dd")">@e.At.ToString("d MMM yyyy")</time>
-                    <span>@e.Detail@(e.Kind == TimelineEventKind.Repost ? $" by {e.Advertiser}" : "")</span>
-                </li>
-            }
-        </ol>
-    </section>
-
-    <section class="card">
-        <h2>@c.Listings.Count @(c.Listings.Count == 1 ? "advert" : "adverts") for this role</h2>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr><th>Advertiser</th><th>Type</th><th>Title as advertised</th><th>Town</th><th>Salary</th><th>First seen</th><th>Last seen</th><th>Source</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var l in c.Listings.OrderBy(l => l.FirstSeenAt))
-                    {
-                        <tr>
-                            <td>@l.Company</td>
-                            <td>@UiFormat.Poster(l.PosterType)</td>
-                            <td>@l.Title</td>
-                            <td>@(l.Location.Length > 0 ? l.Location : "Not stated")</td>
-                            <td>@(l.SalaryRange is { } s ? $"{UiFormat.Money(s.Min)}–{UiFormat.Money(s.Max)}" : "Not stated")</td>
-                            <td>@l.FirstSeenAt.ToString("d MMM yyyy")</td>
-                            <td>@l.LastSeenAt.ToString("d MMM yyyy")</td>
-                            <td>
-                                @if (!string.IsNullOrEmpty(l.Url))
-                                {
-                                    <a href="@l.Url" target="_blank" rel="noopener nofollow">@l.Source ↗</a>
-                                }
-                                else
-                                {
-                                    <span class="muted">@l.Source</span>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </section>
 }
 
 @code {
@@ -162,6 +169,20 @@ else
     private bool _loaded;
     private bool _busy;
     private string? _error;
+
+    private string HeroTint => _role!.Signal.Verdict switch
+    {
+        Verdict.LikelyReal => "mint",
+        Verdict.MixedSignals => "butter",
+        _ => "peach",
+    };
+
+    private PingPose HeroPose => _role!.Signal.Verdict switch
+    {
+        Verdict.LikelyReal => PingPose.Cheer,
+        Verdict.MixedSignals => PingPose.Think,
+        _ => PingPose.Oops,
+    };
 
     protected override async Task OnParametersSetAsync()
     {

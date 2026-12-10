@@ -1,15 +1,12 @@
 @page "/insights"
 @inject MarketSnapshotService Snapshots
 
-<PageTitle>Market insights · RoleRadar</PageTitle>
+<PageTitle>Market insights · Role Radar</PageTitle>
 
-<section class="page-intro">
-    <h1>The UK .NET market right now</h1>
-    <p>
-        Counted per role, not per advert, so a job advertised by six agencies counts once.
-        Skills come from advert titles and the short snippets the job boards share, so real demand is higher than shown.
-    </p>
-</section>
+<PageHero Title="The UK .NET market right now" Pose="PingPose.Scan" Tint="lagoon"
+          Lead="Counted per role, not per advert, so a job advertised by six agencies counts once. Skills come from titles and the short snippets job boards share, so real demand is higher than shown." />
+
+<div class="wrap section--tight">
 
 @if (_live is null)
 {
@@ -47,7 +44,7 @@ else
 
     <section class="card">
         <h2>Median advertised pay by month</h2>
-        <p class="muted small">All roles first seen in each month, live or not. Grows as RoleRadar collects history.</p>
+        <p class="muted small">All roles first seen in each month, live or not. Grows as Ping collects history.</p>
         @if (_byMonth!.Count == 0) { <p class="muted">Not enough salaried roles yet.</p> }
         else
         {
@@ -64,6 +61,8 @@ else
         }
     </section>
 }
+
+</div>
 
 @code {
     private IReadOnlyList<RoleView>? _live;

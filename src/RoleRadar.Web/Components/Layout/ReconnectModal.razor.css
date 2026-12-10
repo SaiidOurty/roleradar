@@ -152,3 +152,10 @@
         opacity: 0;
     }
 }
+
+@media (prefers-reduced-motion: reduce) {
+    #components-reconnect-modal, #components-reconnect-modal *, #components-reconnect-modal::backdrop {
+        animation: none !important;
+        transition: none !important;
+    }
+}

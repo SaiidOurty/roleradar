@@ -7,12 +7,12 @@
 @inject RoleEnricher Enricher
 @inject TimeProvider Clock
 
-<PageTitle>Status · RoleRadar</PageTitle>
+<PageTitle>Status · Role Radar</PageTitle>
 
-<section class="page-intro">
-    <h1>Status</h1>
-    <p>What RoleRadar is doing behind the scenes: which job boards it reads, when it last fetched adverts, and how fresh the analysis is.</p>
-</section>
+<PageHero Title="Status" Pose="PingPose.Happy" Tint="mint"
+          Lead="What Ping is doing behind the scenes: which job boards it reads, when it last fetched adverts, and how fresh the analysis is." />
+
+<div class="wrap section--tight">
 
 @if (_snapshot is null || _runs is null)
 {
@@ -70,6 +70,8 @@ else
 
     <p class="muted small">Health check: <a href="/health">/health</a> · API: <a href="/api-docs">documentation</a></p>
 }
+
+</div>
 
 @code {
     private MarketSnapshot? _snapshot;

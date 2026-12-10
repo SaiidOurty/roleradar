@@ -1,14 +1,13 @@
 @page "/api-docs"
 
-<PageTitle>API · RoleRadar</PageTitle>
+<PageTitle>API · Role Radar</PageTitle>
 
-<section class="page-intro">
-    <h1>Public API</h1>
-    <p>
-        Free, read-only JSON. No key needed. Limited to 60 requests a minute per IP address; responses are cached for a minute.
-        The machine-readable OpenAPI description is at <a href="/openapi/v1.json" data-enhance-nav="false">/openapi/v1.json</a>.
-    </p>
-</section>
+<PageHero Title="Free API and RSS" Pose="PingPose.Read" Tint="lilac"
+          Lead="Read-only JSON and RSS, no key needed. Limited to 60 requests a minute per IP address, and answers are cached for a minute.">
+    <p class="small after-lead">OpenAPI description: <a href="/openapi/v1.json" data-enhance-nav="false">/openapi/v1.json</a></p>
+</PageHero>
+
+<div class="wrap section--tight">
 
 <section class="card">
     <h2><code>GET /api/stats</code></h2>
@@ -38,6 +37,8 @@
     <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>q</code> and <code>minScore</code> parameters, e.g.
         <a href="/feed.xml?q=blazor" data-enhance-nav="false">/feed.xml?q=blazor</a>.</p>
 </section>
+
+</div>
 
 @code {
     private const string StatsExample =

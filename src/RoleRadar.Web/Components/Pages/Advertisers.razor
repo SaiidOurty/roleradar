@@ -1,16 +1,12 @@
 @page "/advertisers"
 @inject MarketSnapshotService Snapshots
 
-<PageTitle>Advertisers · RoleRadar</PageTitle>
+<PageTitle>Advertisers · Role Radar</PageTitle>
 
-<section class="page-intro">
-    <h1>Advertiser report cards</h1>
-    <p>
-        How each recruiter and employer behaves across every role RoleRadar has tracked in the last
-        @Options.HistoryDays days: how often they re-post the same job as new, how often other advertisers
-        are chasing the same role, and how often they hide the salary.
-    </p>
-</section>
+<PageHero Title="Advertiser report cards" Pose="PingPose.Think" Tint="peach"
+          Lead="@($"How each recruiter and employer behaves across every role Ping has tracked in the last {Options.HistoryDays} days: how often they re-post a job as new, how often others chase the same role, and how often they hide the salary.")" />
+
+<div class="wrap section--tight">
 
 @if (_reports is null)
 {
@@ -22,13 +18,18 @@ else if (_reports.Count == 0)
 }
 else
 {
-    <p class="muted result-count">@_reports.Count advertisers with @MinAdverts or more adverts. Sort by:
+    <section class="card">
+    <div class="section-head">
+        <h2>@_reports.Count @(_reports.Count == 1 ? "advertiser" : "advertisers") with @MinAdverts or more adverts</h2>
+    </div>
+    <nav class="sort" aria-label="Sort advertisers">
+        <span class="muted small">Sort by</span>
         @foreach (var (key, label) in SortOptions)
         {
-            @if (key == SortKey) { <strong class="sort-current">@label</strong> }
-            else { <a class="sort-link" href="/advertisers?sort=@key">@label</a> }
+            @if (key == SortKey) { <strong aria-current="true">@label</strong> }
+            else { <a href="/advertisers?sort=@key">@label</a> }
         }
-    </p>
+    </nav>
 
     <div class="table-wrap">
         <table class="report">
@@ -57,11 +58,14 @@ else
             </tbody>
         </table>
     </div>
+    </section>
     <p class="muted small">
         Advertisers are matched by name, so one company trading under two names appears twice.
         A high re-post rate isn't proof of a fake job, but it often means the role is hard to fill or not really open.
     </p>
 }
+
+</div>
 
 @code {
     private const int MinAdverts = 2;

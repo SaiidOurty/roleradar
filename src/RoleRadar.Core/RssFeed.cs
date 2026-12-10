@@ -11,7 +11,7 @@ public static class RssFeed
     public static XDocument Build(IEnumerable<RoleView> roles, Uri siteRoot, RoleQuery query, DateTimeOffset now)
     {
         var self = new UriBuilder(new Uri(siteRoot, "feed.xml")) { Query = QueryString(query) }.Uri;
-        var title = string.IsNullOrWhiteSpace(query.Q) ? "RoleRadar: new .NET roles" : $"RoleRadar: new roles matching “{query.Q.Trim()}”";
+        var title = string.IsNullOrWhiteSpace(query.Q) ? "Role Radar: new .NET roles" : $"Role Radar: new roles matching “{query.Q.Trim()}”";
         if (query.MinScore is > 0) title += $", score {query.MinScore}+";
 
         var items = query.Apply(roles)

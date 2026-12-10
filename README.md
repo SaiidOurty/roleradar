@@ -1,12 +1,12 @@
-# RoleRadar
+# Role Radar
 
-**One real role, not six adverts.** RoleRadar tracks UK .NET job adverts over time. It groups the same role advertised by several agencies, spots adverts re-posted to look new, estimates hidden salaries from similar adverts, and gives every role a transparent 0–100 signal score.
+**One real role, not six adverts.** Role Radar tracks UK .NET job adverts over time. It groups the same role advertised by several agencies, spots adverts re-posted to look new, estimates hidden salaries from similar adverts, and gives every role a transparent 0–100 signal score.
 
 ![Dashboard](docs/dashboard.jpg)
 
 ## Why
 
-Job hunting in UK tech means seeing the same vacancy again and again. Three agencies rewrite one bank's advert, a "new" posting has been up for twelve weeks, and the salary is "competitive". Job boards don't show advert history. RoleRadar builds that history itself.
+Job hunting in UK tech means seeing the same vacancy again and again. Three agencies rewrite one bank's advert, a "new" posting has been up for twelve weeks, and the salary is "competitive". Job boards don't show advert history. Role Radar builds that history itself.
 
 | Same role, 4 advertisers | Re-posted "ghost" job |
 |---|---|

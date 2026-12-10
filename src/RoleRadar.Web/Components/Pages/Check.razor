@@ -2,62 +2,76 @@
 @rendermode InteractiveServer
 @inject MarketSnapshotService Snapshots
 
-<PageTitle>Check an advert · RoleRadar</PageTitle>
+<PageTitle>Check an advert · Role Radar</PageTitle>
 
-<h1>Check an advert</h1>
-<p class="lead">
-    Paste an advert from LinkedIn, Indeed or anywhere else. RoleRadar checks it against common UK job-scam
-    patterns and looks for the same role among the adverts it already tracks. Nothing you paste is stored.
-</p>
+<PageHero Title="Check an advert" Pose="PingPose.Read" Tint="butter"
+          Lead="Paste an advert from LinkedIn, Indeed or an email. Ping checks it for common UK job-scam signs and looks for the same role among the adverts it already tracks. Nothing you paste is stored." />
 
-<section class="card">
-    <label for="title">Job title</label>
-    <input id="title" @bind="_title" maxlength="@MaxTitle" placeholder="e.g. Senior .NET Developer" />
-    <label for="text">Advert text</label>
-    <textarea id="text" rows="10" @bind="_text" maxlength="@MaxText" placeholder="Paste the full advert here"></textarea>
-    <p class="muted small">Up to @MaxText.ToString("N0") characters.</p>
-    <button class="btn" @onclick="RunCheckAsync" disabled="@(string.IsNullOrWhiteSpace(_title) && string.IsNullOrWhiteSpace(_text))">Check advert</button>
-</section>
-
-@if (_checked)
-{
-    <section class="card">
-        <h2>Scam checks</h2>
-        @if (_scamFlags.Count == 0)
-        {
-            <p class="ok">No common scam patterns found. That doesn't guarantee it's genuine: never pay to apply, and check the company on Companies House.</p>
-        }
-        else
-        {
-            <ul class="flags">
-                @foreach (var f in _scamFlags) { <li class="@UiFormat.SeverityClass(f.Severity)">@f.Message</li> }
-            </ul>
-            <p class="muted small">If you think it's a scam, report it to Action Fraud and the job board.</p>
-        }
+<div class="wrap section--tight">
+    <section class="card card--big">
+        <div class="field">
+            <label for="title">Job title</label>
+            <input id="title" @bind="_title" maxlength="@MaxTitle" placeholder="e.g. Senior .NET Developer" />
+        </div>
+        <div class="field">
+            <label for="text">Advert text</label>
+            <textarea id="text" rows="10" @bind="_text" maxlength="@MaxText" placeholder="Paste the full advert here" aria-describedby="text-hint"></textarea>
+            <span id="text-hint" class="muted small">Up to @MaxText.ToString("N0") characters.</span>
+        </div>
+        <button class="btn" @onclick="RunCheckAsync" disabled="@(string.IsNullOrWhiteSpace(_title) && string.IsNullOrWhiteSpace(_text))">Check this advert</button>
     </section>
 
-    <section class="card">
-        <h2>Is this role already advertised?</h2>
-        @if (_matches.Count == 0)
-        {
-            <p class="muted">No similar role among the adverts currently tracked.</p>
-        }
-        else
-        {
-            <p>It looks like the same role as:</p>
-            <ul class="matches">
-                @foreach (var (role, similarity) in _matches)
-                {
-                    <li>
-                        <a href="/roles/@role.Cluster.Key">@role.Cluster.Title</a>, @UiFormat.Places(role.Cluster)
-                        · @role.Cluster.Listings.Count @(role.Cluster.Listings.Count == 1 ? "advert" : "adverts") by @string.Join(", ", role.Cluster.Posters.Take(4))
-                        <span class="muted small">(@Math.Round(similarity * 100)% similar)</span>
-                    </li>
-                }
-            </ul>
-        }
-    </section>
-}
+    @if (_checked)
+    {
+        <section class="card @(_scamFlags.Count == 0 ? "card--mint" : "card--peach")" aria-live="polite">
+            <div class="card-with-ping">
+                <div>
+                    <h2>@(_scamFlags.Count == 0 ? "No common scam signs" : $"{_scamFlags.Count} thing{(_scamFlags.Count == 1 ? "" : "s")} to be careful about")</h2>
+                    @if (_scamFlags.Count == 0)
+                    {
+                        <p>That doesn't guarantee it's genuine. Never pay to apply, and look the company up on Companies House.</p>
+                    }
+                    else
+                    {
+                        <ul class="flags">
+                            @foreach (var f in _scamFlags) { <li class="@UiFormat.SeverityClass(f.Severity)">@f.Message</li> }
+                        </ul>
+                        <p class="small">If you think it's a scam, report it to Action Fraud and to the job board.</p>
+                    }
+                </div>
+                <Ping Pose="@(_scamFlags.Count == 0 ? PingPose.Cheer : PingPose.Oops)" Size="110" />
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Is this role already advertised?</h2>
+            @if (_matches.Count == 0)
+            {
+                <p class="muted">No similar role among the adverts Ping tracks right now.</p>
+            }
+            else
+            {
+                <p>It looks like the same role as:</p>
+                <div class="roles">
+                    @foreach (var (role, similarity) in _matches)
+                    {
+                        <a class="role" href="/roles/@role.Cluster.Key">
+                            <div>
+                                <h3>@role.Cluster.Title</h3>
+                                <div class="role-meta">
+                                    <span><Icon Name="pin" />@UiFormat.Places(role.Cluster)</span>
+                                    <span>@role.Cluster.Listings.Count @(role.Cluster.Listings.Count == 1 ? "advert" : "adverts") by @string.Join(", ", role.Cluster.Posters.Take(3))</span>
+                                    <span>@Math.Round(similarity * 100)% similar</span>
+                                </div>
+                            </div>
+                            <ScoreBadge Signal="role.Signal" />
+                        </a>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>
 
 @code {
     // Keeps each check cheap and inside Blazor's 32 KB message limit.
@@ -81,8 +95,8 @@
 
         _matches = snapshot.Roles
             .Select(r => (Role: r, Similarity: Math.Max(
-                titleTokens.Count == 0 ? 0 : Text.Jaccard(titleTokens, Text.TitleTokens(r.Cluster.Title)) * 0.8,
-                r.Cluster.Listings.Max(l => Text.Jaccard(shingles, Text.Shingles(l.Description))))))
+                titleTokens.Count == 0 ? 0 : Text.Jaccard(titleTokens, r.Cluster.TitleTokens) * 0.8,
+                shingles.Count == 0 ? 0 : r.Cluster.Listings.Max(l => Text.Jaccard(shingles, Text.Shingles(l.Description))))))
             .Where(x => x.Similarity >= 0.45)
             .OrderByDescending(x => x.Similarity)
             .Take(5)

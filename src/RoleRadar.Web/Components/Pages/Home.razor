@@ -3,95 +3,201 @@
 @inject MarketSnapshotService Snapshots
 @inject TimeProvider Clock
 
-<PageTitle>RoleRadar · one real role, not six adverts</PageTitle>
+<PageTitle>Role Radar · one real role, not six adverts</PageTitle>
 
 <section class="hero">
-    <h1>One real role, not six adverts.</h1>
-    <p>
-        UK tech job boards are full of the same role advertised by several agencies, adverts re-posted to look new,
-        and "competitive" salaries. RoleRadar groups duplicate adverts into the role behind them, shows how long
-        it has really been open, and estimates the salary from similar adverts.
-    </p>
+    <div class="wrap hero__grid">
+        <div class="hero__copy">
+            <h1>One real role, <span class="accent">not six adverts.</span></h1>
+            <p class="lead">
+                Meet Ping. It reads every UK .NET advert, folds the agency copies into the one job behind them,
+                and tells you which roles look real, which keep getting re-posted, and what the pay probably is.
+            </p>
+            <div class="actions">
+                <a class="btn" href="#roles">Browse real roles <Icon Name="arrow" Size="20" /></a>
+                <a class="btn btn--ghost" href="/check">Check an advert</a>
+            </div>
+            <p class="hero__note"><Icon Name="check" Size="18" />Free, no sign-up. Refreshed from Reed every few hours.</p>
+        </div>
+
+        <div class="hero__art">
+            <div class="radar-card">
+                <span class="bubble" aria-hidden="true">Hi, I'm Ping!</span>
+                <div class="radar-card__ping"><Ping Pose="PingPose.Scan" Size="150" Title="Ping, scanning the job boards" /></div>
+                <h2>Today on the radar</h2>
+                @if (_snapshot is { } s)
+                {
+                    <ul class="radar-rows">
+                        <li><span>Adverts tracked</span><strong>@s.Stats.TotalListings</strong></li>
+                        <li><span>Real roles behind them</span><strong>@s.Stats.UniqueRoles</strong></li>
+                        <li><span>Duplicates or re-posts</span><strong>@UiFormat.Percent(s.Stats.DuplicateShare)</strong></li>
+                        <li><span>Hide the salary</span><strong>@UiFormat.Percent(s.Stats.HiddenSalaryShare)</strong></li>
+                    </ul>
+                }
+                else
+                {
+                    <p class="muted">Ping is scanning…</p>
+                }
+            </div>
+        </div>
+    </div>
+    <Seam />
 </section>
 
-@if (_snapshot is null)
+@if (_snapshot is not null)
 {
-    <p class="muted">Analysing adverts…</p>
-}
-else
-{
-    @if (_isDemo)
-    {
-        <div class="banner">
-            <strong>Demo data.</strong> No job-board API key is configured, so this page shows a small synthetic dataset
-            with fictional companies. Add Reed or Adzuna keys to analyse live UK adverts.
+    <section class="section" id="roles" aria-labelledby="roles-title">
+        <div class="wrap">
+            @if (_isDemo)
+            {
+                <div class="note">
+                    <Ping Pose="PingPose.Read" Size="64" />
+                    <p><strong>Demo data.</strong> No job-board key is set up here, so this is a small made-up dataset with fictional companies.</p>
+                </div>
+            }
+
+            <div class="section-head">
+                <h2 id="roles-title">Roles on the radar</h2>
+                <div class="chips">
+                    <span class="chip">@UiFormat.Percent(_snapshot.Stats.AgencyShare) posted by agencies</span>
+                    <span class="chip chip--warn">@_snapshot.Stats.RepostedRoles re-posted as new</span>
+                </div>
+            </div>
+
+            <div class="filters" role="search" aria-label="Filter roles">
+                <input type="search" placeholder="Search titles, e.g. Blazor, junior, senior C#" @bind="_query" @bind:event="oninput" @bind:after="OnQueryTypedAsync" aria-label="Search roles" />
+                <select @bind="_verdict" @bind:after="ApplyFilters" aria-label="Filter by verdict">
+                    <option value="">All verdicts</option>
+                    <option value="@Verdict.LikelyReal">Likely real</option>
+                    <option value="@Verdict.MixedSignals">Mixed signals</option>
+                    <option value="@Verdict.TreatWithCaution">Treat with caution</option>
+                </select>
+                <select @bind="_sort" @bind:after="ApplyFilters" aria-label="Sort roles">
+                    <option value="score">Best signal first</option>
+                    <option value="newest">Newest first</option>
+                    <option value="posters">Most adverts first</option>
+                </select>
+                <label class="check"><input type="checkbox" @bind="_liveOnly" @bind:after="ApplyFilters" /> Live roles only</label>
+            </div>
+
+            <p class="result-count" aria-live="polite">
+                <span>@_visible.Count @(_visible.Count == 1 ? "role" : "roles")</span>
+                <a class="rss" href="@FeedUrl" data-enhance-nav="false" title="Get new roles matching this search in any RSS reader"><Icon Name="rss" Size="16" />RSS for this search</a>
+            </p>
+
+            @if (_visible.Count == 0)
+            {
+                <div class="card empty">
+                    <Ping Pose="PingPose.Think" Size="120" />
+                    <h3>Nothing on the radar for that</h3>
+                    <p class="muted">Try a shorter search, or include roles that are no longer advertised.</p>
+                </div>
+            }
+
+            <div class="roles">
+                @foreach (var r in _visible.Take(_shown))
+                {
+                    <a class="role" href="/roles/@r.Cluster.Key">
+                        <div>
+                            <h3>@r.Cluster.Title</h3>
+                            <div class="role-meta">
+                                <span title="@string.Join(", ", r.Cluster.Locations)"><Icon Name="pin" />@UiFormat.Places(r.Cluster)</span>
+                                <span><Icon Name="pound" />@SalaryText(r)</span>
+                                <span><Icon Name="clock" />First seen @UiFormat.Ago(r.Cluster.FirstSeenAt, _now)</span>
+                            </div>
+                            @if (r.Cluster.Listings.Count > 1 || r.Signal.Flags.Any(IsWarning))
+                            {
+                                <div class="chips role-posters">
+                                    @if (r.Cluster.Listings.Count > 1)
+                                    {
+                                        <span class="chip">@r.Cluster.Listings.Count adverts · @r.Cluster.Posters.Count @(r.Cluster.Posters.Count == 1 ? "advertiser" : "advertisers")</span>
+                                    }
+                                    @foreach (var f in r.Signal.Flags.Where(IsWarning).Take(3))
+                                    {
+                                        <span class="chip @(f.Severity == FlagSeverity.High ? "chip--high" : "chip--warn")">@FlagShort(f.Code)</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <ScoreBadge Signal="r.Signal" />
+                    </a>
+                }
+            </div>
+
+            @if (_visible.Count > _shown)
+            {
+                <button type="button" class="btn btn--ghost show-more" @onclick="() => _shown += PageSize">
+                    Show @Math.Min(PageSize, _visible.Count - _shown) more of @(_visible.Count - _shown)
+                </button>
+            }
         </div>
+    </section>
+
+    @if (_example is { } ex)
+    {
+        <section class="band band--lilac" aria-labelledby="score-title">
+            <div class="wrap band__inner">
+                <div class="band__copy">
+                    <h2 id="score-title">A score you can check</h2>
+                    <p class="lead">
+                        Every role starts at 75. A direct employer adds points; re-posting, a hidden salary or several agencies
+                        chasing the same job take them away. Each change is listed, so you can judge it yourself.
+                    </p>
+                    <a class="btn btn--ghost" href="/about">How the score works</a>
+                </div>
+                <div class="band__art">
+                    <div class="card card--big">
+                        <div class="example-head">
+                            <div>
+                                <h3>@ex.Cluster.Title</h3>
+                                <p class="muted small">@UiFormat.Places(ex.Cluster) · @SalaryText(ex)</p>
+                            </div>
+                            <ScoreBadge Signal="ex.Signal" />
+                        </div>
+                        <ul class="flags">
+                            @foreach (var f in ex.Signal.Flags.Take(4))
+                            {
+                                <li class="@UiFormat.SeverityClass(f.Severity)">@f.Message</li>
+                            }
+                        </ul>
+                    </div>
+                    <div class="ping-side"><Ping Pose="PingPose.Think" Size="130" /></div>
+                </div>
+            </div>
+        </section>
     }
 
-    <section class="stats">
-        <div class="stat"><span class="stat-value">@_snapshot.Stats.TotalListings</span><span class="stat-label">adverts tracked</span></div>
-        <div class="stat"><span class="stat-value">@_snapshot.Stats.UniqueRoles</span><span class="stat-label">distinct roles behind them</span></div>
-        <div class="stat"><span class="stat-value">@UiFormat.Percent(_snapshot.Stats.DuplicateShare)</span><span class="stat-label">of adverts are duplicates or reposts</span></div>
-        <div class="stat"><span class="stat-value">@UiFormat.Percent(_snapshot.Stats.AgencyShare)</span><span class="stat-label">posted by agencies</span></div>
-        <div class="stat"><span class="stat-value">@UiFormat.Percent(_snapshot.Stats.HiddenSalaryShare)</span><span class="stat-label">hide the salary</span></div>
-        <div class="stat"><span class="stat-value">@_snapshot.Stats.RepostedRoles</span><span class="stat-label">roles re-posted as new</span></div>
-    </section>
-
-    <section class="filters" aria-label="Filter roles">
-        <input type="search" placeholder="Search titles, e.g. Blazor, junior, senior C#" @bind="_query" @bind:event="oninput" @bind:after="OnQueryTypedAsync" aria-label="Search roles" />
-        <select @bind="_verdict" @bind:after="ApplyFilters" aria-label="Filter by verdict">
-            <option value="">All verdicts</option>
-            <option value="@Verdict.LikelyReal">Likely real</option>
-            <option value="@Verdict.MixedSignals">Mixed signals</option>
-            <option value="@Verdict.TreatWithCaution">Treat with caution</option>
-        </select>
-        <select @bind="_sort" @bind:after="ApplyFilters" aria-label="Sort roles">
-            <option value="score">Best signal first</option>
-            <option value="newest">Newest first</option>
-            <option value="posters">Most adverts first</option>
-        </select>
-        <label class="check"><input type="checkbox" @bind="_liveOnly" @bind:after="ApplyFilters" /> Live roles only</label>
-    </section>
-
-    <p class="muted result-count" aria-live="polite">@_visible.Count @(_visible.Count == 1 ? "role" : "roles") · <a href="@FeedUrl" data-enhance-nav="false" title="Get new roles matching this search in any RSS reader">RSS for this search</a></p>
-
-    <div class="roles">
-        @foreach (var r in _visible.Take(_shown))
-        {
-            <a class="role" href="/roles/@r.Cluster.Key">
-                <div class="role-main">
-                    <h2>@r.Cluster.Title</h2>
-                    <div class="role-meta">
-                        <span title="@string.Join(", ", r.Cluster.Locations)">@UiFormat.Places(r.Cluster)</span>
-                        <span>@SalaryText(r)</span>
-                        <span>First seen @UiFormat.Ago(r.Cluster.FirstSeenAt, _now)</span>
-                    </div>
-                    <div class="role-posters">
-                        @if (r.Cluster.Listings.Count > 1)
-                        {
-                            <span class="pill">@r.Cluster.Listings.Count adverts · @r.Cluster.Posters.Count @(r.Cluster.Posters.Count == 1 ? "advertiser" : "advertisers")</span>
-                        }
-                        @foreach (var f in r.Signal.Flags.Where(f => f.Severity is FlagSeverity.Warning or FlagSeverity.High).Take(3))
-                        {
-                            <span class="flag @UiFormat.SeverityClass(f.Severity)">@FlagShort(f.Code)</span>
-                        }
+    <section class="band band--butter" aria-labelledby="check-title">
+        <div class="wrap band__inner band__inner--flip">
+            <div class="band__copy">
+                <h2 id="check-title">Seen an advert somewhere else?</h2>
+                <p class="lead">
+                    Paste it from LinkedIn, Indeed or an email. Ping checks it for common UK job-scam signs and
+                    looks for the same role among the adverts it already tracks.
+                </p>
+                <a class="btn" href="/check">Check an advert</a>
+            </div>
+            <div class="band__art">
+                <div class="card card--big">
+                    <h3>Things Ping looks for</h3>
+                    <div class="chips">
+                        <span class="chip chip--high">WhatsApp-only contact</span>
+                        <span class="chip chip--high">Upfront fees</span>
+                        <span class="chip chip--warn">Paid in crypto</span>
+                        <span class="chip chip--warn">Personal email address</span>
+                        <span class="chip chip--warn">"Start today" pressure</span>
+                        <span class="chip chip--good">Same role already tracked</span>
                     </div>
                 </div>
-                <ScoreBadge Signal="r.Signal" />
-            </a>
-        }
-    </div>
-
-    @if (_visible.Count > _shown)
-    {
-        <button type="button" class="show-more" @onclick="() => _shown += PageSize">
-            Show @Math.Min(PageSize, _visible.Count - _shown) more of @(_visible.Count - _shown)
-        </button>
-    }
+                <div class="ping-side"><Ping Pose="PingPose.Read" Size="130" /></div>
+            </div>
+        </div>
+    </section>
 }
 
 @code {
     private MarketSnapshot? _snapshot;
+    private RoleView? _example;
     private DateTimeOffset _now;
     private bool _isDemo;
     private string _query = "";
@@ -108,9 +214,15 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _snapshot = await Snapshots.GetAsync();
+        var snapshot = await Snapshots.GetAsync();
         _now = Clock.GetUtcNow();
-        _isDemo = _snapshot.Roles.Any(r => r.Cluster.Listings.Any(l => l.Source == JobSource.Demo));
+        _isDemo = snapshot.Roles.Any(r => r.Cluster.Listings.Any(l => l.Source == JobSource.Demo));
+        // A live role that shows several kinds of score change makes the best worked example.
+        _example = snapshot.Roles.Where(r => Snapshots.IsLive(r.Cluster))
+            .OrderByDescending(r => r.Signal.Flags.Select(f => f.Severity).Distinct().Count())
+            .ThenByDescending(r => r.Signal.Flags.Count)
+            .FirstOrDefault();
+        _snapshot = snapshot;
         ApplyFilters();
     }
 
@@ -152,6 +264,8 @@ else
         };
     }
 
+    private static bool IsWarning(SignalFlag f) => f.Severity is FlagSeverity.Warning or FlagSeverity.High;
+
     private static string SalaryText(RoleView r) =>
         r.Cluster.DisclosedSalary is null && r.EstimatedSalary is not null
             ? $"{UiFormat.Salary(r)} (estimated)"
@@ -162,7 +276,9 @@ else
         "multi-agency" => "Same role, several agencies",
         "reposted" => "Re-posted",
         "long-running" => "Open a long time",
+        "agency-only" => "Agency only",
         _ when code.StartsWith("scam.") => "Scam warning",
+        _ when code.Contains("salary") => "Salary hidden",
         _ => code,
     };
 }
