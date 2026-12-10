@@ -42,7 +42,7 @@ src/
   RoleRadar.Infrastructure/  EF Core, job-board clients, ingestion worker, Claude enricher, demo data
   RoleRadar.Web/             Blazor UI + minimal API
 tests/
-  RoleRadar.Tests/           xUnit: 95 tests (algorithms, API parsing, SQLite upsert, prompt building)
+  RoleRadar.Tests/           xUnit: 98 tests (algorithms, API parsing, SQLite upsert, prompt building)
 ```
 
 ## Run it

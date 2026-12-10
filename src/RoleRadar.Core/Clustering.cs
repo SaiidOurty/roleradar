@@ -6,7 +6,15 @@ public sealed class RoleCluster
     public required string Key { get; init; }
     public required IReadOnlyList<JobListing> Listings { get; init; }
 
-    public JobListing Representative =>
+    // Listings never change after construction, so each derived value is computed once on first use:
+    // the UI reads Representative, Posters and friends many times per render.
+    private JobListing? _representative;
+    private IReadOnlyList<string>? _posters, _locations;
+    private int? _agencyPosterCount, _repostCount;
+    private (decimal Min, decimal Max)? _salary;
+    private bool _salaryComputed;
+
+    public JobListing Representative => _representative ??=
         Listings.OrderByDescending(l => l.PosterType == PosterType.DirectEmployer)
                 .ThenByDescending(l => l.HasDisclosedSalary)
                 .ThenBy(l => l.FirstSeenAt)
@@ -16,17 +24,17 @@ public sealed class RoleCluster
     public string Location => Representative.Location;
     public Seniority Seniority => SeniorityClassifier.FromTitle(Title);
 
-    public IReadOnlyList<string> Posters =>
+    public IReadOnlyList<string> Posters => _posters ??=
         Listings.Select(l => l.Company).Where(c => c.Length > 0)
                 .DistinctBy(Text.PosterKey).OrderBy(c => c).ToList();
 
-    public int AgencyPosterCount =>
+    public int AgencyPosterCount => _agencyPosterCount ??=
         Listings.Where(l => l.PosterType == PosterType.Agency).Select(l => Text.PosterKey(l.Company)).Distinct().Count();
 
     public bool HasDirectEmployer => Listings.Any(l => l.PosterType == PosterType.DirectEmployer);
 
     /// <summary>Distinct places this role is advertised under, representative's first.</summary>
-    public IReadOnlyList<string> Locations =>
+    public IReadOnlyList<string> Locations => _locations ??=
         Listings.Select(l => l.Location.Trim()).Where(l => l.Length > 0)
                 .Prepend(Representative.Location.Trim()).Where(l => l.Length > 0)
                 .DistinctBy(l => Text.Canonicalise(l)).ToList();
@@ -37,11 +45,11 @@ public sealed class RoleCluster
     {
         get
         {
-            var disclosed = Listings.Where(l => l.HasDisclosedSalary).ToList();
-            if (disclosed.Count == 0) return null;
-            var min = disclosed.Min(l => l.SalaryMin ?? l.SalaryMax!.Value);
-            var max = disclosed.Max(l => l.SalaryMax ?? l.SalaryMin!.Value);
-            return (min, max);
+            if (_salaryComputed) return _salary;
+            var ranges = Listings.Select(l => l.SalaryRange).OfType<(decimal Min, decimal Max)>().ToList();
+            _salary = ranges.Count == 0 ? null : (ranges.Min(r => r.Min), ranges.Max(r => r.Max));
+            _salaryComputed = true;
+            return _salary;
         }
     }
 
@@ -53,7 +61,7 @@ public sealed class RoleCluster
     /// <see cref="RepostGap"/> after its previous posting. Same-day copies (e.g. one advert in
     /// two cities) are duplicates, not reposts.
     /// </summary>
-    public int RepostCount =>
+    public int RepostCount => _repostCount ??=
         Listings.GroupBy(l => Text.PosterKey(l.Company))
                 .Sum(g =>
                 {
@@ -209,12 +217,8 @@ public static class DuplicateClusterer
 
     private static bool SalariesOverlap(JobListing a, JobListing b)
     {
-        if (!a.HasDisclosedSalary || !b.HasDisclosedSalary) return true;
-        var aMin = a.SalaryMin ?? a.SalaryMax!.Value;
-        var aMax = a.SalaryMax ?? a.SalaryMin!.Value;
-        var bMin = b.SalaryMin ?? b.SalaryMax!.Value;
-        var bMax = b.SalaryMax ?? b.SalaryMin!.Value;
-        return aMin <= bMax * 1.1m && bMin <= aMax * 1.1m;
+        if (a.SalaryRange is not { } ra || b.SalaryRange is not { } rb) return true;
+        return ra.Min <= rb.Max * 1.1m && rb.Min <= ra.Max * 1.1m;
     }
 
     private static string StableKey(IEnumerable<JobListing> members)

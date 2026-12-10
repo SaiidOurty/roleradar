@@ -153,6 +153,21 @@ public sealed class ListingStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Purge_deletes_only_job_board_listings_not_seen_since_the_cutoff()
+    {
+        var store = new ListingStore(_db);
+        await store.UpsertAsync([Listing(externalId: "OLD")], Now.AddDays(-130));
+        await store.UpsertAsync([Listing(externalId: "RECENT")], Now.AddDays(-5));
+        _db.Listings.Add(new JobListing { Source = JobSource.Demo, ExternalId = "DEMO", Title = "Demo", FirstSeenAt = Now.AddDays(-200), LastSeenAt = Now.AddDays(-200) });
+        await _db.SaveChangesAsync();
+
+        var deleted = await store.PurgeNotSeenSinceAsync(Now.AddDays(-120));
+
+        Assert.Equal(1, deleted);
+        Assert.Equal(["DEMO", "RECENT"], await _db.Listings.Select(l => l.ExternalId).OrderBy(x => x).ToListAsync());
+    }
+
+    [Fact]
     public async Task Duplicates_within_one_poll_are_stored_once()
     {
         var result = await new ListingStore(_db).UpsertAsync([Listing(externalId: "X"), Listing(externalId: "X")], Now);

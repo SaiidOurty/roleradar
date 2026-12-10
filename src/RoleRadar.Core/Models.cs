@@ -37,6 +37,13 @@ public sealed class JobListing
     public bool HasDisclosedSalary =>
         !SalaryIsPredicted && (SalaryMin is > 0 || SalaryMax is > 0);
 
+    /// <summary>
+    /// The advertiser's stated range, with a single figure used for both ends;
+    /// null when no salary was stated (or the board only predicted one).
+    /// </summary>
+    public (decimal Min, decimal Max)? SalaryRange =>
+        HasDisclosedSalary ? (SalaryMin ?? SalaryMax!.Value, SalaryMax ?? SalaryMin!.Value) : null;
+
     public string SourceKey => $"{Source}:{ExternalId}";
 }
 

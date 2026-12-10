@@ -13,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddRoleRadar(builder.Configuration);
 builder.Services.AddHealthChecks();
+builder.Services.AddOpenApi();
 // Keys live in the database so antiforgery tokens and Blazor circuits survive redeploys.
 builder.Services.AddDataProtection()
     .SetApplicationName("RoleRadar")
@@ -56,33 +57,18 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapHealthChecks("/health");
 
-var api = app.MapGroup("/api").RequireRateLimiting("api").CacheOutput("api");
-api.MapGet("/stats", async (MarketSnapshotService s, CancellationToken ct) => (await s.GetAsync(ct)).Stats);
+app.MapOpenApi().CacheOutput("api");
+
+var api = app.MapGroup("/api").RequireRateLimiting("api").CacheOutput("api").WithTags("RoleRadar");
+api.MapGet("/stats", async (MarketSnapshotService s, CancellationToken ct) => (await s.GetAsync(ct)).Stats)
+    .WithSummary("Market-wide numbers: adverts, distinct roles, duplicate, agency and hidden-salary shares.");
 api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, CancellationToken ct) =>
-{
-    var snapshot = await s.GetAsync(ct);
-    return snapshot.Roles
-        .Where(r => s.IsLive(r.Cluster))
-        .Where(r => r.Signal.Score >= (minScore ?? 0))
-        .Where(r => string.IsNullOrWhiteSpace(q) || r.Cluster.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
-        .Select(r => new
-        {
-            id = r.Cluster.Key,
-            title = r.Cluster.Title,
-            location = r.Cluster.Location,
-            seniority = r.Cluster.Seniority.ToString(),
-            adverts = r.Cluster.Listings.Count,
-            posters = r.Cluster.Posters,
-            agencies = r.Cluster.AgencyPosterCount,
-            reposts = r.Cluster.RepostCount,
-            salary = r.Cluster.DisclosedSalary is { } d ? new { min = d.Min, max = d.Max, estimated = false } :
-                     r.EstimatedSalary is { } e ? new { min = e.P25, max = e.P75, estimated = true } : null,
-            firstSeen = r.Cluster.FirstSeenAt,
-            score = r.Signal.Score,
-            verdict = r.Signal.Verdict.ToString(),
-            flags = r.Signal.Flags.Select(f => f.Code),
-        });
-});
+    {
+        var snapshot = await s.GetAsync(ct);
+        return new RoleQuery(minScore, q).Apply(snapshot.Roles.Where(r => s.IsLive(r.Cluster)))
+            .Select(RoleSummary.From).ToList();
+    })
+    .WithSummary("Live roles, best signal first. Filter by minimum score (0-100) and a title search.");
 
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 

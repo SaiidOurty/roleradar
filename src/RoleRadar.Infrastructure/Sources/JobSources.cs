@@ -55,6 +55,28 @@ internal static partial class SourceText
     private static partial Regex Spaces();
 }
 
+/// <summary>One page request shared by the job-board clients: send, check status, parse JSON.</summary>
+internal static class JobBoardPage
+{
+    /// <summary>Returns the parsed listings, or null when the board answered with an error (logged).</summary>
+    public static async Task<IReadOnlyList<JobListing>?> FetchAsync(
+        HttpClient http, HttpRequestMessage request, Func<JsonElement, IReadOnlyList<JobListing>> parse,
+        ILogger log, string board, string keywords, CancellationToken ct)
+    {
+        using (request)
+        {
+            using var response = await http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                log.LogWarning("{Board} returned {Status} for '{Keywords}'", board, (int)response.StatusCode, keywords);
+                return null;
+            }
+            using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            return parse(doc.RootElement);
+        }
+    }
+}
+
 /// <summary>
 /// Reed.co.uk Jobseeker API (https://www.reed.co.uk/developers/jobseeker).
 /// Basic auth with the API key as the username. Reed exposes agency/direct as
@@ -83,17 +105,10 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
                 var url = $"https://www.reed.co.uk/api/1.0/search?keywords={Uri.EscapeDataString(keywords)}" +
                           (string.IsNullOrWhiteSpace(location) ? "" : $"&locationName={Uri.EscapeDataString(location)}") +
                           $"&{filter}=true&resultsToTake={PageSize}&resultsToSkip={skip}";
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
-                using var response = await http.SendAsync(request, ct);
-                if (!response.IsSuccessStatusCode)
-                {
-                    log.LogWarning("Reed returned {Status} for '{Keywords}'", (int)response.StatusCode, keywords);
-                    break;
-                }
-
-                using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-                var page = Parse(doc.RootElement, poster);
+                var page = await JobBoardPage.FetchAsync(http, request, root => Parse(root, poster), log, "Reed", keywords, ct);
+                if (page is null) break;
                 foreach (var l in page) results.TryAdd(l.ExternalId, l);
                 if (page.Count < PageSize) break;
             }
@@ -144,14 +159,9 @@ public sealed class AdzunaJobSource(HttpClient http, IOptions<AdzunaOptions> opt
                       $"&results_per_page={PageSize}&what={Uri.EscapeDataString(keywords)}&max_days_old=30" +
                       (string.IsNullOrWhiteSpace(location) ? "" : $"&where={Uri.EscapeDataString(location)}") +
                       "&content-type=application/json";
-            using var response = await http.GetAsync(url, ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                log.LogWarning("Adzuna returned {Status} for '{Keywords}'", (int)response.StatusCode, keywords);
-                break;
-            }
-            using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-            var items = Parse(doc.RootElement);
+            var items = await JobBoardPage.FetchAsync(
+                http, new HttpRequestMessage(HttpMethod.Get, url), Parse, log, "Adzuna", keywords, ct);
+            if (items is null) break;
             foreach (var l in items) results.TryAdd(l.ExternalId, l);
             if (items.Count < PageSize) break;
         }

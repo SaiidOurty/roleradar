@@ -58,6 +58,7 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
             e.Property(x => x.SalaryMax).HasPrecision(12, 2);
             e.Ignore(x => x.HasDisclosedSalary);
             e.Ignore(x => x.SourceKey);
+            e.Ignore(x => x.SalaryRange);
         });
 
         b.Entity<RoleInsight>(e =>

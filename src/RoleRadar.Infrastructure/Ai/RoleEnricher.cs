@@ -161,7 +161,7 @@ public sealed class RoleEnricher(
             sb.AppendLine($"title: {l.Title}");
             sb.AppendLine($"advertiser: {l.Company} ({l.PosterType})");
             sb.AppendLine($"location: {l.Location}");
-            sb.AppendLine($"salary: {(l.HasDisclosedSalary ? $"£{l.SalaryMin:N0}-£{l.SalaryMax:N0}" : "not stated")}");
+            sb.AppendLine($"salary: {(l.SalaryRange is { } s ? $"£{s.Min:N0}-£{s.Max:N0}" : "not stated")}");
             sb.AppendLine($"first_seen: {l.FirstSeenAt:yyyy-MM-dd}");
             sb.AppendLine($"text: {l.Description}");
             sb.AppendLine("</advert>");

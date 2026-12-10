@@ -104,6 +104,9 @@ public sealed class IngestionService(
             run.Fetched = fetched.Count;
             run.Added = result.Added;
             run.Updated = result.Updated;
+
+            var purged = await store.PurgeNotSeenSinceAsync(clock.GetUtcNow().AddDays(-options.Value.HistoryDays), ct);
+            if (purged > 0) log.LogInformation("Deleted {Count} listings not seen for {Days} days", purged, options.Value.HistoryDays);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

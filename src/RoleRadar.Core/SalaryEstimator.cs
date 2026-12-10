@@ -39,8 +39,7 @@ public static class SalaryEstimator
 
     private static decimal Midpoint(JobListing l)
     {
-        var min = l.SalaryMin ?? l.SalaryMax ?? 0;
-        var max = l.SalaryMax ?? l.SalaryMin ?? 0;
+        var (min, max) = l.SalaryRange ?? (0, 0);
         return (min + max) / 2;
     }
 

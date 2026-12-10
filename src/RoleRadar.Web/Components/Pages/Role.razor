@@ -119,7 +119,7 @@ else
                             <td>@l.Company</td>
                             <td>@UiFormat.Poster(l.PosterType)</td>
                             <td>@l.Title</td>
-                            <td>@(l.HasDisclosedSalary ? $"{UiFormat.Money(l.SalaryMin ?? l.SalaryMax!.Value)}–{UiFormat.Money(l.SalaryMax ?? l.SalaryMin!.Value)}" : "Not stated")</td>
+                            <td>@(l.SalaryRange is { } s ? $"{UiFormat.Money(s.Min)}–{UiFormat.Money(s.Max)}" : "Not stated")</td>
                             <td>@l.FirstSeenAt.ToString("d MMM yyyy")</td>
                             <td>@l.LastSeenAt.ToString("d MMM yyyy")</td>
                             <td>

@@ -56,4 +56,26 @@ public sealed class ListingStore(RoleRadarDbContext db)
         await db.SaveChangesAsync(ct);
         return new(added, updated);
     }
+
+    /// <summary>
+    /// Deletes job-board listings not seen since <paramref name="cutoff"/>: they are outside the
+    /// history window, so no analysis uses them. Demo data is left to the seeder.
+    /// </summary>
+    public async Task<int> PurgeNotSeenSinceAsync(DateTimeOffset cutoff, CancellationToken ct = default)
+    {
+        // Compared in memory: SQLite can't translate DateTimeOffset comparisons.
+        var stale = (await db.Listings.AsNoTracking()
+                .Where(l => l.Source != JobSource.Demo)
+                .Select(l => new { l.Id, l.LastSeenAt })
+                .ToListAsync(ct))
+            .Where(l => l.LastSeenAt < cutoff)
+            .Select(l => l.Id)
+            .ToList();
+        if (stale.Count == 0) return 0;
+
+        var deleted = 0;
+        foreach (var chunk in stale.Chunk(500))
+            deleted += await db.Listings.Where(l => chunk.Contains(l.Id)).ExecuteDeleteAsync(ct);
+        return deleted;
+    }
 }
