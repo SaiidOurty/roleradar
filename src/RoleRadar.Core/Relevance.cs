@@ -16,7 +16,7 @@ public static class RelevanceFilter
         ["developer", "developers", "engineer", "engineers", "programmer", "software", "architect", "devops", "fullstack", "backend", "frontend"];
 
     private static readonly HashSet<string> OtherStackTerms =
-        ["python", "java", "php", "ruby", "golang", "cpp", "rust", "scala", "kotlin", "swift", "nodejs", "salesforce", "sap", "abap", "cobol", "perl"];
+        ["python", "java", "php", "ruby", "golang", "cpp", "rust", "scala", "kotlin", "swift", "nodejs", "salesforce", "sap", "abap", "cobol", "perl", "ios", "android", "flutter"];
 
     public static bool IsRelevant(JobListing listing)
     {

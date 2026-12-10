@@ -23,6 +23,7 @@ public class RelevanceTests
     [InlineData("Python Software Engineer", "Django and PostgreSQL.")]
     [InlineData("C++ Software Engineer (C++ / MFC) - Contract", "")]
     [InlineData("Senior Revit Technician", "")]
+    [InlineData("iOS Software Engineer", "")]
     [InlineData("Sales Executive", "Sell our C# training courses.")]
     public void Off_topic_results_are_dropped(string title, string description) =>
         Assert.False(RelevanceFilter.IsRelevant(Listing(title, description: description)));

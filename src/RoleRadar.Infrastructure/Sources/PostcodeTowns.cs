@@ -39,12 +39,34 @@ public sealed class PostcodeTowns(HttpClient http, PostcodeCache cache, ILogger<
             }
         }
 
+        // Retired or unknown full postcodes: fall back to the district (outcode), e.g. "MK9" -> "Milton Keynes".
+        foreach (var group in wanted.Where(pc => !cache.Towns.ContainsKey(pc)).GroupBy(pc => pc.Split(' ')[0]))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(await http.GetStreamAsync($"https://api.postcodes.io/outcodes/{Uri.EscapeDataString(group.Key)}", ct));
+                if (ParseOutcode(doc.RootElement) is { } town)
+                    foreach (var pc in group) cache.Towns[pc] = town;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                log.LogDebug(ex, "Outcode lookup failed for {Outcode}", group.Key);
+            }
+        }
+
         foreach (var l in listings)
         {
             if (UkPostcode.TryNormalise(l.Location, out var pc) && cache.Towns.TryGetValue(pc, out var town))
                 l.Location = town;
         }
     }
+
+    /// <summary>Reads a postcodes.io outcode response: the first district it covers.</summary>
+    internal static string? ParseOutcode(JsonElement root) =>
+        root.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.Object &&
+        r.TryGetProperty("admin_district", out var d) && d.ValueKind == JsonValueKind.Array && d.GetArrayLength() > 0
+            ? Tidy(d[0].GetString() ?? "") is { Length: > 0 } t ? t : null
+            : null;
 
     /// <summary>"Kingston upon Hull, City of" -> "Kingston upon Hull".</summary>
     internal static string Tidy(string town)

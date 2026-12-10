@@ -91,6 +91,14 @@ public class SourceParsingTests
     }
 
     [Fact]
+    public void Postcodes_io_outcode_response_gives_the_district()
+    {
+        var doc = JsonDocument.Parse("""{ "status": 200, "result": { "outcode": "MK9", "admin_district": ["Milton Keynes"] } }""");
+        Assert.Equal("Milton Keynes", PostcodeTowns.ParseOutcode(doc.RootElement));
+        Assert.Null(PostcodeTowns.ParseOutcode(JsonDocument.Parse("""{ "status": 404, "error": "Outcode not found" }""").RootElement));
+    }
+
+    [Fact]
     public void Missing_results_array_yields_nothing() =>
         Assert.Empty(AdzunaJobSource.Parse(JsonDocument.Parse("""{"exception":"AUTH_FAIL"}""").RootElement));
 }
