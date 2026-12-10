@@ -14,9 +14,15 @@ public sealed class ClaudeOptions
 {
     public string? ApiKey { get; set; }
     public string Model { get; set; } = "claude-opus-5-5";
+
+    /// <summary>Most new (uncached) role explanations per UTC day. Caps spend if the button is abused.</summary>
+    public int DailyLimit { get; set; } = 40;
+
+    /// <summary>Most new role explanations in any rolling hour.</summary>
+    public int HourlyLimit { get; set; } = 10;
 }
 
-public enum EnrichmentStatus { Ok, Cached, NotConfigured, Refused, Failed }
+public enum EnrichmentStatus { Ok, Cached, NotConfigured, Limited, Refused, Failed }
 
 public sealed record EnrichmentResult(EnrichmentStatus Status, RoleInsight? Insight, string? Error = null);
 
@@ -62,6 +68,9 @@ public sealed class RoleEnricher(
         }),
     };
 
+    // One paid call at a time across the app: double-clicks and parallel tabs can't pay twice.
+    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ApiKey);
 
     public async Task<RoleInsight?> GetCachedAsync(string clusterKey, CancellationToken ct = default) =>
@@ -72,6 +81,37 @@ public sealed class RoleEnricher(
         if (await GetCachedAsync(cluster.Key, ct) is { } cached) return new(EnrichmentStatus.Cached, cached);
         if (!IsConfigured) return new(EnrichmentStatus.NotConfigured, null);
 
+        await OneAtATime.WaitAsync(ct);
+        try
+        {
+            // Another visitor may have generated it while we waited.
+            if (await GetCachedAsync(cluster.Key, ct) is { } justMade) return new(EnrichmentStatus.Cached, justMade);
+            if (await LimitReachedAsync(ct) is { } limit) return new(EnrichmentStatus.Limited, null, limit);
+            return await CallClaudeAsync(cluster, ct);
+        }
+        finally
+        {
+            OneAtATime.Release();
+        }
+    }
+
+    /// <summary>Counts today's and this hour's new explanations from the cache table, so limits survive restarts.</summary>
+    internal async Task<string?> LimitReachedAsync(CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var dayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+        var hourAgo = now.AddHours(-1);
+        // Filter in memory: SQLite can't translate DateTimeOffset comparisons, and the table is small.
+        var times = await db.RoleInsights.AsNoTracking().Select(i => i.GeneratedAt).ToListAsync(ct);
+        if (times.Count(t => t >= dayStart) >= options.Value.DailyLimit)
+            return "Today's AI explanations have all been used. Try again tomorrow.";
+        if (times.Count(t => t >= hourAgo) >= options.Value.HourlyLimit)
+            return "Lots of people are asking for AI explanations right now. Try again in a little while.";
+        return null;
+    }
+
+    private async Task<EnrichmentResult> CallClaudeAsync(RoleCluster cluster, CancellationToken ct)
+    {
         var client = new AnthropicClient { ApiKey = options.Value.ApiKey };
         try
         {

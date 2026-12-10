@@ -2,13 +2,21 @@ using RoleRadar.Core;
 using RoleRadar.Infrastructure;
 using RoleRadar.Infrastructure.Ingestion;
 using RoleRadar.Web.Components;
+using Microsoft.AspNetCore.DataProtection;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
+using RoleRadar.Web;
+using RoleRadar.Infrastructure.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddRoleRadar(builder.Configuration);
 builder.Services.AddHealthChecks();
+// Keys live in the database so antiforgery tokens and Blazor circuits survive redeploys.
+builder.Services.AddDataProtection()
+    .SetApplicationName("RoleRadar")
+    .PersistKeysToDbContext<RoleRadarDbContext>();
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     // Coolify/Traefik terminates TLS and forwards the original scheme.
@@ -17,22 +25,38 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownProxies.Clear();
 });
 
+// Public API: 60 requests a minute per client IP (the real IP, after forwarded headers),
+// and identical queries served from a 60-second cache.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("api", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+});
+builder.Services.AddOutputCache(o =>
+    o.AddPolicy("api", p => p.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*")));
+
 var app = builder.Build();
 
 await app.Services.InitialiseRoleRadarAsync();
 
 app.UseForwardedHeaders();
+app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseRateLimiter();
+app.UseOutputCache();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapHealthChecks("/health");
 
-var api = app.MapGroup("/api");
+var api = app.MapGroup("/api").RequireRateLimiting("api").CacheOutput("api");
 api.MapGet("/stats", async (MarketSnapshotService s, CancellationToken ct) => (await s.GetAsync(ct)).Stats);
 api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, CancellationToken ct) =>
 {

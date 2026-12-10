@@ -1,4 +1,5 @@
 using RoleRadar.Core;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace RoleRadar.Infrastructure.Data;
@@ -29,8 +30,11 @@ public sealed class IngestionRun
     public string? Error { get; set; }
 }
 
-public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> options) : DbContext(options)
+public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
+    /// <summary>ASP.NET Core data-protection keys, so antiforgery tokens and circuits survive redeploys.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
     public DbSet<JobListing> Listings => Set<JobListing>();
     public DbSet<RoleInsight> RoleInsights => Set<RoleInsight>();
     public DbSet<IngestionRun> IngestionRuns => Set<IngestionRun>();
@@ -64,5 +68,6 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
         });
 
         b.Entity<IngestionRun>(e => e.ToTable("ingestion_runs"));
+        b.Entity<DataProtectionKey>(e => e.ToTable("data_protection_keys"));
     }
 }

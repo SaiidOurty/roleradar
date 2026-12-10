@@ -90,6 +90,23 @@ public class SourceParsingTests
         Assert.Equal("City of London", towns["EC3R 8EE"]);
     }
 
+    [Theory]
+    [InlineData("https://www.reed.co.uk/jobs/dev/1", "https://www.reed.co.uk/jobs/dev/1")]
+    [InlineData("http://www.adzuna.co.uk/jobs/land/ad/1", "http://www.adzuna.co.uk/jobs/land/ad/1")]
+    [InlineData("javascript:alert(1)", "")]
+    [InlineData("data:text/html,<script>alert(1)</script>", "")]
+    [InlineData("/jobs/relative", "")]
+    [InlineData(null, "")]
+    public void Only_http_links_from_job_boards_are_kept(string? input, string expected) =>
+        Assert.Equal(expected, SourceText.SafeUrl(input));
+
+    [Fact]
+    public void A_malicious_job_url_from_the_api_is_dropped()
+    {
+        const string json = """{ "results": [ { "jobId": 9, "jobTitle": "Dev", "jobUrl": "javascript:alert(document.cookie)" } ] }""";
+        Assert.Equal("", ReedJobSource.Parse(JsonDocument.Parse(json).RootElement, PosterType.Agency).Single().Url);
+    }
+
     [Fact]
     public void Postcodes_io_outcode_response_gives_the_district()
     {
@@ -156,6 +173,75 @@ public sealed class ListingStoreTests : IDisposable
         Assert.Contains(snapshot.Roles, r => r.Signal.Flags.Any(f => f.Code.StartsWith("scam.")));
         Assert.Contains(snapshot.Roles, r => r.Cluster.DisclosedSalary is null && r.EstimatedSalary is not null);
         Assert.All(listings, l => Assert.Equal(JobSource.Demo, l.Source));
+    }
+
+    public void Dispose()
+    {
+        _db.Dispose();
+        _connection.Dispose();
+    }
+}
+
+public sealed class FixedClock(DateTimeOffset now) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => now;
+}
+
+public sealed class RoleEnricherLimitTests : IDisposable
+{
+    private readonly SqliteConnection _connection = new("Data Source=:memory:");
+    private readonly RoleRadarDbContext _db;
+
+    public RoleEnricherLimitTests()
+    {
+        _connection.Open();
+        _db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>().UseSqlite(_connection).Options);
+        _db.Database.EnsureCreated();
+    }
+
+    private RoleEnricher Enricher() => new(_db,
+        Options.Create(new ClaudeOptions { ApiKey = "test-key-not-used", DailyLimit = 5, HourlyLimit = 2 }),
+        new FixedClock(Now), NullLogger<RoleEnricher>.Instance);
+
+    private async Task SeedInsightsAsync(params double[] hoursAgo)
+    {
+        foreach (var h in hoursAgo)
+            _db.RoleInsights.Add(new RoleInsight { ClusterKey = Guid.NewGuid().ToString("N"), GeneratedAt = Now.AddHours(-h) });
+        await _db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Under_both_limits_is_allowed()
+    {
+        await SeedInsightsAsync(0.5, 3);
+        Assert.Null(await Enricher().LimitReachedAsync());
+    }
+
+    [Fact]
+    public async Task Hourly_limit_blocks_a_burst()
+    {
+        await SeedInsightsAsync(0.1, 0.5);
+        Assert.Contains("in a little while", await Enricher().LimitReachedAsync());
+    }
+
+    [Fact]
+    public async Task Daily_limit_blocks_until_tomorrow_and_yesterday_does_not_count()
+    {
+        // Now is 09:00 UTC, so 2h-8h ago is today and 10h+ ago is yesterday.
+        await SeedInsightsAsync(2, 3, 4, 5, 8, 10, 20, 30);
+        Assert.Contains("tomorrow", await Enricher().LimitReachedAsync());
+    }
+
+    [Fact]
+    public async Task A_limited_request_returns_a_message_without_calling_claude()
+    {
+        await SeedInsightsAsync(0.1, 0.2);
+        var cluster = DuplicateClusterer.Cluster([Listing()]).Single();
+
+        var result = await Enricher().EnrichAsync(cluster);
+
+        Assert.Equal(EnrichmentStatus.Limited, result.Status);
+        Assert.Null(result.Insight);
     }
 
     public void Dispose()

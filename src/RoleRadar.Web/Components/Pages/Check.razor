@@ -12,9 +12,10 @@
 
 <section class="card">
     <label for="title">Job title</label>
-    <input id="title" @bind="_title" placeholder="e.g. Senior .NET Developer" />
+    <input id="title" @bind="_title" maxlength="@MaxTitle" placeholder="e.g. Senior .NET Developer" />
     <label for="text">Advert text</label>
-    <textarea id="text" rows="10" @bind="_text" placeholder="Paste the full advert here"></textarea>
+    <textarea id="text" rows="10" @bind="_text" maxlength="@MaxText" placeholder="Paste the full advert here"></textarea>
+    <p class="muted small">Up to @MaxText.ToString("N0") characters.</p>
     <button class="btn" @onclick="RunCheckAsync" disabled="@(string.IsNullOrWhiteSpace(_title) && string.IsNullOrWhiteSpace(_text))">Check advert</button>
 </section>
 
@@ -59,6 +60,9 @@
 }
 
 @code {
+    // Keeps each check cheap and inside Blazor's 32 KB message limit.
+    private const int MaxTitle = 200;
+    private const int MaxText = 12_000;
     private string _title = "";
     private string _text = "";
     private bool _checked;
@@ -67,6 +71,9 @@
 
     private async Task RunCheckAsync()
     {
+        // maxlength is only a browser hint: enforce it on the server too.
+        _title = _title.Length > MaxTitle ? _title[..MaxTitle] : _title;
+        _text = _text.Length > MaxText ? _text[..MaxText] : _text;
         _scamFlags = ScamDetector.Check($"{_title}\n{_text}");
         var snapshot = await Snapshots.GetAsync();
         var titleTokens = Text.TitleTokens(_title);

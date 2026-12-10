@@ -42,6 +42,12 @@ internal static partial class SourceText
         return text.Length <= SnippetLength ? text : text[..SnippetLength].TrimEnd() + "…";
     }
 
+    /// <summary>Only absolute http(s) links from a job board are kept; anything else (javascript:, data:, relative) is dropped.</summary>
+    public static string SafeUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
+            ? u.AbsoluteUri
+            : "";
+
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex Tags();
 
@@ -109,7 +115,7 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
             SalaryMin = j.Dec("minimumSalary"),
             SalaryMax = j.Dec("maximumSalary"),
             Description = SourceText.Clean(j.Str("jobDescription")),
-            Url = j.Str("jobUrl") ?? "",
+            Url = SourceText.SafeUrl(j.Str("jobUrl")),
             PostedAt = j.UkDate("date"),
             ExpiresAt = j.UkDate("expirationDate"),
         }).ToList();
@@ -170,7 +176,7 @@ public sealed class AdzunaJobSource(HttpClient http, IOptions<AdzunaOptions> opt
                 SalaryMax = j.Dec("salary_max"),
                 SalaryIsPredicted = j.Str("salary_is_predicted") == "1",
                 Description = SourceText.Clean(j.Str("description")),
-                Url = j.Str("redirect_url") ?? "",
+                Url = SourceText.SafeUrl(j.Str("redirect_url")),
                 PostedAt = DateTimeOffset.TryParse(j.Str("created"), CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal, out var created) ? created : null,
             };

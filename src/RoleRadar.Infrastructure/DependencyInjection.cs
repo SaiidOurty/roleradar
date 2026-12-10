@@ -4,6 +4,8 @@ using RoleRadar.Infrastructure.Demo;
 using RoleRadar.Infrastructure.Ingestion;
 using RoleRadar.Infrastructure.Sources;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -56,7 +58,7 @@ public static class DependencyInjection
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<RoleRadarDbContext>();
         var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("RoleRadar.Startup");
-        await db.Database.EnsureCreatedAsync(ct);
+        await PrepareSchemaAsync(db, log, ct);
 
         var options = sp.GetRequiredService<IOptions<RoleRadarOptions>>().Value;
         var ingestion = sp.GetRequiredService<IngestionService>();
@@ -75,6 +77,38 @@ public static class DependencyInjection
             log.LogInformation("No job board configured: loaded demo dataset.");
         }
     }
+
+    /// <summary>
+    /// PostgreSQL: apply migrations. A database created before migrations existed (by EnsureCreated)
+    /// is baselined first: its tables already match InitialCreate, so that migration is recorded as applied.
+    /// SQLite (local runs, tests): create straight from the model.
+    /// </summary>
+    private static async Task PrepareSchemaAsync(RoleRadarDbContext db, ILogger log, CancellationToken ct)
+    {
+        if (!db.Database.IsNpgsql())
+        {
+            await db.Database.EnsureCreatedAsync(ct);
+            return;
+        }
+
+        var applied = await db.Database.GetAppliedMigrationsAsync(ct);
+        if (!applied.Any() && await TableExistsAsync(db, "listings", ct))
+        {
+            var initial = db.Database.GetMigrations().First();
+            var history = db.GetService<IHistoryRepository>();
+            await db.Database.ExecuteSqlRawAsync(history.GetCreateIfNotExistsScript(), ct);
+            await db.Database.ExecuteSqlRawAsync(
+                history.GetInsertScript(new HistoryRow(initial, ProductInfo.GetVersion())), ct);
+            log.LogInformation("Baselined existing database at migration {Migration}", initial);
+        }
+
+        await db.Database.MigrateAsync(ct);
+    }
+
+    private static async Task<bool> TableExistsAsync(RoleRadarDbContext db, string table, CancellationToken ct) =>
+        await db.Database
+            .SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = {table}) AS \"Value\"")
+            .SingleAsync(ct);
 
     private static void TryAddTimeProvider(this IServiceCollection services)
     {
