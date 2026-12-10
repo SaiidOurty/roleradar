@@ -36,6 +36,28 @@ public class ClusteringTests
     }
 
     [Fact]
+    public void Two_different_direct_employers_are_never_the_same_role()
+    {
+        var listings = new[]
+        {
+            Listing("C# Developer", "Margie's Travel", PosterType.DirectEmployer, "Leeds", 42_000, 50_000, "Booking engine work."),
+            Listing(".NET Developer", "Tailspin Logistics", PosterType.DirectEmployer, "Leeds", 45_000, 55_000, "Route planning APIs."),
+        };
+        Assert.Equal(2, DuplicateClusterer.Cluster(listings).Count);
+    }
+
+    [Fact]
+    public void Remote_does_not_match_a_named_city_on_title_and_salary_alone()
+    {
+        var listings = new[]
+        {
+            Listing(".NET Developer", "Acme Recruitment", location: "Remote", description: "Booking engine integrations."),
+            Listing(".NET Developer", "Bright Talent", location: "Milton Keynes", description: "Route-planning APIs."),
+        };
+        Assert.Equal(2, DuplicateClusterer.Cluster(listings).Count);
+    }
+
+    [Fact]
     public void Junior_and_senior_versions_of_a_title_are_not_merged()
     {
         var listings = new[] { Listing("Junior .NET Developer"), Listing("Senior .NET Developer") };

@@ -33,7 +33,10 @@ public static class SignalScorer
         {
             score -= Math.Min(15, 5 * (cluster.AgencyPosterCount - 1));
             flags.Add(new("multi-agency", FlagSeverity.Warning,
-                $"The same role is advertised by {cluster.AgencyPosterCount} different agencies. Apply once, through one of them."));
+                $"The same role is advertised by {cluster.AgencyPosterCount} different agencies. " +
+                (cluster.HasDirectEmployer
+                    ? "The employer also advertises it directly, so apply to them."
+                    : "Apply once, through one of them, or you may be put forward twice.")));
         }
 
         var reposts = cluster.RepostCount;

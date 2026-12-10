@@ -1,7 +1,138 @@
 ﻿@page "/"
+@rendermode InteractiveServer
+@inject MarketSnapshotService Snapshots
+@inject TimeProvider Clock
 
-<PageTitle>Home</PageTitle>
+<PageTitle>UK Job Signal · one real role, not six adverts</PageTitle>
 
-<h1>Hello, world!</h1>
+<section class="hero">
+    <h1>One real role, not six adverts.</h1>
+    <p>
+        UK tech job boards are full of the same role advertised by several agencies, adverts re-posted to look new,
+        and "competitive" salaries. UK Job Signal groups duplicate adverts into the role behind them, shows how long
+        it has really been open, and estimates the salary from similar adverts.
+    </p>
+</section>
 
-Welcome to your new app.
+@if (_snapshot is null)
+{
+    <p class="muted">Analysing adverts…</p>
+}
+else
+{
+    @if (_isDemo)
+    {
+        <div class="banner">
+            <strong>Demo data.</strong> No job-board API key is configured, so this page shows a small synthetic dataset
+            with fictional companies. Add Reed or Adzuna keys to analyse live UK adverts.
+        </div>
+    }
+
+    <section class="stats">
+        <div class="stat"><span class="stat-value">@_snapshot.Stats.TotalListings</span><span class="stat-label">adverts tracked</span></div>
+        <div class="stat"><span class="stat-value">@_snapshot.Stats.UniqueRoles</span><span class="stat-label">distinct roles behind them</span></div>
+        <div class="stat"><span class="stat-value">@UiFormat.Percent(_snapshot.Stats.DuplicateShare)</span><span class="stat-label">of adverts are duplicates or reposts</span></div>
+        <div class="stat"><span class="stat-value">@UiFormat.Percent(_snapshot.Stats.AgencyShare)</span><span class="stat-label">posted by agencies</span></div>
+        <div class="stat"><span class="stat-value">@UiFormat.Percent(_snapshot.Stats.HiddenSalaryShare)</span><span class="stat-label">hide the salary</span></div>
+        <div class="stat"><span class="stat-value">@_snapshot.Stats.RepostedRoles</span><span class="stat-label">roles re-posted as new</span></div>
+    </section>
+
+    <section class="filters" aria-label="Filter roles">
+        <input type="search" placeholder="Search titles, e.g. Blazor, junior, senior C#" @bind="_query" @bind:event="oninput" aria-label="Search roles" />
+        <select @bind="_verdict" aria-label="Filter by verdict">
+            <option value="">All verdicts</option>
+            <option value="@Verdict.LikelyReal">Likely real</option>
+            <option value="@Verdict.MixedSignals">Mixed signals</option>
+            <option value="@Verdict.TreatWithCaution">Treat with caution</option>
+        </select>
+        <select @bind="_sort" aria-label="Sort roles">
+            <option value="score">Best signal first</option>
+            <option value="newest">Newest first</option>
+            <option value="posters">Most adverts first</option>
+        </select>
+        <label class="check"><input type="checkbox" @bind="_liveOnly" /> Live roles only</label>
+    </section>
+
+    <p class="muted result-count">@Filtered.Count() roles</p>
+
+    <div class="roles">
+        @foreach (var r in Filtered)
+        {
+            <a class="role" href="/roles/@r.Cluster.Key">
+                <div class="role-main">
+                    <h2>@r.Cluster.Title</h2>
+                    <div class="role-meta">
+                        <span>@r.Cluster.Location</span>
+                        <span>@SalaryText(r)</span>
+                        <span>First seen @UiFormat.Ago(r.Cluster.FirstSeenAt, _now)</span>
+                    </div>
+                    <div class="role-posters">
+                        @if (r.Cluster.Listings.Count > 1)
+                        {
+                            <span class="pill">@r.Cluster.Listings.Count adverts · @r.Cluster.Posters.Count advertisers</span>
+                        }
+                        @foreach (var f in r.Signal.Flags.Where(f => f.Severity is FlagSeverity.Warning or FlagSeverity.High).Take(3))
+                        {
+                            <span class="flag @UiFormat.SeverityClass(f.Severity)">@FlagShort(f.Code)</span>
+                        }
+                    </div>
+                </div>
+                <ScoreBadge Signal="r.Signal" />
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private MarketSnapshot? _snapshot;
+    private DateTimeOffset _now;
+    private bool _isDemo;
+    private string _query = "";
+    private string _verdict = "";
+    private string _sort = "score";
+    private bool _liveOnly = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _snapshot = await Snapshots.GetAsync();
+        _now = Clock.GetUtcNow();
+        _isDemo = _snapshot.Roles.Any(r => r.Cluster.Listings.Any(l => l.Source == JobSource.Demo));
+    }
+
+    private IEnumerable<RoleView> Filtered
+    {
+        get
+        {
+            var roles = _snapshot!.Roles.AsEnumerable();
+            if (_liveOnly) roles = roles.Where(r => Snapshots.IsLive(r.Cluster));
+            if (!string.IsNullOrWhiteSpace(_query))
+            {
+                var tokens = Text.TitleTokens(_query);
+                roles = roles.Where(r =>
+                    r.Cluster.Title.Contains(_query, StringComparison.OrdinalIgnoreCase) ||
+                    (tokens.Count > 0 && tokens.All(t => Text.TitleTokens(r.Cluster.Title).Contains(t))));
+            }
+            if (Enum.TryParse<Verdict>(_verdict, out var v)) roles = roles.Where(r => r.Signal.Verdict == v);
+            return _sort switch
+            {
+                "newest" => roles.OrderByDescending(r => r.Cluster.FirstSeenAt),
+                "posters" => roles.OrderByDescending(r => r.Cluster.Listings.Count),
+                _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstSeenAt),
+            };
+        }
+    }
+
+    private static string SalaryText(RoleView r) =>
+        r.Cluster.DisclosedSalary is null && r.EstimatedSalary is not null
+            ? $"{UiFormat.Salary(r)} (estimated)"
+            : UiFormat.Salary(r);
+
+    private static string FlagShort(string code) => code switch
+    {
+        "multi-agency" => "Same role, several agencies",
+        "reposted" => "Re-posted",
+        "long-running" => "Open a long time",
+        _ when code.StartsWith("scam.") => "Scam warning",
+        _ => code,
+    };
+}

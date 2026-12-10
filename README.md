@@ -1,0 +1,82 @@
+# UK Job Signal
+
+**One real role, not six adverts.** UK Job Signal tracks UK .NET job adverts over time. It groups the same role advertised by several agencies, spots adverts re-posted to look new, estimates hidden salaries from similar adverts, and gives every role a transparent 0–100 signal score.
+
+![Dashboard](docs/dashboard.jpg)
+
+## Why
+
+Job hunting in UK tech means seeing the same vacancy again and again. Three agencies rewrite one bank's advert, a "new" posting has been up for twelve weeks, and the salary is "competitive". Job boards don't show advert history. UK Job Signal builds that history itself.
+
+| Same role, 4 advertisers | Re-posted "ghost" job |
+|---|---|
+| ![Multi-agency role](docs/role-multi-agency.jpg) | ![Ghost job](docs/role-ghost-job.jpg) |
+
+## Features
+
+- **Duplicate detection.** Titles are normalised ("Snr C# Engineer" ≈ "Senior .NET Developer") and compared with Jaccard similarity. Advert text is compared with word 3-gram shingles. Matches are merged with union-find, and junior and senior roles are never merged.
+- **Repost detection.** When the same advertiser posts the same title in the same place under a new listing ID, it counts as a repost.
+- **Salary estimation.** A hidden salary is estimated as the p25–p75 range of comparable disclosed salaries. Each advertiser counts once, and day rates and job-board guesses are excluded.
+- **Signal score.** Each role starts at 75. Every adjustment, such as direct employer, agency-only, multi-agency, reposts, age, hidden salary or scam patterns, is shown with its reason.
+- **Scam checks.** Rule-based detection of WhatsApp-only contact, upfront fees, crypto pay, personal email addresses and pressure tactics.
+- **Check an advert.** Paste any advert, including from LinkedIn or Indeed, to run the scam checks and find the same role among the tracked adverts.
+- **AI explanation (optional).** Claude reads a role's adverts and returns structured JSON with the likely employer behind agency adverts, sector, real stack and what to check. Advert text is treated as untrusted input, and results are cached per role.
+- **JSON API.** `GET /api/stats` and `GET /api/roles?minScore=70&q=blazor`.
+
+## Stack
+
+| Layer | Tech |
+|---|---|
+| UI | Blazor Web App (.NET 11, interactive server rendering), hand-written CSS |
+| Domain | `JobSignal.Core`: pure C# with no dependencies; clustering, scoring and salary estimation |
+| Data | EF Core 11, PostgreSQL in production, SQLite locally and in tests |
+| Ingestion | `BackgroundService` + `PeriodicTimer`, typed `HttpClient`s for the Reed and Adzuna APIs |
+| AI | Official Anthropic C# SDK, structured outputs (JSON schema), server-side refusal fallback |
+| Ops | Docker multi-stage build, docker compose with Postgres, GitHub Actions CI, `/health` endpoint |
+
+```
+src/
+  JobSignal.Core/            domain logic, no I/O
+  JobSignal.Infrastructure/  EF Core, job-board clients, ingestion worker, Claude enricher, demo data
+  JobSignal.Web/             Blazor UI + minimal API
+tests/
+  JobSignal.Tests/           xUnit: 52 tests (algorithms, API parsing, SQLite upsert, prompt building)
+```
+
+## Run it
+
+With no API keys, the app runs on a clearly labelled synthetic dataset that uses fictional companies.
+
+```bash
+dotnet run --project src/JobSignal.Web        # http://localhost:5167, SQLite, demo data
+dotnet test
+```
+
+With PostgreSQL and live data:
+
+```bash
+cp .env.example .env    # add Reed and/or Adzuna keys, optionally ANTHROPIC_API_KEY
+docker compose up --build   # http://localhost:8080
+```
+
+| Setting | Env var | Notes |
+|---|---|---|
+| Reed key | `Reed__ApiKey` | Free at reed.co.uk/developers |
+| Adzuna keys | `Adzuna__AppId`, `Adzuna__AppKey` | Free at developer.adzuna.com |
+| Claude key | `Claude__ApiKey` | Optional, powers "Explain this role" |
+| Database | `ConnectionStrings__JobSignal` | `Host=...` uses PostgreSQL, anything else uses SQLite |
+| Search terms | `JobSignal__Queries__0..n` | Defaults: .NET, C#, Blazor developer |
+
+## Deploy (Coolify)
+
+Create a **Docker Compose** resource from this repo. Coolify builds the `web` service, generates `SERVICE_PASSWORD_POSTGRES` for the database, and routes your domain to port 8080. Set the API keys as environment variables. Health check: `/health`.
+
+## Data and ethics
+
+- Data comes from the official Reed and Adzuna APIs. LinkedIn and Indeed are **not** scraped.
+- Only short snippets are stored, and every advert links back to its source.
+- A low score is a prompt to check, not proof that a role is fake.
+
+## Licence
+
+MIT

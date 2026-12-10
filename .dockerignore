@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/*.db
+**/*.db-*
+.git/
+.github/
+.claude/
+.vs/
+.vscode/
+tests/
+*.md
+.env
+.env.*

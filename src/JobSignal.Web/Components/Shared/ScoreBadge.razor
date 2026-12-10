@@ -1,0 +1,9 @@
+<span class="score @UiFormat.VerdictClass(Signal.Verdict) @(Large ? "large" : "")" title="Signal score: @Signal.Score / 100">
+    <strong>@Signal.Score</strong>
+    <span>@UiFormat.VerdictLabel(Signal.Verdict)</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public RoleSignal Signal { get; set; } = default!;
+    [Parameter] public bool Large { get; set; }
+}

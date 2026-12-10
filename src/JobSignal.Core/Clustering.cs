@@ -107,6 +107,10 @@ public static class DuplicateClusterer
             if (a.Source == b.Source && a.ExternalId == b.ExternalId) return true;
             if (!SeniorityCompatible(seniority[i], seniority[j])) return false;
 
+            // Two different companies hiring directly are two different jobs, however similar.
+            if (a.PosterType == PosterType.DirectEmployer && b.PosterType == PosterType.DirectEmployer &&
+                posters[i] != posters[j]) return false;
+
             var titleSim = Text.Jaccard(titles[i], titles[j]);
             if (titleSim < options.TitleThreshold) return false;
 
@@ -123,10 +127,15 @@ public static class DuplicateClusterer
     private static bool SeniorityCompatible(Seniority a, Seniority b) =>
         a == b || a == Seniority.Unknown || b == Seniority.Unknown;
 
+    private static readonly HashSet<string> LocationNoise = ["city", "of", "greater", "uk", "united", "kingdom", "england", "and"];
+
     private static bool SameLocation(JobListing a, JobListing b)
     {
-        var la = Text.TitleTokens(a.Location);
-        var lb = Text.TitleTokens(b.Location);
+        static HashSet<string> Tokens(string location) =>
+            Text.Canonicalise(location).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(t => !LocationNoise.Contains(t)).ToHashSet();
+        var la = Tokens(a.Location);
+        var lb = Tokens(b.Location);
         if (la.Count == 0 || lb.Count == 0) return true;
         return la.Overlaps(lb);
     }
