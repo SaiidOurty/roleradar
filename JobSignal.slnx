@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JobSignal.Core/JobSignal.Core.csproj" />
+    <Project Path="src/JobSignal.Infrastructure/JobSignal.Infrastructure.csproj" />
+    <Project Path="src/JobSignal.Web/JobSignal.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JobSignal.Tests/JobSignal.Tests.csproj" />
+  </Folder>
+</Solution>
