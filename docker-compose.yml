@@ -17,7 +17,7 @@ services:
       Adzuna__AppKey: ${ADZUNA_APP_KEY:-}
       Claude__ApiKey: ${ANTHROPIC_API_KEY:-}
       RoleRadar__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
-    ports:
+    expose:
       - "8080"
 
   db:
