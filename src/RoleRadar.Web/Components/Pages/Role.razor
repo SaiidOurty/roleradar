@@ -1,0 +1,171 @@
+@page "/roles/{Key}"
+@rendermode InteractiveServer
+@inject MarketSnapshotService Snapshots
+@inject RoleEnricher Enricher
+@inject TimeProvider Clock
+
+@if (_role is null)
+{
+    <PageTitle>Role not found · RoleRadar</PageTitle>
+    @if (_loaded)
+    {
+        <h1>Role not found</h1>
+        <p>This role may have closed and dropped out of the history window. <a href="/">Back to all roles</a>.</p>
+    }
+}
+else
+{
+    var c = _role.Cluster;
+    <PageTitle>@c.Title · RoleRadar</PageTitle>
+
+    <a class="back" href="/">← All roles</a>
+
+    <section class="role-header">
+        <div>
+            <h1>@c.Title</h1>
+            <p class="role-meta">
+                <span>@c.Location</span>
+                <span>@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
+                <span>First seen @UiFormat.Ago(c.FirstSeenAt, _now)</span>
+                <span>@(Snapshots.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
+            </p>
+        </div>
+        <ScoreBadge Signal="_role.Signal" Large="true" />
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <h2>Why this score</h2>
+            <ul class="flags">
+                @foreach (var f in _role.Signal.Flags)
+                {
+                    <li class="@UiFormat.SeverityClass(f.Severity)">@f.Message</li>
+                }
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>Salary</h2>
+            @if (c.DisclosedSalary is { } d)
+            {
+                <p class="big">@UiFormat.Salary(_role)</p>
+                <p class="muted">Stated in at least one advert for this role.</p>
+            }
+            else if (_role.EstimatedSalary is { } e)
+            {
+                <p class="big">@UiFormat.Money(e.P25) – @UiFormat.Money(e.P75)</p>
+                <p class="muted">
+                    Estimated. No advert states a salary, so this is the middle half of @e.SampleSize similar adverts
+                    that do (median @UiFormat.Money(e.Median)). Day rates and job-board guesses are excluded.
+                </p>
+            }
+            else
+            {
+                <p class="big">Not stated</p>
+                <p class="muted">Not enough similar adverts with a salary to estimate it.</p>
+            }
+        </section>
+    </div>
+
+    <section class="card ai">
+        <div class="ai-head">
+            <h2>What is this job really?</h2>
+            <span class="muted small">AI analysis by Claude</span>
+        </div>
+        @if (_insight is { } i)
+        {
+            <p>@i.Summary</p>
+            <dl class="facts">
+                <dt>Likely employer</dt><dd>@i.LikelyEndClient</dd>
+                <dt>Sector</dt><dd>@i.Sector</dd>
+                <dt>Tech stack</dt><dd>@i.TechStack</dd>
+                <dt>Seniority</dt><dd>@i.Seniority</dd>
+            </dl>
+            @if (!string.IsNullOrWhiteSpace(i.Concerns))
+            {
+                <h3>Things to check before applying</h3>
+                <ul>
+                    @foreach (var line in i.Concerns.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        <li>@line</li>
+                    }
+                </ul>
+            }
+            <p class="muted small">Generated @UiFormat.Ago(i.GeneratedAt, _now) by @i.Model. AI can be wrong: check the adverts.</p>
+        }
+        else if (!Enricher.IsConfigured)
+        {
+            <p class="muted">Add a Claude API key (<code>Claude__ApiKey</code>) to read the adverts and name the likely employer, stack and red flags.</p>
+        }
+        else
+        {
+            <p class="muted">Claude reads the adverts for this role and explains who is probably hiring, the real stack, and what to check.</p>
+            <button class="btn" disabled="@_busy" @onclick="EnrichAsync">@(_busy ? "Reading the adverts…" : "Explain this role")</button>
+            @if (_error is not null) { <p class="error">@_error</p> }
+        }
+    </section>
+
+    <section class="card">
+        <h2>@c.Listings.Count @(c.Listings.Count == 1 ? "advert" : "adverts") for this role</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Advertiser</th><th>Type</th><th>Title as advertised</th><th>Salary</th><th>First seen</th><th>Last seen</th><th>Source</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in c.Listings.OrderBy(l => l.FirstSeenAt))
+                    {
+                        <tr>
+                            <td>@l.Company</td>
+                            <td>@UiFormat.Poster(l.PosterType)</td>
+                            <td>@l.Title</td>
+                            <td>@(l.HasDisclosedSalary ? $"{UiFormat.Money(l.SalaryMin ?? l.SalaryMax!.Value)}–{UiFormat.Money(l.SalaryMax ?? l.SalaryMin!.Value)}" : "Not stated")</td>
+                            <td>@l.FirstSeenAt.ToString("d MMM yyyy")</td>
+                            <td>@l.LastSeenAt.ToString("d MMM yyyy")</td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(l.Url))
+                                {
+                                    <a href="@l.Url" target="_blank" rel="noopener nofollow">@l.Source ↗</a>
+                                }
+                                else
+                                {
+                                    <span class="muted">@l.Source</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter] public string Key { get; set; } = "";
+    private RoleView? _role;
+    private RoleInsight? _insight;
+    private DateTimeOffset _now;
+    private bool _loaded;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _now = Clock.GetUtcNow();
+        var snapshot = await Snapshots.GetAsync();
+        _role = snapshot.Roles.FirstOrDefault(r => r.Cluster.Key == Key);
+        _insight = _role is null ? null : await Enricher.GetCachedAsync(_role.Cluster.Key);
+        _loaded = true;
+    }
+
+    private async Task EnrichAsync()
+    {
+        if (_role is null) return;
+        _busy = true;
+        _error = null;
+        var result = await Enricher.EnrichAsync(_role.Cluster);
+        _insight = result.Insight;
+        _error = result.Error;
+        _busy = false;
+    }
+}

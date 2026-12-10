@@ -1,4 +1,4 @@
-# Runs UK Job Signal with PostgreSQL.
+# Runs RoleRadar with PostgreSQL.
 # Locally:  cp .env.example .env  &&  docker compose up --build   ->  http://localhost:8080
 # Coolify:  deploy this file as a "Docker Compose" resource; Coolify generates
 #           SERVICE_PASSWORD_POSTGRES and lets you attach a domain to the "web" service.
@@ -11,12 +11,12 @@ services:
       db:
         condition: service_healthy
     environment:
-      ConnectionStrings__JobSignal: "Host=db;Port=5432;Database=jobsignal;Username=jobsignal;Password=${SERVICE_PASSWORD_POSTGRES:-jobsignal-local}"
+      ConnectionStrings__RoleRadar: "Host=db;Port=5432;Database=roleradar;Username=roleradar;Password=${SERVICE_PASSWORD_POSTGRES:-roleradar-local}"
       Reed__ApiKey: ${REED_API_KEY:-}
       Adzuna__AppId: ${ADZUNA_APP_ID:-}
       Adzuna__AppKey: ${ADZUNA_APP_KEY:-}
       Claude__ApiKey: ${ANTHROPIC_API_KEY:-}
-      JobSignal__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
+      RoleRadar__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
     ports:
       - "8080"
 
@@ -24,13 +24,13 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: jobsignal
-      POSTGRES_USER: jobsignal
-      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES:-jobsignal-local}
+      POSTGRES_DB: roleradar
+      POSTGRES_USER: roleradar
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES:-roleradar-local}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U jobsignal -d jobsignal"]
+      test: ["CMD-SHELL", "pg_isready -U roleradar -d roleradar"]
       interval: 5s
       timeout: 5s
       retries: 10

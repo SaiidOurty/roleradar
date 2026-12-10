@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RoleRadar.Core/RoleRadar.Core.csproj" />
+    <Project Path="src/RoleRadar.Infrastructure/RoleRadar.Infrastructure.csproj" />
+    <Project Path="src/RoleRadar.Web/RoleRadar.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RoleRadar.Tests/RoleRadar.Tests.csproj" />
+  </Folder>
+</Solution>

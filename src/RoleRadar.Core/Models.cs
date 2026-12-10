@@ -1,0 +1,51 @@
+namespace RoleRadar.Core;
+
+public enum JobSource { Reed, Adzuna, Demo }
+
+public enum PosterType { Unknown, Agency, DirectEmployer }
+
+public enum Seniority { Unknown, Junior, Mid, Senior, Lead }
+
+/// <summary>
+/// One advert as seen on one job board. The same underlying role usually appears
+/// as several listings (one per agency, plus reposts).
+/// </summary>
+public sealed class JobListing
+{
+    public int Id { get; set; }
+    public JobSource Source { get; set; }
+    public string ExternalId { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Company { get; set; } = "";
+    public PosterType PosterType { get; set; }
+    public string Location { get; set; } = "";
+    public decimal? SalaryMin { get; set; }
+    public decimal? SalaryMax { get; set; }
+
+    /// <summary>True when the job board guessed the salary rather than the advertiser stating it.</summary>
+    public bool SalaryIsPredicted { get; set; }
+
+    /// <summary>Short description snippet. Full advert text is not stored or republished.</summary>
+    public string Description { get; set; } = "";
+    public string Url { get; set; } = "";
+    public DateTimeOffset? PostedAt { get; set; }
+    public DateTimeOffset? ExpiresAt { get; set; }
+    public DateTimeOffset FirstSeenAt { get; set; }
+    public DateTimeOffset LastSeenAt { get; set; }
+    public int TimesSeen { get; set; } = 1;
+
+    public bool HasDisclosedSalary =>
+        !SalaryIsPredicted && (SalaryMin is > 0 || SalaryMax is > 0);
+
+    public string SourceKey => $"{Source}:{ExternalId}";
+}
+
+public sealed record SalaryEstimate(decimal P25, decimal Median, decimal P75, int SampleSize);
+
+public enum FlagSeverity { Positive, Info, Warning, High }
+
+public sealed record SignalFlag(string Code, FlagSeverity Severity, string Message);
+
+public enum Verdict { LikelyReal, MixedSignals, TreatWithCaution }
+
+public sealed record RoleSignal(int Score, Verdict Verdict, IReadOnlyList<SignalFlag> Flags);

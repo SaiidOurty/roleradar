@@ -1,12 +1,12 @@
-# UK Job Signal
+# RoleRadar
 
-**One real role, not six adverts.** UK Job Signal tracks UK .NET job adverts over time. It groups the same role advertised by several agencies, spots adverts re-posted to look new, estimates hidden salaries from similar adverts, and gives every role a transparent 0–100 signal score.
+**One real role, not six adverts.** RoleRadar tracks UK .NET job adverts over time. It groups the same role advertised by several agencies, spots adverts re-posted to look new, estimates hidden salaries from similar adverts, and gives every role a transparent 0–100 signal score.
 
 ![Dashboard](docs/dashboard.jpg)
 
 ## Why
 
-Job hunting in UK tech means seeing the same vacancy again and again. Three agencies rewrite one bank's advert, a "new" posting has been up for twelve weeks, and the salary is "competitive". Job boards don't show advert history. UK Job Signal builds that history itself.
+Job hunting in UK tech means seeing the same vacancy again and again. Three agencies rewrite one bank's advert, a "new" posting has been up for twelve weeks, and the salary is "competitive". Job boards don't show advert history. RoleRadar builds that history itself.
 
 | Same role, 4 advertisers | Re-posted "ghost" job |
 |---|---|
@@ -28,7 +28,7 @@ Job hunting in UK tech means seeing the same vacancy again and again. Three agen
 | Layer | Tech |
 |---|---|
 | UI | Blazor Web App (.NET 11, interactive server rendering), hand-written CSS |
-| Domain | `JobSignal.Core`: pure C# with no dependencies; clustering, scoring and salary estimation |
+| Domain | `RoleRadar.Core`: pure C# with no dependencies; clustering, scoring and salary estimation |
 | Data | EF Core 11, PostgreSQL in production, SQLite locally and in tests |
 | Ingestion | `BackgroundService` + `PeriodicTimer`, typed `HttpClient`s for the Reed and Adzuna APIs |
 | AI | Official Anthropic C# SDK, structured outputs (JSON schema), server-side refusal fallback |
@@ -36,11 +36,11 @@ Job hunting in UK tech means seeing the same vacancy again and again. Three agen
 
 ```
 src/
-  JobSignal.Core/            domain logic, no I/O
-  JobSignal.Infrastructure/  EF Core, job-board clients, ingestion worker, Claude enricher, demo data
-  JobSignal.Web/             Blazor UI + minimal API
+  RoleRadar.Core/            domain logic, no I/O
+  RoleRadar.Infrastructure/  EF Core, job-board clients, ingestion worker, Claude enricher, demo data
+  RoleRadar.Web/             Blazor UI + minimal API
 tests/
-  JobSignal.Tests/           xUnit: 52 tests (algorithms, API parsing, SQLite upsert, prompt building)
+  RoleRadar.Tests/           xUnit: 52 tests (algorithms, API parsing, SQLite upsert, prompt building)
 ```
 
 ## Run it
@@ -48,7 +48,7 @@ tests/
 With no API keys, the app runs on a clearly labelled synthetic dataset that uses fictional companies.
 
 ```bash
-dotnet run --project src/JobSignal.Web        # http://localhost:5167, SQLite, demo data
+dotnet run --project src/RoleRadar.Web        # http://localhost:5167, SQLite, demo data
 dotnet test
 ```
 
@@ -64,8 +64,8 @@ docker compose up --build   # http://localhost:8080
 | Reed key | `Reed__ApiKey` | Free at reed.co.uk/developers |
 | Adzuna keys | `Adzuna__AppId`, `Adzuna__AppKey` | Free at developer.adzuna.com |
 | Claude key | `Claude__ApiKey` | Optional, powers "Explain this role" |
-| Database | `ConnectionStrings__JobSignal` | `Host=...` uses PostgreSQL, anything else uses SQLite |
-| Search terms | `JobSignal__Queries__0..n` | Defaults: .NET, C#, Blazor developer |
+| Database | `ConnectionStrings__RoleRadar` | `Host=...` uses PostgreSQL, anything else uses SQLite |
+| Search terms | `RoleRadar__Queries__0..n` | Defaults: .NET, C#, Blazor developer |
 
 ## Deploy (Coolify)
 

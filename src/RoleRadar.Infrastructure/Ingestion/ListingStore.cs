@@ -1,0 +1,58 @@
+using RoleRadar.Core;
+using RoleRadar.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace RoleRadar.Infrastructure.Ingestion;
+
+public sealed record UpsertResult(int Added, int Updated);
+
+/// <summary>
+/// Stores what each poll sees. Job boards don't give a reliable history, so we
+/// build our own: first-seen, last-seen and how many polls a listing appeared in.
+/// </summary>
+public sealed class ListingStore(RoleRadarDbContext db)
+{
+    public async Task<UpsertResult> UpsertAsync(IEnumerable<JobListing> fetched, DateTimeOffset now, CancellationToken ct = default)
+    {
+        var incoming = fetched
+            .Where(l => !string.IsNullOrWhiteSpace(l.ExternalId))
+            .DistinctBy(l => (l.Source, l.ExternalId))
+            .ToList();
+        if (incoming.Count == 0) return new(0, 0);
+
+        var sources = incoming.Select(l => l.Source).Distinct().ToList();
+        var ids = incoming.Select(l => l.ExternalId).ToList();
+        var existing = await db.Listings
+            .Where(l => sources.Contains(l.Source) && ids.Contains(l.ExternalId))
+            .ToDictionaryAsync(l => (l.Source, l.ExternalId), ct);
+
+        int added = 0, updated = 0;
+        foreach (var l in incoming)
+        {
+            if (existing.TryGetValue((l.Source, l.ExternalId), out var current))
+            {
+                current.LastSeenAt = now;
+                current.TimesSeen++;
+                current.Title = l.Title;
+                current.SalaryMin = l.SalaryMin;
+                current.SalaryMax = l.SalaryMax;
+                current.SalaryIsPredicted = l.SalaryIsPredicted;
+                current.ExpiresAt = l.ExpiresAt ?? current.ExpiresAt;
+                if (l.PosterType != PosterType.Unknown) current.PosterType = l.PosterType;
+                updated++;
+            }
+            else
+            {
+                l.Id = 0;
+                l.FirstSeenAt = now;
+                l.LastSeenAt = now;
+                l.TimesSeen = 1;
+                db.Listings.Add(l);
+                added++;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        return new(added, updated);
+    }
+}

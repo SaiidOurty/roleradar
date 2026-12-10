@@ -27,4 +27,4 @@ jobs:
     needs: test
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t uk-job-signal:${{ github.sha }} .
+      - run: docker build -t roleradar:${{ github.sha }} .
