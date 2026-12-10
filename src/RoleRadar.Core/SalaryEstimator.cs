@@ -9,22 +9,40 @@ public static class SalaryEstimator
     public const int MinimumSample = 3;
     private const decimal DayRateCeiling = 2_000m;
 
+    /// <summary>A disclosed annual salary, with its title already tokenised and classified.</summary>
+    public sealed record PoolEntry(IReadOnlySet<string> TitleTokens, Seniority Seniority, (string Poster, string Title) Key, decimal Midpoint);
+
+    /// <summary>
+    /// The adverts usable as salary evidence, prepared once: estimating every role then reuses
+    /// the tokens instead of re-tokenising the whole pool per role.
+    /// </summary>
+    public static IReadOnlyList<PoolEntry> Prepare(IEnumerable<JobListing> pool) =>
+        pool.Where(l => l.HasDisclosedSalary)
+            .Select(l => (Listing: l, Mid: Midpoint(l)))
+            .Where(x => x.Mid > DayRateCeiling)
+            .Select(x => new PoolEntry(
+                Text.TitleTokens(x.Listing.Title),
+                SeniorityClassifier.FromTitle(x.Listing.Title),
+                (Text.PosterKey(x.Listing.Company), x.Listing.Title.ToLowerInvariant()),
+                x.Mid))
+            .ToList();
+
     public static SalaryEstimate? Estimate(
-        string title, IEnumerable<JobListing> pool, double minTitleSimilarity = 0.5)
+        string title, IEnumerable<JobListing> pool, double minTitleSimilarity = 0.5) =>
+        Estimate(title, Prepare(pool), minTitleSimilarity);
+
+    public static SalaryEstimate? Estimate(
+        string title, IReadOnlyList<PoolEntry> pool, double minTitleSimilarity = 0.5)
     {
         var targetTokens = Text.TitleTokens(title);
         var targetSeniority = SeniorityClassifier.FromTitle(title);
 
         var midpoints = pool
-            .Where(l => l.HasDisclosedSalary)
-            .Select(l => (Listing: l, Mid: Midpoint(l)))
-            .Where(x => x.Mid > DayRateCeiling)
-            .Where(x => SeniorityClassifier.FromTitle(x.Listing.Title) is var s &&
-                        (s == targetSeniority || s == Seniority.Unknown || targetSeniority == Seniority.Unknown))
-            .Where(x => Text.Jaccard(targetTokens, Text.TitleTokens(x.Listing.Title)) >= minTitleSimilarity)
+            .Where(x => x.Seniority == targetSeniority || x.Seniority == Seniority.Unknown || targetSeniority == Seniority.Unknown)
+            .Where(x => Text.Jaccard(targetTokens, x.TitleTokens) >= minTitleSimilarity)
             // One data point per advertiser + title so one agency posting 10 copies can't skew it.
-            .DistinctBy(x => (Text.PosterKey(x.Listing.Company), x.Listing.Title.ToLowerInvariant()))
-            .Select(x => x.Mid)
+            .DistinctBy(x => x.Key)
+            .Select(x => x.Midpoint)
             .Order()
             .ToList();
 

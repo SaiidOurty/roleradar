@@ -24,6 +24,10 @@ public sealed class RoleCluster
     public string Location => Representative.Location;
     public Seniority Seniority => SeniorityClassifier.FromTitle(Title);
 
+    /// <summary>Title tokens, kept for search so typing doesn't re-tokenise every title.</summary>
+    public IReadOnlySet<string> TitleTokens => _titleTokens ??= Text.TitleTokens(Title);
+    private IReadOnlySet<string>? _titleTokens;
+
     public IReadOnlyList<string> Posters => _posters ??=
         Listings.Select(l => l.Company).Where(c => c.Length > 0)
                 .DistinctBy(Text.PosterKey).OrderBy(c => c).ToList();
@@ -113,10 +117,15 @@ public static class DuplicateClusterer
     {
         options ??= new ClusterOptions();
         var n = listings.Count;
-        var titles = listings.Select(l => Text.TitleTokens(l.Title)).ToArray();
-        var shingles = listings.Select(l => Text.Shingles(l.Description)).ToArray();
+        // Every pair is compared, so tokens become sorted integer ids once up front:
+        // similarity is then a merge of two int arrays, with no string hashing per pair.
+        var vocabulary = new Dictionary<string, int>(StringComparer.Ordinal);
+        var rawShingles = listings.Select(l => Text.Shingles(l.Description)).ToArray();
         var posters = listings.Select(l => Text.PosterKey(l.Company)).ToArray();
-        var distinctive = WithoutAdvertiserBoilerplate(shingles, posters, options.BoilerplateMinAdverts);
+        var titles = listings.Select(l => ToIds(Text.TitleTokens(l.Title), vocabulary)).ToArray();
+        var shingles = rawShingles.Select(set => ToIds(set, vocabulary)).ToArray();
+        var distinctive = WithoutAdvertiserBoilerplate(rawShingles, posters, options.BoilerplateMinAdverts)
+            .Select(set => ToIds(set, vocabulary)).ToArray();
         var seniority = listings.Select(l => SeniorityClassifier.FromTitle(l.Title)).ToArray();
         var parent = Enumerable.Range(0, n).ToArray();
 
@@ -156,9 +165,9 @@ public static class DuplicateClusterer
             // unless one advert is a word-for-word copy of the other (group companies cross-posting).
             if (a.PosterType == PosterType.DirectEmployer && b.PosterType == PosterType.DirectEmployer &&
                 posters[i] != posters[j])
-                return Text.Jaccard(shingles[i], shingles[j]) >= options.SameAdvertiserCopyThreshold;
+                return AtLeast(shingles[i], shingles[j], options.SameAdvertiserCopyThreshold);
 
-            var titleSim = Text.Jaccard(titles[i], titles[j]);
+            var titleSim = Jaccard(titles[i], titles[j]);
             if (titleSim < options.TitleThreshold) return false;
 
             // One advertiser: agencies run many different openings under one generic title and
@@ -166,15 +175,15 @@ public static class DuplicateClusterer
             if (posters[i].Length > 0 && posters[i] == posters[j])
             {
                 if (a.Source == b.Source)
-                    return Text.Jaccard(shingles[i], shingles[j]) >= options.SameAdvertiserCopyThreshold;
+                    return AtLeast(shingles[i], shingles[j], options.SameAdvertiserCopyThreshold);
                 // Different job boards clean snippets differently: fall back to title, place and pay.
                 return titleSim >= 0.99 && SameLocation(a, b) && SalariesOverlap(a, b);
             }
 
-            if (Text.Jaccard(distinctive[i], distinctive[j]) >= options.DescriptionThreshold) return true;
+            if (AtLeast(distinctive[i], distinctive[j], options.DescriptionThreshold)) return true;
 
             return titleSim >= options.StrongTitleThreshold &&
-                   Math.Min(titles[i].Count, titles[j].Count) >= options.SpecificTitleTokens &&
+                   Math.Min(titles[i].Length, titles[j].Length) >= options.SpecificTitleTokens &&
                    SameLocation(a, b) && SalariesOverlap(a, b);
         }
     }
@@ -197,6 +206,44 @@ public static class DuplicateClusterer
         return shingles.Select((set, i) =>
                 boilerplate.TryGetValue(posters[i], out var common) ? set.Where(s => !common.Contains(s)).ToHashSet() : set)
             .ToArray();
+    }
+
+    private static int[] ToIds(IReadOnlySet<string> set, Dictionary<string, int> vocabulary)
+    {
+        var ids = new int[set.Count];
+        var k = 0;
+        foreach (var token in set)
+        {
+            if (!vocabulary.TryGetValue(token, out var id)) vocabulary[token] = id = vocabulary.Count;
+            ids[k++] = id;
+        }
+        Array.Sort(ids);
+        return ids;
+    }
+
+    /// <summary>Jaccard similarity of two sorted id sets; same result as <see cref="Text.Jaccard"/>.</summary>
+    internal static double Jaccard(int[] a, int[] b)
+    {
+        if (a.Length == 0 && b.Length == 0) return 0;
+        int i = 0, j = 0, shared = 0;
+        while (i < a.Length && j < b.Length)
+        {
+            if (a[i] == b[j]) { shared++; i++; j++; }
+            else if (a[i] < b[j]) i++;
+            else j++;
+        }
+        return (double)shared / (a.Length + b.Length - shared);
+    }
+
+    /// <summary>
+    /// Jaccard(a, b) >= threshold. Jaccard can't exceed smaller/larger set size,
+    /// so most unrelated pairs are rejected without comparing any tokens.
+    /// </summary>
+    private static bool AtLeast(int[] a, int[] b, double threshold)
+    {
+        var (small, large) = a.Length <= b.Length ? (a.Length, b.Length) : (b.Length, a.Length);
+        if (large == 0 || small < threshold * large) return false;
+        return Jaccard(a, b) >= threshold;
     }
 
     private static bool SeniorityCompatible(Seniority a, Seniority b) =>

@@ -19,12 +19,13 @@ public static class MarketAnalyzer
     public static MarketSnapshot Analyze(IReadOnlyList<JobListing> listings, DateTimeOffset now, ClusterOptions? options = null)
     {
         var clusters = DuplicateClusterer.Cluster(listings, options);
+        var salaryPool = SalaryEstimator.Prepare(listings);
 
         var roles = clusters
             .Select(c => new RoleView(
                 c,
                 SignalScorer.Score(c, now),
-                c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, listings) : null))
+                c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null))
             .ToList();
 
         var total = listings.Count;

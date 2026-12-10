@@ -27,40 +27,64 @@ public sealed class RoleRadarOptions
 }
 
 /// <summary>
-/// Holds the latest analysed snapshot. Clustering is O(n²) over a few thousand
-/// listings, so it runs once per ingestion (or every few minutes), not per page view.
+/// Holds the latest analysed snapshot and serves it instantly. Analysis runs after each
+/// ingestion and, because ages and "live" depend on the clock, in the background once the
+/// snapshot is older than <see cref="MaxAge"/>. Only the very first request waits.
 /// </summary>
-public sealed class MarketSnapshotService(IServiceScopeFactory scopes, IOptions<RoleRadarOptions> options, TimeProvider clock)
+public sealed class MarketSnapshotService(
+    IServiceScopeFactory scopes,
+    IOptions<RoleRadarOptions> options,
+    TimeProvider clock,
+    ILogger<MarketSnapshotService> log)
 {
-    private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(30);
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private MarketSnapshot? _snapshot;
-
-    public void Invalidate() => _snapshot = null;
+    private volatile MarketSnapshot? _snapshot;
+    private int _refreshing;
 
     public async Task<MarketSnapshot> GetAsync(CancellationToken ct = default)
     {
-        var now = clock.GetUtcNow();
-        if (_snapshot is { } s && now - s.GeneratedAt < MaxAge) return s;
+        if (_snapshot is { } current)
+        {
+            if (clock.GetUtcNow() - current.GeneratedAt >= MaxAge) StartBackgroundRefresh();
+            return current;
+        }
+        return await RefreshAsync(ct);
+    }
 
+    /// <summary>Re-analyses the stored listings and swaps in the result. One analysis runs at a time.</summary>
+    public async Task<MarketSnapshot> RefreshAsync(CancellationToken ct = default)
+    {
         await _gate.WaitAsync(ct);
         try
         {
-            if (_snapshot is { } again && now - again.GeneratedAt < MaxAge) return again;
+            var now = clock.GetUtcNow();
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
             var cutoff = now.AddDays(-options.Value.HistoryDays);
-            // Filter in memory: SQLite can't translate DateTimeOffset comparisons.
+            // Filter in memory: SQLite can't translate DateTimeOffset comparisons. Old rows are purged after each ingestion.
             var listings = (await db.Listings.AsNoTracking().ToListAsync(ct))
-                .Where(l => l.LastSeenAt >= cutoff)
+                .Where(l => l.LastSeenAt >= cutoff && RelevanceFilter.IsRelevant(l))
                 .ToList();
-            _snapshot = MarketAnalyzer.Analyze(listings.Where(RelevanceFilter.IsRelevant).ToList(), now);
-            return _snapshot;
+            var snapshot = MarketAnalyzer.Analyze(listings, now);
+            _snapshot = snapshot;
+            return snapshot;
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    private void StartBackgroundRefresh()
+    {
+        if (Interlocked.Exchange(ref _refreshing, 1) == 1) return;
+        _ = Task.Run(async () =>
+        {
+            try { await RefreshAsync(); }
+            catch (Exception ex) { log.LogError(ex, "Background snapshot refresh failed; serving the previous snapshot"); }
+            finally { Volatile.Write(ref _refreshing, 0); }
+        });
     }
 
     public bool IsLive(RoleCluster cluster) =>
@@ -142,7 +166,7 @@ public sealed class IngestionWorker(
             }
             var run = await ingestion.RunAsync(stoppingToken);
             log.LogInformation("Ingestion finished: {Added} new, {Updated} seen again", run.Added, run.Updated);
-            snapshots.Invalidate();
+            await snapshots.RefreshAsync(stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }

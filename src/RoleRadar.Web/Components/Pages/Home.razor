@@ -38,25 +38,25 @@ else
     </section>
 
     <section class="filters" aria-label="Filter roles">
-        <input type="search" placeholder="Search titles, e.g. Blazor, junior, senior C#" @bind="_query" @bind:event="oninput" aria-label="Search roles" />
-        <select @bind="_verdict" aria-label="Filter by verdict">
+        <input type="search" placeholder="Search titles, e.g. Blazor, junior, senior C#" @bind="_query" @bind:event="oninput" @bind:after="OnQueryTypedAsync" aria-label="Search roles" />
+        <select @bind="_verdict" @bind:after="ApplyFilters" aria-label="Filter by verdict">
             <option value="">All verdicts</option>
             <option value="@Verdict.LikelyReal">Likely real</option>
             <option value="@Verdict.MixedSignals">Mixed signals</option>
             <option value="@Verdict.TreatWithCaution">Treat with caution</option>
         </select>
-        <select @bind="_sort" aria-label="Sort roles">
+        <select @bind="_sort" @bind:after="ApplyFilters" aria-label="Sort roles">
             <option value="score">Best signal first</option>
             <option value="newest">Newest first</option>
             <option value="posters">Most adverts first</option>
         </select>
-        <label class="check"><input type="checkbox" @bind="_liveOnly" /> Live roles only</label>
+        <label class="check"><input type="checkbox" @bind="_liveOnly" @bind:after="ApplyFilters" /> Live roles only</label>
     </section>
 
-    <p class="muted result-count">@Filtered.Count() @(Filtered.Count() == 1 ? "role" : "roles")</p>
+    <p class="muted result-count" aria-live="polite">@_visible.Count @(_visible.Count == 1 ? "role" : "roles")</p>
 
     <div class="roles">
-        @foreach (var r in Filtered)
+        @foreach (var r in _visible.Take(_shown))
         {
             <a class="role" href="/roles/@r.Cluster.Key">
                 <div class="role-main">
@@ -81,6 +81,13 @@ else
             </a>
         }
     </div>
+
+    @if (_visible.Count > _shown)
+    {
+        <button type="button" class="show-more" @onclick="() => _shown += PageSize">
+            Show @Math.Min(PageSize, _visible.Count - _shown) more of @(_visible.Count - _shown)
+        </button>
+    }
 }
 
 @code {
@@ -92,34 +99,55 @@ else
     private string _sort = "score";
     private bool _liveOnly = true;
 
+    // The filtered list is worked out once per change, not on every render, and long lists
+    // are shown a page at a time so a keystroke never re-renders hundreds of cards.
+    private const int PageSize = 50;
+    private List<RoleView> _visible = [];
+    private int _shown = PageSize;
+    private CancellationTokenSource? _typing;
+
     protected override async Task OnInitializedAsync()
     {
         _snapshot = await Snapshots.GetAsync();
         _now = Clock.GetUtcNow();
         _isDemo = _snapshot.Roles.Any(r => r.Cluster.Listings.Any(l => l.Source == JobSource.Demo));
+        ApplyFilters();
     }
 
-    private IEnumerable<RoleView> Filtered
+    /// <summary>Filters once typing pauses for 250 ms instead of on every keystroke.</summary>
+    private async Task OnQueryTypedAsync()
     {
-        get
+        _typing?.Cancel();
+        var typing = _typing = new CancellationTokenSource();
+        try { await Task.Delay(250, typing.Token); }
+        catch (TaskCanceledException) { return; }
+        ApplyFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        _shown = PageSize;
+        _visible = Filter().ToList();
+    }
+
+    private IEnumerable<RoleView> Filter()
+    {
+        var roles = _snapshot!.Roles.AsEnumerable();
+        if (_liveOnly) roles = roles.Where(r => Snapshots.IsLive(r.Cluster));
+        if (!string.IsNullOrWhiteSpace(_query))
         {
-            var roles = _snapshot!.Roles.AsEnumerable();
-            if (_liveOnly) roles = roles.Where(r => Snapshots.IsLive(r.Cluster));
-            if (!string.IsNullOrWhiteSpace(_query))
-            {
-                var tokens = Text.TitleTokens(_query);
-                roles = roles.Where(r =>
-                    r.Cluster.Title.Contains(_query, StringComparison.OrdinalIgnoreCase) ||
-                    (tokens.Count > 0 && tokens.All(t => Text.TitleTokens(r.Cluster.Title).Contains(t))));
-            }
-            if (Enum.TryParse<Verdict>(_verdict, out var v)) roles = roles.Where(r => r.Signal.Verdict == v);
-            return _sort switch
-            {
-                "newest" => roles.OrderByDescending(r => r.Cluster.FirstSeenAt),
-                "posters" => roles.OrderByDescending(r => r.Cluster.Listings.Count),
-                _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstSeenAt),
-            };
+            var tokens = Text.TitleTokens(_query);
+            roles = roles.Where(r =>
+                r.Cluster.Title.Contains(_query, StringComparison.OrdinalIgnoreCase) ||
+                (tokens.Count > 0 && tokens.All(r.Cluster.TitleTokens.Contains)));
         }
+        if (Enum.TryParse<Verdict>(_verdict, out var v)) roles = roles.Where(r => r.Signal.Verdict == v);
+        return _sort switch
+        {
+            "newest" => roles.OrderByDescending(r => r.Cluster.FirstSeenAt),
+            "posters" => roles.OrderByDescending(r => r.Cluster.Listings.Count),
+            _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstSeenAt),
+        };
     }
 
     private static string SalaryText(RoleView r) =>
