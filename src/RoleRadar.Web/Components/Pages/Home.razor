@@ -53,7 +53,7 @@ else
         <label class="check"><input type="checkbox" @bind="_liveOnly" /> Live roles only</label>
     </section>
 
-    <p class="muted result-count">@Filtered.Count() roles</p>
+    <p class="muted result-count">@Filtered.Count() @(Filtered.Count() == 1 ? "role" : "roles")</p>
 
     <div class="roles">
         @foreach (var r in Filtered)
