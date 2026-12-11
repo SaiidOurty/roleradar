@@ -174,6 +174,7 @@ public sealed class AdzunaJobSource(HttpClient http, IOptions<AdzunaOptions> opt
         return items.EnumerateArray().Select(j =>
         {
             var company = j.TryGetProperty("company", out var c) ? c.Str("display_name") ?? "" : "";
+            var isContract = j.Str("contract_type") == "contract";
             return new JobListing
             {
                 Source = JobSource.Adzuna,
@@ -182,8 +183,8 @@ public sealed class AdzunaJobSource(HttpClient http, IOptions<AdzunaOptions> opt
                 Company = company,
                 PosterType = AgencyDetector.Classify(company),
                 Location = j.TryGetProperty("location", out var loc) ? loc.Str("display_name") ?? "" : "",
-                SalaryMin = j.Dec("salary_min"),
-                SalaryMax = j.Dec("salary_max"),
+                SalaryMin = isContract ? AsDayRate(j.Dec("salary_min")) : j.Dec("salary_min"),
+                SalaryMax = isContract ? AsDayRate(j.Dec("salary_max")) : j.Dec("salary_max"),
                 SalaryIsPredicted = j.Str("salary_is_predicted") == "1",
                 Description = SourceText.Clean(j.Str("description")),
                 Url = SourceText.SafeUrl(j.Str("redirect_url")),
@@ -191,6 +192,21 @@ public sealed class AdzunaJobSource(HttpClient http, IOptions<AdzunaOptions> opt
                     DateTimeStyles.AssumeUniversal, out var created) ? created : null,
             };
         }).ToList();
+    }
+
+    /// <summary>Working days a year Adzuna multiplies a contract day rate by.</summary>
+    private const decimal WorkingDays = 260m;
+
+    /// <summary>
+    /// Adzuna turns contract day rates into yearly figures (£400 a day becomes £104,000), which
+    /// would read as six-figure salaries. A contract figure that is a whole day rate of £100 to
+    /// £2,000 times 260 is turned back into that day rate, as Reed reports it.
+    /// </summary>
+    internal static decimal? AsDayRate(decimal? yearly)
+    {
+        if (yearly is not { } y) return null;
+        var daily = y / WorkingDays;
+        return daily is >= 100m and <= 2_000m && daily == decimal.Round(daily, 0) ? daily : y;
     }
 }
 

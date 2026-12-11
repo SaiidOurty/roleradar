@@ -107,13 +107,27 @@ public static partial class Text
     /// <summary>Normalised company/poster name for grouping reposts by the same advertiser.</summary>
     public static string PosterKey(string? company)
     {
-        var s = Canonicalise(company);
-        foreach (var suffix in new[] { " limited", " ltd", " plc", " llp", " uk", " group" })
+        // Job boards spell one advertiser differently ("Spectrum IT" on one, "Spectrum IT
+        // Recruitment" on another), so trailing legal and trade words are stripped until none is left.
+        var s = Canonicalise(company).Trim();
+        bool stripped;
+        do
         {
-            if (s.EndsWith(suffix, StringComparison.Ordinal)) s = s[..^suffix.Length];
-        }
-        return s.Trim();
+            stripped = false;
+            foreach (var suffix in PosterSuffixes)
+            {
+                if (s.EndsWith(suffix, StringComparison.Ordinal) && s.Length > suffix.Length)
+                {
+                    s = s[..^suffix.Length].TrimEnd();
+                    stripped = true;
+                }
+            }
+        } while (stripped);
+        return s;
     }
+
+    private static readonly string[] PosterSuffixes =
+        [" limited", " ltd", " plc", " llp", " uk", " group", " recruitment", " solutions", " technology", " resourcing", " talent partners"];
 
     [GeneratedRegex(@"£\s?\d[\d,\.]*\s?k?")]
     private static partial Regex SalaryPattern();

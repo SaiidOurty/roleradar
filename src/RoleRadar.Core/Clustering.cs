@@ -35,7 +35,15 @@ public sealed class RoleCluster
     public int AgencyPosterCount => _agencyPosterCount ??=
         Listings.Where(l => l.PosterType == PosterType.Agency).Select(l => Text.PosterKey(l.Company)).Distinct().Count();
 
-    public bool HasDirectEmployer => Listings.Any(l => l.PosterType == PosterType.DirectEmployer);
+    /// <summary>
+    /// Adverts for this role counting each advertiser's copy on another job board once:
+    /// per advertiser, the most adverts it has on any single board.
+    /// </summary>
+    public int DistinctAdverts =>
+        Listings.GroupBy(l => Text.PosterKey(l.Company) is { Length: > 0 } key ? key : l.SourceKey)
+                .Sum(g => g.CountBy(l => l.Source).Max(kv => kv.Value));
+
+    public bool HasDirectEmployer =>Listings.Any(l => l.PosterType == PosterType.DirectEmployer);
 
     /// <summary>Distinct places this role is advertised under, representative's first.</summary>
     public IReadOnlyList<string> Locations => _locations ??=
@@ -63,10 +71,11 @@ public sealed class RoleCluster
     /// <summary>
     /// Number of times the same advertiser re-published this role as a new listing at least
     /// <see cref="RepostGap"/> after its previous posting. Same-day copies (e.g. one advert in
-    /// two cities) are duplicates, not reposts.
+    /// two cities) are duplicates, not reposts. Dates are only compared within one job board:
+    /// an aggregator picks adverts up days after the original board, which is not a repost.
     /// </summary>
     public int RepostCount => _repostCount ??=
-        Listings.GroupBy(l => Text.PosterKey(l.Company))
+        Listings.GroupBy(l => (Text.PosterKey(l.Company), l.Source))
                 .Sum(g =>
                 {
                     var reposts = 0;
@@ -182,9 +191,12 @@ public static class DuplicateClusterer
 
             if (AtLeast(distinctive[i], distinctive[j], options.DescriptionThreshold)) return true;
 
+            // Weakest evidence: a near-identical, specific title. Unknown is not a match here:
+            // an advert stating no town or no salary would otherwise join every similar title in
+            // the country, and union-find would chain unrelated roles together through it.
             return titleSim >= options.StrongTitleThreshold &&
                    Math.Min(titles[i].Length, titles[j].Length) >= options.SpecificTitleTokens &&
-                   SameLocation(a, b) && SalariesOverlap(a, b);
+                   SameLocation(a, b, unknownMatches: false) && SalariesOverlap(a, b, unknownMatches: false);
         }
     }
 
@@ -251,20 +263,20 @@ public static class DuplicateClusterer
 
     private static readonly HashSet<string> LocationNoise = ["city", "of", "greater", "uk", "united", "kingdom", "england", "and"];
 
-    private static bool SameLocation(JobListing a, JobListing b)
+    private static bool SameLocation(JobListing a, JobListing b, bool unknownMatches = true)
     {
         static HashSet<string> Tokens(string location) =>
             Text.Canonicalise(location).Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .Where(t => !LocationNoise.Contains(t)).ToHashSet();
         var la = Tokens(a.Location);
         var lb = Tokens(b.Location);
-        if (la.Count == 0 || lb.Count == 0) return true;
+        if (la.Count == 0 || lb.Count == 0) return unknownMatches;
         return la.Overlaps(lb);
     }
 
-    private static bool SalariesOverlap(JobListing a, JobListing b)
+    private static bool SalariesOverlap(JobListing a, JobListing b, bool unknownMatches = true)
     {
-        if (a.SalaryRange is not { } ra || b.SalaryRange is not { } rb) return true;
+        if (a.SalaryRange is not { } ra || b.SalaryRange is not { } rb) return unknownMatches;
         return ra.Min <= rb.Max * 1.1m && rb.Min <= ra.Max * 1.1m;
     }
 

@@ -45,7 +45,7 @@ public class TextTests
 
     [Theory]
     [InlineData("Searchability Ltd", "searchability")]
-    [InlineData("SoCode Recruitment Limited", "socode recruitment")]
+    [InlineData("SoCode Recruitment Limited", "socode")]
     [InlineData("  ", "")]
     public void Poster_key_strips_company_suffixes(string input, string expected) =>
         Assert.Equal(expected, Text.PosterKey(input));
