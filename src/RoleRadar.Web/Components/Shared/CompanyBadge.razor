@@ -1,6 +1,6 @@
 @* What Companies House says about one advertiser, as a small chip linking to the public register. *@
 
-@if (Company is { Found: false })
+@if (Company is { Found: false } or { IsClosed: true })
 {
     <span class="chip chip--quiet" title="No registered company has this name. Common for trading names, sole traders and overseas firms.">Not on the register</span>
 }

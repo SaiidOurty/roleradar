@@ -58,13 +58,16 @@ public class CompanyMatchTests
         Assert.Equal("company-verified", Assert.Single(FlagsFor(Record())).Code);
 
     [Fact]
-    public void A_dissolved_company_is_a_high_flag()
+    public void A_dissolved_company_is_never_the_match()
     {
-        var flag = Assert.Single(FlagsFor(Record("dissolved")));
-        Assert.Equal("company-closed", flag.Code);
-        Assert.Equal(FlagSeverity.High, flag.Severity);
-        Assert.Contains("May 2021", flag.Message);
+        // The real "Noir" agency is "Noir Consulting Limited"; the only exact "Noir" on the register is dissolved.
+        Assert.Null(CompanyChecks.BestMatch("Noir", [C("NOIR LIMITED", "dissolved", 2005), C("NOIR CONSULTING LIMITED")]));
+        Assert.Empty(FlagsFor(Record("dissolved")));
     }
+
+    [Fact]
+    public void A_company_in_liquidation_is_a_warning() =>
+        Assert.Equal("company-failing", Assert.Single(FlagsFor(Record("liquidation"))).Code);
 
     [Fact]
     public void A_brand_new_company_is_a_warning()
@@ -89,10 +92,10 @@ public class CompanyMatchTests
     public void Company_flags_change_the_score()
     {
         var role = new RoleCluster { Key = "k", Listings = [Listing(company: "Widget Co Ltd", poster: PosterType.DirectEmployer)] };
-        var record = Record("dissolved");
+        var record = Record("liquidation");
         var without = SignalScorer.Score(role, Now).Score;
         var with = SignalScorer.Score(role, Now, name => Text.PosterKey(name) == record.PosterKey ? record : null).Score;
-        Assert.Equal(without - 25, with);
+        Assert.Equal(without - 15, with);
     }
 
     [Fact]

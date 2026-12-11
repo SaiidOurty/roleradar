@@ -131,8 +131,9 @@ public sealed class CompanyCheckService(
             .Select(g => (Key: g.Key, Name: g.CountBy(l => l.Company).MaxBy(kv => kv.Value).Key,
                 Live: g.Any(l => l.LastSeenAt >= liveFrom), Adverts: g.Count()))
             .ToList();
-        var checkedAt = (await db.Companies.AsNoTracking().Select(c => new { c.PosterKey, c.CheckedAt }).ToListAsync(ct))
-            .ToDictionary(c => c.PosterKey, c => c.CheckedAt);
+        // A stored dissolved match is from before those were ruled out: check it again now.
+        var checkedAt = (await db.Companies.AsNoTracking().Select(c => new { c.PosterKey, c.CheckedAt, c.Status }).ToListAsync(ct))
+            .ToDictionary(c => c.PosterKey, c => CompanyChecks.IsClosedStatus(c.Status) ? DateTimeOffset.MinValue : c.CheckedAt);
 
         var allDue = advertisers
             .Where(a => !checkedAt.TryGetValue(a.Key, out var at) || at < recheckBefore)

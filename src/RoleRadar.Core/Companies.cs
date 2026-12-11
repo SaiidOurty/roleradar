@@ -26,7 +26,7 @@ public sealed class CompanyRecord
     public string? SicCodes { get; set; }
 
     public bool IsActive => Status == "active";
-    public bool IsClosed => Status is "dissolved" or "converted-closed" or "closed" or "removed";
+    public bool IsClosed => CompanyChecks.IsClosedStatus(Status);
     public bool IsFailing => Status is "liquidation" or "administration" or "receivership" or "insolvency-proceedings" or "voluntary-arrangement";
 
     /// <summary>78xxx: employment placement, temporary staffing and other human-resources provision.</summary>
@@ -53,6 +53,8 @@ public static class CompanyChecks
     public const int NewCompanyMonths = 6;
     public const int EstablishedYears = 2;
 
+    public static bool IsClosedStatus(string? status) => status is "dissolved" or "converted-closed" or "closed" or "removed";
+
     /// <summary>
     /// Picks the register entry for an advertiser: only names that normalise to the same key count
     /// ("Acme Software Ltd" and "ACME SOFTWARE LIMITED"). Among those an active company wins, then the
@@ -63,8 +65,10 @@ public static class CompanyChecks
         var key = Text.PosterKey(advertiser);
         if (key.Length == 0) return null;
         var exact = Text.Canonicalise(advertiser);
+        // A dissolved company can't be the one placing live adverts: an advertiser whose only same-name entry is
+        // dissolved trades through a company with another registered name ("Noir" is "Noir Consulting Limited").
         return candidates
-            .Where(c => Text.PosterKey(c.Name) == key)
+            .Where(c => Text.PosterKey(c.Name) == key && !IsClosedStatus(c.Status))
             .OrderByDescending(c => c.Status == "active")
             .ThenByDescending(c => Text.Canonicalise(c.Name) == exact)
             .ThenBy(c => c.IncorporatedOn ?? DateOnly.MaxValue)
@@ -85,14 +89,9 @@ public static class CompanyChecks
             if (company is not { Found: true } || !seen.Add(company.PosterKey)) continue;
             var who = listing.Company;
 
-            if (company.IsClosed)
-            {
-                yield return (new("company-closed", FlagSeverity.High,
-                    $"The only company on Companies House named like {who} is {company.StatusText.ToLowerInvariant()}" +
-                    (company.CeasedOn is { } ceased ? $" (since {ceased:MMM yyyy})" : "") +
-                    ". If it trades under another name, check which one before applying."), 25);
-            }
-            else if (company.IsFailing)
+            // Records stored before dissolved matches were ruled out are rechecked; until then they count for nothing.
+            if (company.IsClosed) continue;
+            if (company.IsFailing)
             {
                 yield return (new("company-failing", FlagSeverity.Warning,
                     $"{who} ({company.Name}) is in {company.StatusText.ToLowerInvariant()} on Companies House."), 15);
