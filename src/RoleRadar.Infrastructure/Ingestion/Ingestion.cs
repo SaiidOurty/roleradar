@@ -163,46 +163,51 @@ public sealed class IngestionWorker(
         using var timer = new PeriodicTimer(TimeSpan.FromHours(Math.Max(0.25, options.Value.IngestEveryHours)));
         do
         {
-            using var scope = scopes.CreateScope();
-            var ingestion = scope.ServiceProvider.GetRequiredService<IngestionService>();
-            if (!ingestion.AnySourceConfigured)
-            {
-                log.LogInformation("No job board API keys configured; skipping ingestion.");
-                continue;
-            }
-            var run = await ingestion.RunAsync(stoppingToken);
-            log.LogInformation("Ingestion finished: {Added} new, {Updated} seen again", run.Added, run.Updated);
-            await snapshots.RefreshAsync(stoppingToken);
-            try
-            {
-                await scope.ServiceProvider.GetRequiredService<MarketHistoryService>().RecordAsync(stoppingToken);
-            }
+            // One bad poll (database down, a job board failing) must not end the loop: an exception escaping
+            // ExecuteAsync stops the whole host, taking the site down with it.
+            try { await PollOnceAsync(stoppingToken); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // History is a nice-to-have: a failure here must not stop the next fetch.
-                log.LogError(ex, "Recording market history failed");
-            }
-            try
-            {
-                // Checked after the fetch so new advertisers are covered; the snapshot is rebuilt to show the results.
-                var companies = scope.ServiceProvider.GetRequiredService<RoleRadar.Infrastructure.Companies.CompanyCheckService>();
-                if (await companies.RunAsync(stoppingToken) > 0) await snapshots.RefreshAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                log.LogError(ex, "Companies House checks failed");
-            }
-            try
-            {
-                // The register is republished most working days; a new edition is read once and the snapshot rebuilt.
-                var sponsors = scope.ServiceProvider.GetRequiredService<RoleRadar.Infrastructure.Companies.VisaSponsorService>();
-                if (await sponsors.RefreshAsync(stoppingToken)) await snapshots.RefreshAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                log.LogError(ex, "Reading the visa sponsor register failed");
+                log.LogError(ex, "Polling failed; trying again at the next interval");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    private async Task PollOnceAsync(CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var sp = scope.ServiceProvider;
+        var ingestion = sp.GetRequiredService<IngestionService>();
+        if (!ingestion.AnySourceConfigured)
+        {
+            log.LogInformation("No job board API keys configured; skipping ingestion.");
+            return;
+        }
+        var run = await ingestion.RunAsync(ct);
+        log.LogInformation("Ingestion finished: {Added} new, {Updated} seen again", run.Added, run.Updated);
+        await snapshots.RefreshAsync(ct);
+
+        // The follow-up steps are nice-to-haves: each one failing is logged and the rest still run.
+        await StepAsync("Recording market history", () => sp.GetRequiredService<MarketHistoryService>().RecordAsync(ct));
+        // Checked after the fetch so new advertisers are covered; the snapshot is rebuilt to show the results.
+        await StepAsync("Companies House checks", async () =>
+        {
+            if (await sp.GetRequiredService<Companies.CompanyCheckService>().RunAsync(ct) > 0) await snapshots.RefreshAsync(ct);
+        });
+        // The register is republished most working days; a new edition is read once and the snapshot rebuilt.
+        await StepAsync("Reading the visa sponsor register", async () =>
+        {
+            if (await sp.GetRequiredService<Companies.VisaSponsorService>().RefreshAsync(ct)) await snapshots.RefreshAsync(ct);
+        });
+    }
+
+    private async Task StepAsync(string name, Func<Task> step)
+    {
+        try { await step(); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogError(ex, "{Step} failed", name);
+        }
     }
 }

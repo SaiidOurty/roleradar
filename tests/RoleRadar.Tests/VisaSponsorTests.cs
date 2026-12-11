@@ -167,4 +167,13 @@ public sealed class VisaSponsorServiceTests : IDisposable
         _db.Dispose();
         _connection.Dispose();
     }
+
+    [Theory]
+    [InlineData("https://assets.publishing.service.gov.uk/media/x/register.csv", true)]
+    [InlineData("https://gov.uk/register.csv", true)]
+    [InlineData("https://notgov.uk/register.csv", false)]
+    [InlineData("https://gov.uk.evil.example/register.csv", false)]
+    [InlineData("http://assets.publishing.service.gov.uk/register.csv", false)]
+    public void The_register_is_only_downloaded_over_https_from_gov_uk(string url, bool allowed) =>
+        Assert.Equal(allowed, RoleRadar.Infrastructure.Companies.VisaSponsorClient.IsGovUk(new Uri(url)));
 }

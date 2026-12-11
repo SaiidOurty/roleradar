@@ -66,7 +66,7 @@ public static class PingArt
     /// <summary>The whole character. Width in px; the viewBox is 200 x 224.</summary>
     public static string Svg(PingPose pose = PingPose.Happy, int size = 200, string? title = "Ping, the Role Radar mascot")
     {
-        var a11y = title is null ? "aria-hidden=\"true\"" : $"role=\"img\" aria-label=\"{title}\"";
+        var a11y = title is null ? "aria-hidden=\"true\"" : $"role=\"img\" aria-label=\"{System.Net.WebUtility.HtmlEncode(title)}\"";
         var name = pose.ToString().ToLowerInvariant();
         return $"""
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -14 200 224" width="{size}" height="{(int)Math.Round(size * 1.12)}" {a11y} class="ping ping--{name}">

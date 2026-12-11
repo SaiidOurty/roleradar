@@ -29,6 +29,11 @@ public sealed class VisaSponsorClient(HttpClient http, ILogger<VisaSponsorClient
         }
     }
 
+    /// <summary>Only HTTPS on gov.uk itself or one of its subdomains: "notgov.uk" ends with "gov.uk" too.</summary>
+    internal static bool IsGovUk(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps &&
+        (uri.Host.Equals("gov.uk", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith(".gov.uk", StringComparison.OrdinalIgnoreCase));
+
     public static (Uri Csv, DateOnly Date)? ParseLatest(JsonElement page)
     {
         if (!page.TryGetProperty("details", out var details) || !details.TryGetProperty("attachments", out var attachments)) return null;
@@ -36,7 +41,7 @@ public sealed class VisaSponsorClient(HttpClient http, ILogger<VisaSponsorClient
         {
             var type = a.TryGetProperty("content_type", out var t) ? t.GetString() : null;
             var url = a.TryGetProperty("url", out var u) ? u.GetString() : null;
-            if (type == "text/csv" && Uri.TryCreate(url, UriKind.Absolute, out var csv) && csv.Host.EndsWith("gov.uk", StringComparison.OrdinalIgnoreCase))
+            if (type == "text/csv" && Uri.TryCreate(url, UriKind.Absolute, out var csv) && IsGovUk(csv))
             {
                 var updated = page.TryGetProperty("public_updated_at", out var p) && p.TryGetDateTimeOffset(out var at) ? at : DateTimeOffset.UtcNow;
                 return (csv, DateOnly.FromDateTime(updated.UtcDateTime));

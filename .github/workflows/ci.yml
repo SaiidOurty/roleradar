@@ -31,3 +31,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t roleradar:${{ github.sha }} .
+      # Runs the image on demo data and waits for its HEALTHCHECK, the same check Coolify relies on.
+      - name: Container starts and turns healthy
+        run: |
+          docker run -d --name smoke roleradar:${{ github.sha }}
+          for i in $(seq 1 45); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' smoke)
+            echo "health: $status"
+            if [ "$status" = healthy ]; then exit 0; fi
+            if [ "$status" = unhealthy ]; then break; fi
+            sleep 2
+          done
+          docker logs smoke | tail -50
+          exit 1

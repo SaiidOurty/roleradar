@@ -25,4 +25,8 @@ COPY --from=build /app .
 RUN mkdir -p /app/data && chown -R app:app /app/data
 USER app
 EXPOSE 8080
+# The runtime image has no curl or wget, so bash's /dev/tcp asks /health directly. Coolify and Traefik use this:
+# a container that never turns healthy gets no traffic, so a broken build can't replace a working one.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
 ENTRYPOINT ["dotnet", "RoleRadar.Web.dll"]
