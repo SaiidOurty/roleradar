@@ -39,6 +39,9 @@
                 <tr><td><code>minScore</code></td><td>integer 0–100</td><td>Only roles with at least this signal score.</td></tr>
                 <tr><td><code>q</code></td><td>text</td><td>Only roles whose title contains this text.</td></tr>
                 <tr><td><code>sponsor</code></td><td>true</td><td>Only roles advertised by an employer licensed to sponsor Skilled Worker visas.</td></tr>
+                <tr><td><code>mode</code></td><td><code>remote</code>, <code>hybrid</code> or <code>office</code></td><td>Only roles whose adverts state this working pattern.</td></tr>
+                <tr><td><code>contract</code></td><td>true or false</td><td>Only contract roles, or only permanent and unstated ones.</td></tr>
+                <tr><td><code>ir35</code></td><td><code>outside</code> or <code>inside</code></td><td>Only contracts whose adverts state this IR35 status.</td></tr>
             </tbody>
         </table>
     </div>
@@ -48,7 +51,7 @@
 
 <section class="card">
     <h2><code>GET /feed.xml</code></h2>
-    <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>category</code>, <code>q</code>, <code>minScore</code> and <code>sponsor</code> parameters, e.g.
+    <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>category</code>, <code>q</code>, <code>minScore</code>, <code>sponsor</code>, <code>mode</code>, <code>contract</code> and <code>ir35</code> parameters, e.g.
         <a href="/feed.xml?category=dotnet&amp;q=blazor" data-enhance-nav="false">/feed.xml?category=dotnet&amp;q=blazor</a>.</p>
 </section>
 
@@ -74,7 +77,7 @@
           "salary": { "min": 45000, "max": 55000, "estimated": false },
           "firstSeen": "2026-12-04T09:00:00+00:00", "lastSeen": "2026-12-10T09:00:00+00:00",
           "score": 80, "verdict": "LikelyReal", "flags": ["direct-employer", "multi-agency"],
-          "visaSponsor": true
+          "visaSponsor": true, "workMode": "Hybrid", "officeDays": 2, "contract": false, "ir35": "Unknown"
         }]
         """;
 }

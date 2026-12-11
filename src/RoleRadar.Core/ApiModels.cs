@@ -23,7 +23,11 @@ public sealed record RoleSummary(
     int Score,
     string Verdict,
     IReadOnlyList<string> Flags,
-    bool VisaSponsor)
+    bool VisaSponsor,
+    string WorkMode,
+    int? OfficeDays,
+    bool Contract,
+    string Ir35)
 {
     public static RoleSummary From(RoleView r)
     {
@@ -33,18 +37,26 @@ public sealed record RoleSummary(
             : null;
         return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
             c.Posters, c.AgencyPosterCount, c.RepostCount, salary, c.FirstAdvertisedAt, c.LastSeenAt,
-            r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor);
+            r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor,
+            c.Arrangement.Mode.ToString(), c.Arrangement.OfficeDays, c.Arrangement.Contract, c.Arrangement.Ir35.ToString());
     }
 }
 
 /// <summary>Filters shared by the API and the RSS feed.</summary>
 /// <param name="Category">A category key; null for every category.</param>
 /// <param name="VisaSponsor">Only roles advertised by an employer licensed to sponsor Skilled Worker visas.</param>
-public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null, bool VisaSponsor = false)
+/// <param name="Mode">Only roles worked this way.</param>
+/// <param name="Contract">True for contract roles only, false for permanent or unstated only.</param>
+/// <param name="Ir35">Only contracts with this stated IR35 status.</param>
+public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null, bool VisaSponsor = false,
+    WorkMode? Mode = null, bool? Contract = null, Ir35? Ir35 = null)
 {
     public IEnumerable<RoleView> Apply(IEnumerable<RoleView> roles) =>
         roles.Where(r => r.Signal.Score >= (MinScore ?? 0))
              .Where(r => Category is null || r.Cluster.Category == Category)
              .Where(r => !VisaSponsor || r.VisaSponsor)
+             .Where(r => Mode is null || r.Cluster.Arrangement.Mode == Mode)
+             .Where(r => Contract is null || r.Cluster.Arrangement.Contract == Contract)
+             .Where(r => Ir35 is null || r.Cluster.Arrangement.Ir35 == Ir35)
              .Where(r => string.IsNullOrWhiteSpace(Q) || r.Cluster.Title.Contains(Q.Trim(), StringComparison.OrdinalIgnoreCase));
 }

@@ -13,6 +13,7 @@ public sealed class RoleCluster
     // the UI reads Representative, Posters and friends many times per render.
     private JobListing? _representative;
     private IReadOnlyList<string>? _posters, _locations;
+    private WorkArrangement? _arrangement;
     private int? _agencyPosterCount, _repostCount;
     private (decimal Min, decimal Max)? _salary;
     private bool _salaryComputed;
@@ -57,6 +58,9 @@ public sealed class RoleCluster
     /// <summary>When the role was first advertised, by any advertiser (see <see cref="JobListing.AdvertisedFrom"/>).</summary>
     public DateTimeOffset FirstAdvertisedAt => Listings.Min(l => l.AdvertisedFrom);
     public DateTimeOffset LastSeenAt => Listings.Max(l => l.LastSeenAt);
+
+    /// <summary>Remote, hybrid or office working, and contract terms, as most of its adverts state them.</summary>
+    public WorkArrangement Arrangement => _arrangement ??= WorkArrangements.ForRole(this);
 
     public (decimal Min, decimal Max)? DisclosedSalary
     {

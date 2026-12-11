@@ -110,6 +110,11 @@ public static partial class Insights
         Buckets(roles, r => r.Cluster.Locations.Count > 2 ? null : r.Cluster.Locations.FirstOrDefault(), minRoles)
             .OrderByDescending(b => b.Roles).ThenByDescending(b => b.Median).ToList();
 
+    /// <summary>Advertised pay of roles that state how they are worked, in remote, hybrid, office order.</summary>
+    public static IReadOnlyList<SalaryBucket> SalaryByWorkMode(IReadOnlyList<RoleView> roles, int minRoles = 3) =>
+        Buckets(roles, r => r.Cluster.Arrangement.Mode == WorkMode.Unknown ? null : r.Cluster.Arrangement.ModeText.Split(',')[0], minRoles)
+            .OrderBy(b => b.Label switch { "Remote" => 0, "Hybrid" => 1, _ => 2 }).ToList();
+
     public static IReadOnlyList<MonthlySalary> SalaryByMonth(IReadOnlyList<RoleView> roles) =>
         roles.Select(r => (Month: new DateOnly(r.Cluster.FirstAdvertisedAt.Year, r.Cluster.FirstAdvertisedAt.Month, 1), Mid: RoleMidpoint(r)))
             .Where(x => x.Mid is not null)

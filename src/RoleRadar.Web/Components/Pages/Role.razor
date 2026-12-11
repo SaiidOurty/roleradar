@@ -29,6 +29,14 @@ else
                 <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
                 <span class="chip chip--white"><Icon Name="clock" Size="16" />First advertised @UiFormat.Ago(c.FirstAdvertisedAt, _now)</span>
                 <span class="chip chip--white">@(Snapshots.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
+                @if (c.Arrangement.ModeText is { Length: > 0 } mode)
+                {
+                    <span class="chip chip--white"><Icon Name="home" Size="16" />@mode</span>
+                }
+                @if (c.Arrangement.ContractText is { Length: > 0 } terms)
+                {
+                    <span class="chip chip--white" title="@Ir35Help(c.Arrangement)">@terms</span>
+                }
                 @if (_role.VisaSponsor)
                 {
                     <span class="chip chip--white" title="The employer advertises this itself and is an A-rated Skilled Worker sponsor on the Home Office register">Visa sponsor</span>
@@ -185,6 +193,13 @@ else
 }
 
 @code {
+    private static string Ir35Help(WorkArrangement a) => a.Ir35 switch
+    {
+        Ir35.Outside => "Outside IR35: you work as your own business and pay tax through your limited company.",
+        Ir35.Inside => "Inside IR35: taxed like an employee, usually paid through an umbrella company, so take-home pay is lower than the day rate suggests.",
+        _ => "The adverts don't state the IR35 status: ask before applying.",
+    };
+
     [Parameter] public string Key { get; set; } = "";
     private RoleView? _role;
     private MarketSnapshot? _snapshot;

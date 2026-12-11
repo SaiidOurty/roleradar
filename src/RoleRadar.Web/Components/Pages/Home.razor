@@ -79,6 +79,18 @@
                     <option value="newest">Newest first</option>
                     <option value="posters">Most adverts first</option>
                 </select>
+                <select @bind="_mode" @bind:after="ApplyFilters" aria-label="Filter by working pattern">
+                    <option value="">Any working pattern</option>
+                    <option value="@WorkMode.Remote">Remote</option>
+                    <option value="@WorkMode.Hybrid">Hybrid</option>
+                    <option value="@WorkMode.Office">Office-based</option>
+                </select>
+                <select @bind="_terms" @bind:after="ApplyFilters" aria-label="Filter by contract or permanent">
+                    <option value="">Permanent or contract</option>
+                    <option value="permanent">Permanent</option>
+                    <option value="contract">Contract</option>
+                    <option value="outside">Contract, outside IR35</option>
+                </select>
                 <label class="check"><input type="checkbox" @bind="_liveOnly" @bind:after="ApplyFilters" /> Live roles only</label>
                 @if (_snapshot?.Sponsors is not null)
                 {
@@ -113,6 +125,10 @@
                             <div class="role-meta">
                                 <span title="@string.Join(", ", r.Cluster.Locations)"><Icon Name="pin" />@UiFormat.Places(r.Cluster)</span>
                                 <span><Icon Name="pound" />@SalaryText(r)</span>
+                                @if (WorkLine(r.Cluster.Arrangement) is { Length: > 0 } work)
+                                {
+                                    <span><Icon Name="home" />@work</span>
+                                }
                                 <span><Icon Name="clock" />First advertised @UiFormat.Ago(r.Cluster.FirstAdvertisedAt, _now)</span>
                             </div>
                             @if (r.Cluster.Listings.Count > 1 || r.VisaSponsor || r.Signal.Flags.Any(IsWarning))
@@ -219,6 +235,7 @@
     private string _sort = "score";
     private bool _liveOnly = true;
     private bool _sponsorsOnly;
+    private string _mode = "", _terms = "";
 
     // The filtered list is worked out once per change, not on every render, and long lists
     // are shown a page at a time so a keystroke never re-renders hundreds of cards.
@@ -278,6 +295,9 @@
             var query = new List<string> { $"category={_category ?? CategoryNav.AllKey}" };
             if (!string.IsNullOrWhiteSpace(_query)) query.Add($"q={Uri.EscapeDataString(_query.Trim())}");
             if (_sponsorsOnly) query.Add("sponsor=true");
+            if (_mode.Length > 0) query.Add($"mode={_mode.ToLowerInvariant()}");
+            if (_terms.Length > 0) query.Add(_terms == "permanent" ? "contract=false" : "contract=true");
+            if (_terms == "outside") query.Add("ir35=outside");
             return "/feed.xml?" + string.Join("&", query);
         }
     }
@@ -287,6 +307,14 @@
         var roles = _snapshot!.RolesIn(_category);
         if (_liveOnly) roles = roles.Where(r => Snapshots.IsLive(r.Cluster));
         if (_sponsorsOnly) roles = roles.Where(r => r.VisaSponsor);
+        if (Enum.TryParse<WorkMode>(_mode, out var mode)) roles = roles.Where(r => r.Cluster.Arrangement.Mode == mode);
+        roles = _terms switch
+        {
+            "permanent" => roles.Where(r => !r.Cluster.Arrangement.Contract),
+            "contract" => roles.Where(r => r.Cluster.Arrangement.Contract),
+            "outside" => roles.Where(r => r.Cluster.Arrangement is { Contract: true, Ir35: Ir35.Outside }),
+            _ => roles,
+        };
         if (!string.IsNullOrWhiteSpace(_query))
         {
             var tokens = Text.TitleTokens(_query);
@@ -302,6 +330,10 @@
             _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstAdvertisedAt),
         };
     }
+
+    /// <summary>"Hybrid, 2 days in office · Contract, outside IR35"; empty when the adverts don't say.</summary>
+    private static string WorkLine(WorkArrangement a) =>
+        string.Join(" · ", new[] { a.ModeText, a.ContractText }.Where(s => s.Length > 0));
 
     /// <summary>
     /// The skills under a role's title. When the title doesn't name the stack ("Senior Software Engineer"),

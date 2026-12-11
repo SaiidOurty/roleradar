@@ -88,6 +88,48 @@ else
         </section>
     }
 
+    @if (_live.Count > 0)
+    {
+        var stated = _live.Count(r => r.Cluster.Arrangement.Mode != WorkMode.Unknown);
+        var contracts = _live.Where(r => r.Cluster.Arrangement.Contract).ToList();
+        <section class="card">
+            <h2>How roles are worked</h2>
+            <p class="muted small">
+                From what the adverts say. @UiFormat.Percent((double)stated / _live.Count) of live roles state a working pattern;
+                the rest are left out of the shares below rather than guessed.
+            </p>
+            @if (stated > 0)
+            {
+                <ul class="bars">
+                    @foreach (var (mode, label) in new[] { (WorkMode.Remote, "Remote"), (WorkMode.Hybrid, "Hybrid"), (WorkMode.Office, "Office-based") })
+                    {
+                        var n = _live.Count(r => r.Cluster.Arrangement.Mode == mode);
+                        <li>
+                            <span class="bar-label">@label</span>
+                            <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth(n, stated)"></span></span>
+                            <span class="bar-value">@UiFormat.Percent((double)n / stated) <span class="muted">(@n)</span></span>
+                        </li>
+                    }
+                </ul>
+                @if (_officeDays is { } days)
+                {
+                    <p>Hybrid roles that say how often ask for <strong>@days @(days == 1 ? "day" : "days") a week</strong> in the office (median).</p>
+                }
+            }
+            <p>
+                <strong>@contracts.Count contract @(contracts.Count == 1 ? "role" : "roles")</strong> (@UiFormat.Percent((double)contracts.Count / _live.Count) of live roles):
+                @contracts.Count(r => r.Cluster.Arrangement.Ir35 == Ir35.Outside) outside IR35,
+                @contracts.Count(r => r.Cluster.Arrangement.Ir35 == Ir35.Inside) inside,
+                @contracts.Count(r => r.Cluster.Arrangement.Ir35 == Ir35.Unknown) not stated.
+            </p>
+            @if (_byMode!.Count > 0)
+            {
+                <h3>Pay by working pattern</h3>
+                <SalaryTable Buckets="_byMode" Heading="Pattern" />
+            }
+        </section>
+    }
+
     <section class="card">
         <h2>Pay by seniority</h2>
         <p class="muted small">Advertised salaries of live roles (midpoint of each role's range; day rates excluded).</p>
@@ -125,7 +167,8 @@ else
 @code {
     private IReadOnlyList<RoleView>? _live;
     private IReadOnlyList<SkillCount>? _skills;
-    private IReadOnlyList<SalaryBucket>? _bySeniority, _byPlace;
+    private IReadOnlyList<SalaryBucket>? _bySeniority, _byPlace, _byMode;
+    private int? _officeDays;
     private IReadOnlyList<MonthlySalary>? _byMonth;
     private List<(string Key, string Name, int Roles, decimal? Median, double HiddenSalary, double Sponsored)>? _byCategory;
     private bool _hasSponsors;
@@ -143,6 +186,9 @@ else
         _skills = Insights.Skills(_live, Categories.Find(_category)?.Skills ?? Categories.AllSkills).Take(25).ToList();
         _bySeniority = Insights.SalaryBySeniority(_live);
         _byPlace = Insights.SalaryByPlace(_live);
+        _byMode = Insights.SalaryByWorkMode(_live);
+        var days = _live.Select(r => r.Cluster.Arrangement.OfficeDays).OfType<int>().Order().ToList();
+        _officeDays = days.Count == 0 ? null : days[days.Count / 2];
         _byMonth = Insights.SalaryByMonth(roles);
 
         _hasSponsors = snapshot.Sponsors is not null;

@@ -65,32 +65,48 @@ var api = app.MapGroup("/api").RequireRateLimiting("api").CacheOutput("api").Wit
 static bool UnknownCategory(string? category) =>
     !string.IsNullOrEmpty(category) && !string.Equals(category, "all", StringComparison.OrdinalIgnoreCase) && Categories.Find(category) is null;
 static IResult BadCategory() => Results.Problem("Unknown category. GET /api/categories lists the keys.", statusCode: 400);
+// "remote", "hybrid" or "office"; null when absent. A value that is none of those is refused.
+static bool TryMode(string? mode, out WorkMode? parsed)
+{
+    parsed = null;
+    if (string.IsNullOrWhiteSpace(mode)) return true;
+    if (!Enum.TryParse<WorkMode>(mode, ignoreCase: true, out var m) || m == WorkMode.Unknown || int.TryParse(mode, out _)) return false;
+    parsed = m;
+    return true;
+}
+static IResult BadMode() => Results.Problem("mode must be remote, hybrid or office.", statusCode: 400);
 
 api.MapGet("/categories", () => Categories.All.Select(c => new { c.Key, c.Name, c.Searches }))
     .WithSummary("The job categories Role Radar tracks, with the job-board searches behind each.");
 api.MapGet("/stats", async (MarketSnapshotService s, string? category, CancellationToken ct) =>
         UnknownCategory(category) ? BadCategory() : Results.Ok((await s.GetAsync(ct)).StatsFor(Categories.Find(category)?.Key)))
     .WithSummary("Market numbers, for all of UK tech or one category: adverts, distinct roles, duplicate, agency and hidden-salary shares.");
-api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, string? category, bool? sponsor, CancellationToken ct) =>
+api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, string? category, bool? sponsor, string? mode, bool? contract, string? ir35, CancellationToken ct) =>
     {
         if (UnknownCategory(category)) return BadCategory();
+        if (!TryMode(mode, out var workMode)) return BadMode();
+        Ir35? ir35Status = ir35?.ToLowerInvariant() switch { null or "" => null, "outside" => Ir35.Outside, "inside" => Ir35.Inside, _ => Ir35.Unknown };
+        if (ir35Status == Ir35.Unknown) return Results.Problem("ir35 must be outside or inside.", statusCode: 400);
         var snapshot = await s.GetAsync(ct);
-        return Results.Ok(new RoleQuery(minScore, q, Categories.Find(category)?.Key, sponsor == true).Apply(snapshot.Roles.Where(r => s.IsLive(r.Cluster)))
+        return Results.Ok(new RoleQuery(minScore, q, Categories.Find(category)?.Key, sponsor == true, workMode, contract, ir35Status).Apply(snapshot.Roles.Where(r => s.IsLive(r.Cluster)))
             .Select(RoleSummary.From).ToList());
     })
-    .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100), a title search, and sponsor=true for employers licensed to sponsor Skilled Worker visas.");
+    .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100), a title search, sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false and ir35=outside|inside.");
 api.MapGet("/history", async (MarketHistoryService h, int? days, string? category, CancellationToken ct) =>
         UnknownCategory(category) ? BadCategory() : Results.Ok(await h.GetAsync(days ?? 90, Categories.Find(category)?.Key, ct)))
     .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts.");
 
 // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
-app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, int? minScore, string? q, string? category, bool? sponsor, CancellationToken ct) =>
+app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, int? minScore, string? q, string? category, bool? sponsor, string? mode, bool? contract, string? ir35, CancellationToken ct) =>
     {
         if (UnknownCategory(category)) return BadCategory();
+        if (!TryMode(mode, out var workMode)) return BadMode();
+        Ir35? ir35Status = ir35?.ToLowerInvariant() switch { null or "" => null, "outside" => Ir35.Outside, "inside" => Ir35.Inside, _ => Ir35.Unknown };
+        if (ir35Status == Ir35.Unknown) return Results.Problem("ir35 must be outside or inside.", statusCode: 400);
         var snapshot = await s.GetAsync(ct);
         var root = new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/");
         var feed = RssFeed.Build(snapshot.Roles.Where(r => s.IsLive(r.Cluster)), root,
-            new RoleQuery(minScore, q is { Length: > 100 } ? q[..100] : q, Categories.Find(category)?.Key, sponsor == true), clock.GetUtcNow());
+            new RoleQuery(minScore, q is { Length: > 100 } ? q[..100] : q, Categories.Find(category)?.Key, sponsor == true, workMode, contract, ir35Status), clock.GetUtcNow());
         return Results.Text(feed.Declaration + Environment.NewLine + feed.ToString(), "application/rss+xml; charset=utf-8");
     })
     .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();

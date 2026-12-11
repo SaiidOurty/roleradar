@@ -15,6 +15,9 @@ public static class RssFeed
         var title = string.IsNullOrWhiteSpace(query.Q) ? $"Role Radar: new {area} roles" : $"Role Radar: new {area} roles matching “{query.Q.Trim()}”";
         if (query.MinScore is > 0) title += $", score {query.MinScore}+";
         if (query.VisaSponsor) title += ", from visa sponsors";
+        if (query.Mode is { } mode && mode != WorkMode.Unknown) title += mode == WorkMode.Office ? ", office-based" : $", {mode.ToString().ToLowerInvariant()}";
+        if (query.Contract is { } contract) title += contract ? ", contract" : ", permanent";
+        if (query.Ir35 is { } status) title += status == Ir35.Outside ? " outside IR35" : " inside IR35";
 
         var items = query.Apply(roles)
             .OrderByDescending(r => r.Cluster.FirstAdvertisedAt)
