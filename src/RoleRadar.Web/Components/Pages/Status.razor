@@ -37,6 +37,7 @@ else
             }
             <li><span class="dot @(Enricher.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Claude (role explanations): @(Enricher.IsConfigured ? "connected" : "not configured")</li>
             <li><span class="dot @(CompanyChecks.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Companies House: @(CompanyChecks.IsConfigured ? $"connected, {_companiesFound} of {_companiesChecked} advertisers matched" : "not configured")</li>
+            <li><span class="dot @(_sponsorRead is null ? "info" : "pos")" aria-hidden="true"></span> Visa sponsor register: @(_sponsorRead is { } sr ? $"read {sr.ListedOn:d MMM yyyy}, {sr.Organisations:N0} organisations, {sr.Matched} advertisers listed" : "not read yet")</li>
         </ul>
     </section>
 
@@ -100,6 +101,7 @@ else
     private MarketSnapshot? _snapshot;
     private List<IngestionRun>? _runs;
     private int _listings, _insights, _companiesChecked, _companiesFound;
+    private RoleRadar.Infrastructure.Companies.VisaSponsorRead? _sponsorRead;
     private List<(DateOnly Day, bool Backfilled)> _history = [];
     private DateTimeOffset _now;
 
@@ -111,6 +113,7 @@ else
         _insights = await Db.RoleInsights.CountAsync();
         _companiesChecked = await Db.Companies.CountAsync();
         _companiesFound = await Db.Companies.CountAsync(c => c.Found);
+        _sponsorRead = await Db.VisaSponsorReads.AsNoTracking().OrderByDescending(r => r.ListedOn).FirstOrDefaultAsync();
         // One entry per day, whichever categories that day has rows for.
         _history = (await Db.MarketDays.AsNoTracking()
                 .Select(d => new { d.Day, d.Backfilled })

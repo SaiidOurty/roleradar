@@ -42,6 +42,8 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
     public DbSet<IngestionRun> IngestionRuns => Set<IngestionRun>();
     public DbSet<MarketDay> MarketDays => Set<MarketDay>();
     public DbSet<CompanyRecord> Companies => Set<CompanyRecord>();
+    public DbSet<VisaSponsor> VisaSponsors => Set<VisaSponsor>();
+    public DbSet<RoleRadar.Infrastructure.Companies.VisaSponsorRead> VisaSponsorReads => Set<RoleRadar.Infrastructure.Companies.VisaSponsorRead>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -83,6 +85,21 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
             e.Property(x => x.Status).HasMaxLength(40);
             e.Property(x => x.Locality).HasMaxLength(120);
             e.Property(x => x.SicCodes).HasMaxLength(100);
+        });
+
+        b.Entity<VisaSponsor>(e =>
+        {
+            e.ToTable("visa_sponsors");
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(300);
+            e.Property(x => x.Name).HasMaxLength(400);
+            e.Property(x => x.Town).HasMaxLength(120);
+        });
+
+        b.Entity<RoleRadar.Infrastructure.Companies.VisaSponsorRead>(e =>
+        {
+            e.ToTable("visa_sponsor_reads");
+            e.HasKey(x => x.ListedOn);
         });
 
         b.Entity<MarketDay>(e =>

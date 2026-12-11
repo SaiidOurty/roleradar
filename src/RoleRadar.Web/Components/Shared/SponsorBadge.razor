@@ -1,0 +1,15 @@
+@* An employer's entry on the Home Office register of licensed visa sponsors, as a small chip. Agencies get none:
+   their own licence says nothing about whether the client they recruit for can sponsor. *@
+
+@if (Sponsor is { CanSponsor: true } s)
+{
+    <span class="chip chip--good" title="@($"{s.Name} ({s.Town}) is an A-rated Skilled Worker sponsor on the Home Office register of {s.ListedOn:d MMM yyyy}. Whether this role is sponsored is still up to the employer: ask before applying.")">Visa sponsor</span>
+}
+else if (Sponsor is { SkilledWorker: true, ARated: false } b)
+{
+    <span class="chip chip--warn" title="@($"{b.Name} holds a B-rated licence: it can't sponsor new visas until it improves its rating.")">Sponsor licence B-rated</span>
+}
+
+@code {
+    [Parameter] public VisaSponsor? Sponsor { get; set; }
+}

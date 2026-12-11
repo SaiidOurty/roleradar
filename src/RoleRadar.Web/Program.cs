@@ -71,26 +71,26 @@ api.MapGet("/categories", () => Categories.All.Select(c => new { c.Key, c.Name, 
 api.MapGet("/stats", async (MarketSnapshotService s, string? category, CancellationToken ct) =>
         UnknownCategory(category) ? BadCategory() : Results.Ok((await s.GetAsync(ct)).StatsFor(Categories.Find(category)?.Key)))
     .WithSummary("Market numbers, for all of UK tech or one category: adverts, distinct roles, duplicate, agency and hidden-salary shares.");
-api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, string? category, CancellationToken ct) =>
+api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, string? category, bool? sponsor, CancellationToken ct) =>
     {
         if (UnknownCategory(category)) return BadCategory();
         var snapshot = await s.GetAsync(ct);
-        return Results.Ok(new RoleQuery(minScore, q, Categories.Find(category)?.Key).Apply(snapshot.Roles.Where(r => s.IsLive(r.Cluster)))
+        return Results.Ok(new RoleQuery(minScore, q, Categories.Find(category)?.Key, sponsor == true).Apply(snapshot.Roles.Where(r => s.IsLive(r.Cluster)))
             .Select(RoleSummary.From).ToList());
     })
-    .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100) and a title search.");
+    .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100), a title search, and sponsor=true for employers licensed to sponsor Skilled Worker visas.");
 api.MapGet("/history", async (MarketHistoryService h, int? days, string? category, CancellationToken ct) =>
         UnknownCategory(category) ? BadCategory() : Results.Ok(await h.GetAsync(days ?? 90, Categories.Find(category)?.Key, ct)))
     .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts.");
 
 // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
-app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, int? minScore, string? q, string? category, CancellationToken ct) =>
+app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, int? minScore, string? q, string? category, bool? sponsor, CancellationToken ct) =>
     {
         if (UnknownCategory(category)) return BadCategory();
         var snapshot = await s.GetAsync(ct);
         var root = new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/");
         var feed = RssFeed.Build(snapshot.Roles.Where(r => s.IsLive(r.Cluster)), root,
-            new RoleQuery(minScore, q is { Length: > 100 } ? q[..100] : q, Categories.Find(category)?.Key), clock.GetUtcNow());
+            new RoleQuery(minScore, q is { Length: > 100 } ? q[..100] : q, Categories.Find(category)?.Key, sponsor == true), clock.GetUtcNow());
         return Results.Text(feed.Declaration + Environment.NewLine + feed.ToString(), "application/rss+xml; charset=utf-8");
     })
     .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();

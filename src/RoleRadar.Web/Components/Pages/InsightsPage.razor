@@ -23,7 +23,7 @@ else
             <p class="muted small">Live roles in each part of the market, with the median advertised salary (midpoint of each role's range).</p>
             <div class="table-wrap">
                 <table class="report">
-                    <thead><tr><th>Category</th><th class="num">Live roles</th><th class="num">Median pay</th><th class="num">Salary hidden</th></tr></thead>
+                    <thead><tr><th>Category</th><th class="num">Live roles</th><th class="num">Median pay</th><th class="num">Salary hidden</th>@if (_hasSponsors) { <th class="num">From visa sponsors</th> }</tr></thead>
                     <tbody>
                         @foreach (var c in _byCategory)
                         {
@@ -32,6 +32,7 @@ else
                                 <td class="num">@c.Roles</td>
                                 <td class="num">@(c.Median is { } m ? UiFormat.Money(m) : "–")</td>
                                 <td class="num">@UiFormat.Percent(c.HiddenSalary)</td>
+                                @if (_hasSponsors) { <td class="num">@UiFormat.Percent(c.Sponsored)</td> }
                             </tr>
                         }
                     </tbody>
@@ -55,6 +56,37 @@ else
             }
         </ul>
     </section>
+
+    @if (_hasSponsors && _live.Count > 0)
+    {
+        var sponsored = _live.Count(r => r.VisaSponsor);
+        <section class="card">
+            <h2>Visa sponsors</h2>
+            <p>
+                <strong>@sponsored of @_live.Count live roles (@UiFormat.Percent((double)sponsored / _live.Count))</strong>
+                are advertised by the employer itself, and that employer is an A-rated Skilled Worker sponsor on the Home Office register.
+            </p>
+            <p class="muted small">
+                A licence means the employer <em>can</em> sponsor, not that this role will: ask before applying. Agency adverts
+                never count, because the agency's licence says nothing about its client.
+                <a href="/?category=@(_category ?? CategoryNav.AllKey)#roles">Filter roles to visa sponsors</a> on the home page.
+            </p>
+            @if (_topSponsors.Count > 0)
+            {
+                <h3>Sponsors with the most live roles</h3>
+                <ul class="bars">
+                    @foreach (var s in _topSponsors)
+                    {
+                        <li>
+                            <span class="bar-label">@s.Name</span>
+                            <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth(s.Roles, _topSponsors[0].Roles)"></span></span>
+                            <span class="bar-value">@s.Roles @(s.Roles == 1 ? "role" : "roles")</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
 
     <section class="card">
         <h2>Pay by seniority</h2>
@@ -95,7 +127,9 @@ else
     private IReadOnlyList<SkillCount>? _skills;
     private IReadOnlyList<SalaryBucket>? _bySeniority, _byPlace;
     private IReadOnlyList<MonthlySalary>? _byMonth;
-    private List<(string Key, string Name, int Roles, decimal? Median, double HiddenSalary)>? _byCategory;
+    private List<(string Key, string Name, int Roles, decimal? Median, double HiddenSalary, double Sponsored)>? _byCategory;
+    private bool _hasSponsors;
+    private List<(string Name, int Roles)> _topSponsors = [];
 
     [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
     private string? _category;
@@ -111,6 +145,15 @@ else
         _byPlace = Insights.SalaryByPlace(_live);
         _byMonth = Insights.SalaryByMonth(roles);
 
+        _hasSponsors = snapshot.Sponsors is not null;
+        _topSponsors = _live.Where(r => r.VisaSponsor)
+            .SelectMany(r => r.Cluster.Listings
+                .Where(l => l.PosterType == PosterType.DirectEmployer && snapshot.SponsorFor(l.Company) is { CanSponsor: true })
+                .Select(l => (Key: VisaSponsors.Key(l.Company), l.Company, Role: r.Cluster.Key)))
+            .GroupBy(x => x.Key)
+            .Select(g => (Name: g.First().Company, Roles: g.Select(x => x.Role).Distinct().Count()))
+            .OrderByDescending(x => x.Roles).ThenBy(x => x.Name).Take(12).ToList();
+
         if (_category is null)
         {
             _byCategory = Categories.All
@@ -118,7 +161,8 @@ else
                 {
                     var live = _live.Where(r => r.Cluster.Category == c.Key).ToList();
                     var hidden = live.Count == 0 ? 0 : (double)live.Count(r => r.Cluster.DisclosedSalary is null) / live.Count;
-                    return (c.Key, c.Name, live.Count, Insights.MedianSalary(live), hidden);
+                    var sponsored = live.Count == 0 ? 0 : (double)live.Count(r => r.VisaSponsor) / live.Count;
+                    return (c.Key, c.Name, live.Count, Insights.MedianSalary(live), hidden, sponsored);
                 })
                 .Where(c => c.Item3 > 0)
                 .OrderByDescending(c => c.Item3)

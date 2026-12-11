@@ -1,7 +1,8 @@
 namespace RoleRadar.Core;
 
 /// <param name="Stack">The skills its adverts mention most, from its category's list: what makes a vague title specific.</param>
-public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEstimate? EstimatedSalary, IReadOnlyList<string>? Stack = null);
+/// <param name="VisaSponsor">The employer advertises it itself and can sponsor a Skilled Worker visa (see <see cref="VisaSponsors.SponsorsRole"/>).</param>
+public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEstimate? EstimatedSalary, IReadOnlyList<string>? Stack = null, bool VisaSponsor = false);
 
 public sealed record MarketStats(
     int TotalListings,
@@ -19,7 +20,8 @@ public sealed record MarketSnapshot(
     MarketStats Stats,
     IReadOnlyList<RoleView> Roles,
     IReadOnlyDictionary<string, MarketStats> CategoryStats,
-    IReadOnlyDictionary<string, CompanyRecord>? Companies = null)
+    IReadOnlyDictionary<string, CompanyRecord>? Companies = null,
+    IReadOnlyDictionary<string, VisaSponsor>? Sponsors = null)
 {
     public MarketStats StatsFor(string? category) =>
         category is null ? Stats : CategoryStats.GetValueOrDefault(category) ?? Empty;
@@ -31,6 +33,10 @@ public sealed record MarketSnapshot(
     public CompanyRecord? CompanyFor(string advertiser) =>
         Companies?.GetValueOrDefault(Text.PosterKey(advertiser));
 
+    /// <summary>The advertiser's entry on the register of licensed visa sponsors, if it has one.</summary>
+    public VisaSponsor? SponsorFor(string advertiser) =>
+        Sponsors?.GetValueOrDefault(VisaSponsors.Key(advertiser));
+
     private static readonly MarketStats Empty = new(0, 0, 0, 0, 0, 0, 0);
 }
 
@@ -39,7 +45,7 @@ public static class MarketAnalyzer
 {
     /// <param name="companies">Companies House records keyed by <see cref="Text.PosterKey"/>, when checks are on.</param>
     public static MarketSnapshot Analyze(IReadOnlyList<JobListing> listings, DateTimeOffset now, ClusterOptions? options = null,
-        IReadOnlyDictionary<string, CompanyRecord>? companies = null)
+        IReadOnlyDictionary<string, CompanyRecord>? companies = null, IReadOnlyDictionary<string, VisaSponsor>? sponsors = null)
     {
         ReconcilePosterTypes(listings);
         Func<string, CompanyRecord?>? lookup = companies is null ? null : name => companies.GetValueOrDefault(Text.PosterKey(name));
@@ -64,14 +70,15 @@ public static class MarketAnalyzer
                 c,
                 SignalScorer.Score(c, now, lookup),
                 c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null,
-                Insights.StackOf(c, Categories.Find(key)!.Skills))));
+                Insights.StackOf(c, Categories.Find(key)!.Skills),
+                sponsors is not null && VisaSponsors.SponsorsRole(c, sponsors))));
             categoryStats[key] = Stats(members, clusters);
             allClusters.AddRange(clusters);
         }
 
         var classified = byCategory.SelectMany(g => g.Listings).ToList();
         var ordered = roles.OrderByDescending(r => r.Cluster.Listings.Count).ThenByDescending(r => r.Cluster.LastSeenAt).ToList();
-        return new MarketSnapshot(now, Stats(classified, allClusters), ordered, categoryStats, companies);
+        return new MarketSnapshot(now, Stats(classified, allClusters), ordered, categoryStats, companies, sponsors);
     }
 
     private static MarketStats Stats(IReadOnlyList<JobListing> listings, IReadOnlyList<RoleCluster> clusters)

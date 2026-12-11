@@ -80,6 +80,10 @@
                     <option value="posters">Most adverts first</option>
                 </select>
                 <label class="check"><input type="checkbox" @bind="_liveOnly" @bind:after="ApplyFilters" /> Live roles only</label>
+                @if (_snapshot?.Sponsors is not null)
+                {
+                    <label class="check" title="Advertised by the employer itself, which is on the Home Office register of licensed Skilled Worker sponsors"><input type="checkbox" @bind="_sponsorsOnly" @bind:after="ApplyFilters" /> Visa sponsors only</label>
+                }
             </div>
 
             <p class="result-count" aria-live="polite">
@@ -111,12 +115,16 @@
                                 <span><Icon Name="pound" />@SalaryText(r)</span>
                                 <span><Icon Name="clock" />First seen @UiFormat.Ago(r.Cluster.FirstSeenAt, _now)</span>
                             </div>
-                            @if (r.Cluster.Listings.Count > 1 || r.Signal.Flags.Any(IsWarning))
+                            @if (r.Cluster.Listings.Count > 1 || r.VisaSponsor || r.Signal.Flags.Any(IsWarning))
                             {
                                 <div class="chips role-posters">
                                     @if (r.Cluster.Listings.Count > 1)
                                     {
                                         <span class="chip">@r.Cluster.Listings.Count adverts · @r.Cluster.Posters.Count @(r.Cluster.Posters.Count == 1 ? "advertiser" : "advertisers")</span>
+                                    }
+                                    @if (r.VisaSponsor)
+                                    {
+                                        <span class="chip chip--good">Visa sponsor</span>
                                     }
                                     @foreach (var f in r.Signal.Flags.Where(IsWarning).Take(3))
                                     {
@@ -210,6 +218,7 @@
     private string _verdict = "";
     private string _sort = "score";
     private bool _liveOnly = true;
+    private bool _sponsorsOnly;
 
     // The filtered list is worked out once per change, not on every render, and long lists
     // are shown a page at a time so a keystroke never re-renders hundreds of cards.
@@ -268,6 +277,7 @@
         {
             var query = new List<string> { $"category={_category ?? CategoryNav.AllKey}" };
             if (!string.IsNullOrWhiteSpace(_query)) query.Add($"q={Uri.EscapeDataString(_query.Trim())}");
+            if (_sponsorsOnly) query.Add("sponsor=true");
             return "/feed.xml?" + string.Join("&", query);
         }
     }
@@ -276,6 +286,7 @@
     {
         var roles = _snapshot!.RolesIn(_category);
         if (_liveOnly) roles = roles.Where(r => Snapshots.IsLive(r.Cluster));
+        if (_sponsorsOnly) roles = roles.Where(r => r.VisaSponsor);
         if (!string.IsNullOrWhiteSpace(_query))
         {
             var tokens = Text.TitleTokens(_query);

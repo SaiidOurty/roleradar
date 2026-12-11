@@ -16,7 +16,7 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211020425_AddCompanyChecks";
+    public override string LastMigrationId => "20261211030032_AddVisaSponsors";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -225,6 +225,52 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Day", "Category");
 
                 b.ToTable("market_days");
+            });
+
+        modelBuilder.Entity("RoleRadar.Core.VisaSponsor", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<bool>("ARated")
+                    .HasColumnType("boolean");
+
+                b.Property<DateOnly>("ListedOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(400)
+                    .HasColumnType("character varying(400)");
+
+                b.Property<bool>("SkilledWorker")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Town")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.HasKey("Key");
+
+                b.ToTable("visa_sponsors");
+            });
+
+        modelBuilder.Entity("RoleRadar.Infrastructure.Companies.VisaSponsorRead", b =>
+            {
+                b.Property<DateOnly>("ListedOn")
+                    .HasColumnType("date");
+
+                b.Property<int>("Matched")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Organisations")
+                    .HasColumnType("integer");
+
+                b.HasKey("ListedOn");
+
+                b.ToTable("visa_sponsor_reads");
             });
 
         modelBuilder.Entity("RoleRadar.Infrastructure.Data.IngestionRun", b =>

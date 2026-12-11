@@ -29,6 +29,10 @@ else
                 <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
                 <span class="chip chip--white"><Icon Name="clock" Size="16" />First seen @UiFormat.Ago(c.FirstSeenAt, _now)</span>
                 <span class="chip chip--white">@(Snapshots.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
+                @if (_role.VisaSponsor)
+                {
+                    <span class="chip chip--white" title="The employer advertises this itself and is an A-rated Skilled Worker sponsor on the Home Office register">Visa sponsor</span>
+                }
             </div>
         </ChildContent>
         <Side>
@@ -150,7 +154,11 @@ else
                         @foreach (var l in c.Listings.OrderBy(l => l.FirstSeenAt))
                         {
                             <tr>
-                                <td>@l.Company @if (_snapshot?.CompanyFor(l.Company) is { } co) { <br /><CompanyBadge Company="co" /> }</td>
+                                <td>
+                                    @l.Company
+                                    @if (_snapshot?.CompanyFor(l.Company) is { } co) { <br /><CompanyBadge Company="co" /> }
+                                    @if (l.PosterType == PosterType.DirectEmployer && _snapshot?.SponsorFor(l.Company) is { } sp) { <br /><SponsorBadge Sponsor="sp" /> }
+                                </td>
                                 <td>@UiFormat.Poster(l.PosterType)</td>
                                 <td>@l.Title</td>
                                 <td>@(l.Location.Length > 0 ? l.Location : "Not stated")</td>

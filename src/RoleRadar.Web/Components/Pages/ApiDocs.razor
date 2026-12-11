@@ -38,6 +38,7 @@
                 <tr><td><code>category</code></td><td>key</td><td>Only roles in this category, e.g. <code>dotnet</code>, <code>python</code>, <code>security</code>. Leave it out for all of UK tech.</td></tr>
                 <tr><td><code>minScore</code></td><td>integer 0–100</td><td>Only roles with at least this signal score.</td></tr>
                 <tr><td><code>q</code></td><td>text</td><td>Only roles whose title contains this text.</td></tr>
+                <tr><td><code>sponsor</code></td><td>true</td><td>Only roles advertised by an employer licensed to sponsor Skilled Worker visas.</td></tr>
             </tbody>
         </table>
     </div>
@@ -47,7 +48,7 @@
 
 <section class="card">
     <h2><code>GET /feed.xml</code></h2>
-    <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>category</code>, <code>q</code> and <code>minScore</code> parameters, e.g.
+    <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>category</code>, <code>q</code>, <code>minScore</code> and <code>sponsor</code> parameters, e.g.
         <a href="/feed.xml?category=dotnet&amp;q=blazor" data-enhance-nav="false">/feed.xml?category=dotnet&amp;q=blazor</a>.</p>
 </section>
 
@@ -72,7 +73,8 @@
           "agencies": 2, "reposts": 0,
           "salary": { "min": 45000, "max": 55000, "estimated": false },
           "firstSeen": "2026-12-04T09:00:00+00:00", "lastSeen": "2026-12-10T09:00:00+00:00",
-          "score": 80, "verdict": "LikelyReal", "flags": ["direct-employer", "multi-agency"]
+          "score": 80, "verdict": "LikelyReal", "flags": ["direct-employer", "multi-agency"],
+          "visaSponsor": true
         }]
         """;
 }

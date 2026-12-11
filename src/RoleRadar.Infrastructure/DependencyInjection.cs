@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddHttpClient<ReedJobSource>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient<AdzunaJobSource>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient<CompaniesHouseClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddHttpClient<VisaSponsorClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
         services.AddSingleton<PostcodeCache>();
         services.AddHttpClient<PostcodeTowns>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<ReedJobSource>());
@@ -50,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<IngestionService>();
         services.AddScoped<MarketHistoryService>();
         services.AddScoped<CompanyCheckService>();
+        services.AddScoped<VisaSponsorService>();
         services.AddScoped<RoleEnricher>();
         services.AddSingleton<MarketSnapshotService>();
         if (runIngestionWorker) services.AddHostedService<IngestionWorker>();

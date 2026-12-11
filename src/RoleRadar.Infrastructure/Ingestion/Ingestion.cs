@@ -66,7 +66,9 @@ public sealed class MarketSnapshotService(
                 .Where(l => l.LastSeenAt >= cutoff)
                 .ToList();
             var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.PosterKey, ct);
-            var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies);
+            var sponsors = await db.VisaSponsors.AsNoTracking().ToDictionaryAsync(s => s.Key, ct);
+            var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies,
+                sponsors: sponsors.Count == 0 ? null : sponsors);
             _snapshot = snapshot;
             return snapshot;
         }
@@ -189,6 +191,16 @@ public sealed class IngestionWorker(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 log.LogError(ex, "Companies House checks failed");
+            }
+            try
+            {
+                // The register is republished most working days; a new edition is read once and the snapshot rebuilt.
+                var sponsors = scope.ServiceProvider.GetRequiredService<RoleRadar.Infrastructure.Companies.VisaSponsorService>();
+                if (await sponsors.RefreshAsync(stoppingToken)) await snapshots.RefreshAsync(stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, "Reading the visa sponsor register failed");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));

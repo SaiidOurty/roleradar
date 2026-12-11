@@ -22,7 +22,8 @@ public sealed record RoleSummary(
     DateTimeOffset LastSeen,
     int Score,
     string Verdict,
-    IReadOnlyList<string> Flags)
+    IReadOnlyList<string> Flags,
+    bool VisaSponsor)
 {
     public static RoleSummary From(RoleView r)
     {
@@ -32,16 +33,18 @@ public sealed record RoleSummary(
             : null;
         return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
             c.Posters, c.AgencyPosterCount, c.RepostCount, salary, c.FirstSeenAt, c.LastSeenAt,
-            r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList());
+            r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor);
     }
 }
 
 /// <summary>Filters shared by the API and the RSS feed.</summary>
 /// <param name="Category">A category key; null for every category.</param>
-public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null)
+/// <param name="VisaSponsor">Only roles advertised by an employer licensed to sponsor Skilled Worker visas.</param>
+public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null, bool VisaSponsor = false)
 {
     public IEnumerable<RoleView> Apply(IEnumerable<RoleView> roles) =>
         roles.Where(r => r.Signal.Score >= (MinScore ?? 0))
              .Where(r => Category is null || r.Cluster.Category == Category)
+             .Where(r => !VisaSponsor || r.VisaSponsor)
              .Where(r => string.IsNullOrWhiteSpace(Q) || r.Cluster.Title.Contains(Q.Trim(), StringComparison.OrdinalIgnoreCase));
 }
