@@ -8,6 +8,8 @@ public sealed record RoleSummary(
     string Id,
     string Title,
     string Category,
+    IReadOnlyList<string> Stack,
+    string CategoryReason,
     string Location,
     IReadOnlyList<string> Locations,
     string Seniority,
@@ -28,7 +30,7 @@ public sealed record RoleSummary(
         var salary = c.DisclosedSalary is { } d ? new SalaryBand(d.Min, d.Max, false)
             : r.EstimatedSalary is { } e ? new SalaryBand(e.P25, e.P75, true)
             : null;
-        return new(c.Key, c.Title, c.Category, c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
+        return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
             c.Posters, c.AgencyPosterCount, c.RepostCount, salary, c.FirstSeenAt, c.LastSeenAt,
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList());
     }

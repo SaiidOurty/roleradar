@@ -102,6 +102,10 @@
                     <a class="role" href="/roles/@r.Cluster.Key">
                         <div>
                             <h3>@r.Cluster.Title</h3>
+                            @if (r.Stack is { Count: > 0 } stack)
+                            {
+                                <p class="role-stack"><span class="visually-hidden">Stack: </span>@string.Join(" · ", stack)</p>
+                            }
                             <div class="role-meta">
                                 <span title="@string.Join(", ", r.Cluster.Locations)"><Icon Name="pin" />@UiFormat.Places(r.Cluster)</span>
                                 <span><Icon Name="pound" />@SalaryText(r)</span>

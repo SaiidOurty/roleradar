@@ -1,6 +1,7 @@
 namespace RoleRadar.Core;
 
-public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEstimate? EstimatedSalary);
+/// <param name="Stack">The skills its adverts mention most, from its category's list: what makes a vague title specific.</param>
+public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEstimate? EstimatedSalary, IReadOnlyList<string>? Stack = null);
 
 public sealed record MarketStats(
     int TotalListings,
@@ -54,7 +55,8 @@ public static class MarketAnalyzer
             roles.AddRange(clusters.Select(c => new RoleView(
                 c,
                 SignalScorer.Score(c, now),
-                c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null)));
+                c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null,
+                Insights.StackOf(c, Categories.Find(key)!.Skills))));
             categoryStats[key] = Stats(members, clusters);
             allClusters.AddRange(clusters);
         }

@@ -13,7 +13,6 @@ public class CategoryTests
     [InlineData("Software Engineer", "Build APIs in ASP.NET Core on Azure.")]
     [InlineData("Full Stack Developer", "React front end with a C# back end.")]
     [InlineData("Backend developer", "Snippet that never names the stack.")]
-    [InlineData("Senior Dynamics 365 CE Developer", "")]
     [InlineData("Lead Software Engineer", "")]
     public void Dotnet_roles_stay_dotnet(string title, string description) =>
         Assert.Equal("dotnet", CategoryClassifier.Classify(Listing(title, description: description))?.Key);
@@ -68,6 +67,68 @@ public class CategoryTests
         Assert.Equal("python", category?.Key);
     }
 
+    [Theory]
+    [InlineData("Senior Dynamics 365 CE Developer", "platforms")]
+    [InlineData("Salesforce Developer", "platforms")]
+    [InlineData("ServiceNow Developer", "platforms")]
+    [InlineData("Specialist - Power Platform & SharePoint Developer", "platforms")]
+    [InlineData("Data Platform Engineer", "data")]
+    [InlineData("Platform Engineer - Data Services", "cloud")]
+    [InlineData("Security Test Engineer", "security")]
+    public void More_title_cases(string title, string expected) =>
+        Assert.Equal(expected, CategoryClassifier.Classify(title, "", hintKey: "cloud")?.Key);
+
+    [Fact]
+    public void A_field_word_that_is_not_a_software_job_gets_no_category() =>
+        Assert.Null(CategoryClassifier.Classify("Fluid Dynamics Engineer", "CFD modelling of pumps.", hintKey: "platforms"));
+
+    [Theory]
+    [InlineData("data")]
+    [InlineData("qa")]
+    [InlineData("cloud")]
+    [InlineData("mobile")]
+    public void A_vague_title_found_by_a_field_search_is_general_software(string hint)
+    {
+        var match = CategoryClassifier.Match("Full Stack Developer", "Join a growing team building great products.", hint);
+        Assert.Equal(Categories.GeneralKey, match?.Category.Key);
+        Assert.Equal(CategoryReason.Unspecified, match?.Reason);
+    }
+
+    [Fact]
+    public void A_vague_title_follows_a_field_the_advert_names_twice()
+    {
+        var match = CategoryClassifier.Match("Senior Software Engineer", "Own our Terraform modules and Kubernetes clusters.", "data");
+        Assert.Equal("cloud", match?.Category.Key);
+        Assert.Equal(CategoryReason.AdvertText, match?.Reason);
+    }
+
+    [Fact]
+    public void A_stack_in_the_advert_beats_a_field()
+    {
+        var match = CategoryClassifier.Match("Software Engineer", "C# services on Kubernetes, deployed with Terraform.", "cloud");
+        Assert.Equal("dotnet", match?.Category.Key);
+    }
+
+    [Fact]
+    public void The_match_explains_itself_in_plain_words()
+    {
+        Assert.Equal("The job title mentions “C#”.", CategoryClassifier.Match("Senior C# Developer", "", null)!.Explain());
+        Assert.Equal("The job title doesn't say, but the advert mentions “Python” and “Django”.",
+            CategoryClassifier.Match("Software Engineer", "Python and Django APIs.", null)!.Explain());
+        Assert.Contains("Ruby search", CategoryClassifier.Match("Lead Developer", "Great team.", "ruby")!.Explain());
+    }
+
+    [Fact]
+    public void A_role_shows_the_skills_its_adverts_mention_most()
+    {
+        var role = new RoleCluster
+        {
+            Key = "k",
+            Listings = [Listing("Software Engineer", description: "C# on Azure with SQL Server."), Listing("Software Engineer", description: "Azure functions.")],
+        };
+        Assert.Equal(["Azure", "SQL Server"], Insights.StackOf(role, Categories.Default.Skills));
+    }
+
     [Fact]
     public void A_vague_title_with_no_stack_follows_the_search_that_found_it()
     {
@@ -78,11 +139,15 @@ public class CategoryTests
     [Fact]
     public void Every_category_has_searches_terms_and_skills()
     {
-        Assert.Equal(15, Categories.All.Count);
-        Assert.All(Categories.All, c =>
+        Assert.Equal(17, Categories.All.Count);
+        Assert.All(Categories.All.Where(c => c.Key != Categories.GeneralKey), c =>
         {
             Assert.NotEmpty(c.Searches);
             Assert.NotEmpty(c.TitleTerms);
+            Assert.NotEmpty(c.TextTerms);
+        });
+        Assert.All(Categories.All, c =>
+        {
             Assert.NotEmpty(c.Skills);
             Assert.True(c.Skills.Select(s => s.Name).Distinct().Count() == c.Skills.Count, $"{c.Key} lists a skill twice");
         });

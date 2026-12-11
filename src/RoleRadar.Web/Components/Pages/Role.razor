@@ -40,6 +40,20 @@ else
     </PageHero>
 
     <div class="wrap section--tight">
+        <section class="card category-card" aria-labelledby="category-title">
+            <h2 id="category-title">@CategoryNav.NameOf(c.Category)</h2>
+            @if (_role.Stack is { Count: > 0 } stack)
+            {
+                <div class="chips" aria-label="Skills its adverts mention">
+                    @foreach (var s in stack) { <span class="chip">@s</span> }
+                </div>
+            }
+            @if (CategoryClassifier.Match(c.Representative) is { } why)
+            {
+                <p class="muted small">@why.Explain()</p>
+            }
+        </section>
+
         <div class="grid-2">
             <section class="card">
                 <h2>Why this score</h2>

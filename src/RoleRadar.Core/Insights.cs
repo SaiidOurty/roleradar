@@ -66,6 +66,19 @@ public static partial class Insights
     private static DateTimeOffset PostedOn(JobListing l) =>
         l.PostedAt is { } posted && posted < l.FirstSeenAt ? posted : l.FirstSeenAt;
 
+    /// <summary>
+    /// The skills one role's adverts mention, most-mentioned first and then in the category's own order,
+    /// so "Senior Software Engineer" can be shown as "C# · Azure · SQL Server".
+    /// </summary>
+    public static IReadOnlyList<string> StackOf(RoleCluster role, IReadOnlyList<Skill> skills, int max = 4) =>
+        skills
+            .Select((s, order) => (s.Name, Order: order, Adverts: role.Listings.Count(l => s.Pattern.IsMatch(l.Title) || s.Pattern.IsMatch(l.Description))))
+            .Where(x => x.Adverts > 0)
+            .OrderByDescending(x => x.Adverts).ThenBy(x => x.Order)
+            .Take(max)
+            .Select(x => x.Name)
+            .ToList();
+
     /// <summary>Skills found in each role's titles and snippets, counted once per role.</summary>
     public static IReadOnlyList<SkillCount> Skills(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills)
     {

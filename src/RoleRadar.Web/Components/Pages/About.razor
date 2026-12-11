@@ -25,10 +25,13 @@
     <p>
         Each advert then goes into one category. A title that names a job family decides first ("Penetration
         Tester" is cyber security, "Data Engineer (Python)" is data), then a title that names a language
-        ("Senior Java Developer"). A vague title such as "Lead Software Engineer" follows the stack in the advert
-        text, and failing that the search that found it. Android and iOS work counts as mobile even in Kotlin;
-        back-end Kotlin sits with Java. Off-topic results (recruitment consultants, CAD technicians, sales roles)
-        get no category and are dropped. The areas covered:
+        ("Senior Java Developer"). A vague title such as "Lead Software Engineer" follows the language named in
+        the advert text, or a field it names at least twice (Terraform and Kubernetes mean cloud). Failing that,
+        a language search that found it decides, since the job board matched that language in the full advert.
+        Anything still unclear goes under general software rather than being guessed into a field. Each role
+        page says which of these decided it, and lists the skills its adverts mention. Android and iOS work
+        counts as mobile even in Kotlin; back-end Kotlin sits with Java. Off-topic results (recruitment
+        consultants, CAD technicians, sales roles) get no category and are dropped. The areas covered:
     </p>
     <ul class="chips">
         @foreach (var c in Categories.ForDisplay)
