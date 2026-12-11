@@ -102,4 +102,70 @@ public class InsightsTests
         // Measured from Acme's latest earlier post (29 days ago), not its first.
         Assert.Contains("24 days", Insights.Timeline(cluster)[2].Detail);
     }
+
+    private static readonly Skill AzureSkill = new("Azure", new System.Text.RegularExpressions.Regex(@"\bazure\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+
+    [Fact]
+    public void Skill_premium_compares_each_role_with_same_level_roles_without_the_skill()
+    {
+        var roles = new List<RoleView>();
+        // Senior roles without Azure pay 60k, senior Azure roles 70k: a 10k premium.
+        for (var i = 0; i < 5; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# and SQL.", min: 60_000, max: 60_000)));
+        for (var i = 0; i < 4; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# on Azure.", min: 70_000, max: 70_000)));
+        // Junior roles without Azure pay 30k, junior Azure roles 32k: a 2k premium.
+        for (var i = 0; i < 5; i++) roles.Add(Role(Listing(title: "Junior Developer", description: "C# and SQL.", min: 30_000, max: 30_000)));
+        for (var i = 0; i < 4; i++) roles.Add(Role(Listing(title: "Junior Developer", description: "C# on Azure.", min: 32_000, max: 32_000)));
+
+        var azure = Assert.Single(Insights.SkillPremiums(roles, [AzureSkill], minRoles: 8));
+
+        // A raw comparison would say Azure pays more simply because half the Azure roles are senior; matched by level
+        // the gaps are 10k and 2k, whose median (8 values: four of each) is 6k.
+        Assert.Equal(8, azure.Roles);
+        Assert.Equal(6_000m, azure.Premium);
+        Assert.Equal(51_000m, azure.Median);
+    }
+
+    [Fact]
+    public void Skill_premium_skips_skills_without_enough_comparable_roles_and_ignores_day_rates()
+    {
+        var roles = new List<RoleView>();
+        for (var i = 0; i < 5; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# and SQL.", min: 60_000, max: 60_000)));
+        for (var i = 0; i < 7; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# on Azure.", min: 70_000, max: 70_000)));
+        roles.Add(Role(Listing(title: "Senior Developer", description: "Azure contract.", min: 600, max: 650)));
+        // Lead Azure roles have no same-level baseline, so they can't be compared.
+        for (var i = 0; i < 3; i++) roles.Add(Role(Listing(title: "Lead Developer", description: "Azure lead.", min: 90_000, max: 90_000)));
+
+        Assert.Empty(Insights.SkillPremiums(roles, [AzureSkill], minRoles: 8));
+        Assert.Single(Insights.SkillPremiums(roles, [AzureSkill], minRoles: 7));
+    }
+
+    [Fact]
+    public void Ghost_job_leaderboard_ranks_roles_by_reposts_then_age()
+    {
+        var once = Role(Listing(company: "Acme Recruitment", firstSeenDaysAgo: 20), Listing(company: "Acme Recruitment", firstSeenDaysAgo: 10));
+        var twice = Role(Listing(company: "Bluefin Recruitment", firstSeenDaysAgo: 30), Listing(company: "Bluefin Recruitment", firstSeenDaysAgo: 20),
+                         Listing(company: "Bluefin Recruitment", firstSeenDaysAgo: 5), Listing(company: "Acme Recruitment", firstSeenDaysAgo: 4));
+        var olderOnce = Role(Listing(company: "Cobalt Recruitment", firstSeenDaysAgo: 40), Listing(company: "Cobalt Recruitment", firstSeenDaysAgo: 30));
+        var never = Role(Listing(company: "Acme Recruitment", firstSeenDaysAgo: 3));
+
+        var board = Insights.MostReposted([once, twice, olderOnce, never]);
+
+        Assert.Equal([twice, olderOnce, once], board.Select(b => b.Role));
+        Assert.Equal(2, board[0].Reposts);
+        Assert.Equal(2, board[0].Advertisers);
+    }
+
+    [Fact]
+    public void Aggregator_pickups_are_not_counted_as_an_advertisers_reposts()
+    {
+        // The same advert on Reed, then picked up by Adzuna nine days later: not a repost.
+        var role = Role(Listing(company: "Acme Recruitment", firstSeenDaysAgo: 20),
+                        Listing(company: "Acme Recruitment", firstSeenDaysAgo: 11, source: JobSource.Adzuna));
+
+        var acme = Insights.Advertisers([role]).Single();
+
+        Assert.Equal(0, acme.RepostedRoles);
+        Assert.Equal(0, role.Cluster.RepostCount);
+        Assert.Empty(Insights.TopReposters([role], minRoles: 1));
+    }
 }

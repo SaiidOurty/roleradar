@@ -10,6 +10,10 @@ public static class UiFormat
     public static string Money(decimal value) =>
         value >= 1000 ? $"£{Math.Round(value / 1000m, value % 1000 == 0 ? 0 : 1).ToString(Gb)}k" : $"£{value:N0}";
 
+    /// <summary>A pay difference with its sign: "+£6k", "−£2.5k", or "±£0" when there is none.</summary>
+    public static string MoneyDiff(decimal value) =>
+        value == 0 ? "±£0" : (value > 0 ? "+" : "−") + Money(Math.Abs(value));
+
     public static string Salary(RoleView r) => r.Cluster.DisclosedSalary is { } d
         ? d.Min == d.Max ? Money(d.Min) : $"{Money(d.Min)}–{Money(d.Max)}"
         : r.EstimatedSalary is { } e ? $"~{Money(e.P25)}–{Money(e.P75)}" : "Not stated";

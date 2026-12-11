@@ -1,5 +1,7 @@
 @page "/insights"
 @inject MarketSnapshotService Snapshots
+@inject TimeProvider Clock
+@inject Microsoft.Extensions.Options.IOptions<RoleRadarOptions> Options
 
 <PageTitle>Market insights · Role Radar</PageTitle>
 
@@ -55,6 +57,35 @@ else
                 </li>
             }
         </ul>
+    </section>
+
+    <section class="card">
+        <h2>Skill pay premium</h2>
+        <p class="muted small">
+            What live roles mentioning each skill advertise, against roles <em>at the same level</em> that don't mention it.
+            Comparing level with level stops skills that mostly appear in senior adverts looking better paid just because senior roles are.
+            Skills with fewer than eight comparable salaried roles are left out. A premium shows what the market pays alongside a skill, not that learning it alone raises pay.
+        </p>
+        @if (_premiums!.Count == 0) { <p class="muted">Not enough salaried roles to compare yet.</p> }
+        else
+        {
+            <div class="table-wrap">
+                <table class="report">
+                    <thead><tr><th>Skill</th><th class="num">Salaried roles</th><th class="num">Median pay</th><th class="num" title="Median gap to same-level roles without the skill">Premium</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in _premiums)
+                        {
+                            <tr>
+                                <td>@p.Skill</td>
+                                <td class="num">@p.Roles</td>
+                                <td class="num">@UiFormat.Money(p.Median)</td>
+                                <td class="num"><strong class="@(p.Premium > 0 ? "good-text" : p.Premium < 0 ? "warn-text" : "")">@UiFormat.MoneyDiff(p.Premium)</strong></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     </section>
 
     @if (_hasSponsors && _live.Count > 0)
@@ -130,6 +161,49 @@ else
         </section>
     }
 
+    <section class="card" id="ghost-jobs">
+        <h2>Ghost-job leaderboard</h2>
+        <p class="muted small">
+            Live roles the same advertiser keeps re-posting as new, at least a week after its last advert, on the same job board.
+            A re-post isn't proof a job is fake, but a role re-posted again and again is often hard to fill, already filled, or not really open.
+        </p>
+        @if (_reposted!.Count == 0) { <p class="muted">No live roles have been re-posted yet.</p> }
+        else
+        {
+            <div class="table-wrap">
+                <table class="report">
+                    <thead><tr><th>Role</th><th class="num">Re-posts</th><th class="num">Advertisers</th><th class="num">First advertised</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in _reposted)
+                        {
+                            <tr>
+                                <td><a href="/roles/@r.Role.Cluster.Key">@r.Role.Cluster.Title</a> <span class="muted small">· @UiFormat.Places(r.Role.Cluster)</span></td>
+                                <td class="num"><strong class="@(r.Reposts >= 3 ? "warn-text" : "")">@r.Reposts</strong></td>
+                                <td class="num">@r.Advertisers</td>
+                                <td class="num">@UiFormat.Ago(r.FirstAdvertisedAt, _now)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (_reposters!.Count > 0)
+        {
+            <h3>Advertisers re-posting the most roles</h3>
+            <ul class="bars">
+                @foreach (var a in _reposters)
+                {
+                    <li>
+                        <span class="bar-label">@a.Name</span>
+                        <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth(a.RepostedRoles, _reposters[0].RepostedRoles)"></span></span>
+                        <span class="bar-value">@a.RepostedRoles of @a.Roles @(a.Roles == 1 ? "role" : "roles") <span class="muted">(@UiFormat.Percent(a.RepostRate))</span></span>
+                    </li>
+                }
+            </ul>
+            <p class="muted small">Counted across every role tracked in the last @Options.Value.HistoryDays days, live or not. <a href="/advertisers?sort=reposts@(_category is null ? "&category=" + CategoryNav.AllKey : _category != Categories.DefaultKey ? "&category=" + _category : "")">All advertisers by re-post rate</a>.</p>
+        }
+    </section>
+
     <section class="card">
         <h2>Pay by seniority</h2>
         <p class="muted small">Advertised salaries of live roles (midpoint of each role's range; day rates excluded).</p>
@@ -167,6 +241,10 @@ else
 @code {
     private IReadOnlyList<RoleView>? _live;
     private IReadOnlyList<SkillCount>? _skills;
+    private IReadOnlyList<SkillPremium>? _premiums;
+    private IReadOnlyList<RepostedRole>? _reposted;
+    private IReadOnlyList<AdvertiserReport>? _reposters;
+    private DateTimeOffset _now;
     private IReadOnlyList<SalaryBucket>? _bySeniority, _byPlace, _byMode;
     private int? _officeDays;
     private IReadOnlyList<MonthlySalary>? _byMonth;
@@ -183,7 +261,12 @@ else
         var snapshot = await Snapshots.GetAsync();
         var roles = snapshot.RolesIn(_category).ToList();
         _live = roles.Where(r => Snapshots.IsLive(r.Cluster)).ToList();
-        _skills = Insights.Skills(_live, Categories.Find(_category)?.Skills ?? Categories.AllSkills).Take(25).ToList();
+        var skillSet = Categories.Find(_category)?.Skills ?? Categories.AllSkills;
+        _skills = Insights.Skills(_live, skillSet).Take(25).ToList();
+        _premiums = Insights.SkillPremiums(_live, skillSet).Take(20).ToList();
+        _reposted = Insights.MostReposted(_live);
+        _reposters = Insights.TopReposters(roles);
+        _now = Clock.GetUtcNow();
         _bySeniority = Insights.SalaryBySeniority(_live);
         _byPlace = Insights.SalaryByPlace(_live);
         _byMode = Insights.SalaryByWorkMode(_live);

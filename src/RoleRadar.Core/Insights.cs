@@ -24,6 +24,15 @@ public sealed record SkillCount(string Skill, int Roles, double Share);
 
 public sealed record SalaryBucket(string Label, int Roles, decimal P25, decimal Median, decimal P75);
 
+/// <summary>
+/// What roles mentioning a skill pay compared with roles at the same level that don't mention it.
+/// <paramref name="Roles"/> is how many salaried roles mention the skill and had a same-level comparison.
+/// </summary>
+public sealed record SkillPremium(string Skill, int Roles, decimal Median, decimal Premium);
+
+/// <summary>A role its advertisers keep re-posting as new: a common sign of a ghost or hard-to-fill job.</summary>
+public sealed record RepostedRole(RoleView Role, int Reposts, int Advertisers, DateTimeOffset FirstAdvertisedAt);
+
 public sealed record MonthlySalary(DateOnly Month, int Roles, decimal Median);
 
 public enum TimelineEventKind { FirstAdvert, NewAdvertiser, Repost, LastSeen }
@@ -56,11 +65,67 @@ public static partial class Insights
             .OrderByDescending(a => a.Adverts).ThenBy(a => a.Name)
             .ToList();
 
-    private static int RepostsBy(RoleCluster cluster, string posterKey)
+    /// <summary>
+    /// Reposts by one advertiser, compared within each job board as <see cref="RoleCluster.RepostCount"/> does:
+    /// an aggregator picking an advert up days later is not a repost.
+    /// </summary>
+    private static int RepostsBy(RoleCluster cluster, string posterKey) =>
+        cluster.Listings.Where(l => Text.PosterKey(l.Company) == posterKey)
+            .GroupBy(l => l.Source)
+            .Sum(g =>
+            {
+                var posted = g.DistinctBy(l => l.SourceKey).Select(l => l.AdvertisedFrom).Order().ToList();
+                return posted.Zip(posted.Skip(1)).Count(p => p.Second - p.First >= RoleCluster.RepostGap);
+            });
+
+    /// <summary>
+    /// The ghost-job leaderboard: roles re-posted as new most often, then those advertised longest.
+    /// Only roles re-posted at least <paramref name="minReposts"/> times are listed.
+    /// </summary>
+    public static IReadOnlyList<RepostedRole> MostReposted(IReadOnlyList<RoleView> roles, int take = 15, int minReposts = 1) =>
+        roles.Where(r => r.Cluster.RepostCount >= minReposts)
+            .Select(r => new RepostedRole(r, r.Cluster.RepostCount, r.Cluster.Posters.Count, r.Cluster.FirstAdvertisedAt))
+            .OrderByDescending(x => x.Reposts).ThenBy(x => x.FirstAdvertisedAt).ThenBy(x => x.Role.Cluster.Key, StringComparer.Ordinal)
+            .Take(take)
+            .ToList();
+
+    /// <summary>Advertisers that re-posted the most roles, then by re-post rate. Only those with a repost are listed.</summary>
+    public static IReadOnlyList<AdvertiserReport> TopReposters(IReadOnlyList<RoleView> roles, int take = 10, int minRoles = 2) =>
+        Advertisers(roles)
+            .Where(a => a.RepostedRoles > 0 && a.Roles >= minRoles)
+            .OrderByDescending(a => a.RepostedRoles).ThenByDescending(a => a.RepostRate).ThenBy(a => a.Name)
+            .Take(take)
+            .ToList();
+
+    /// <summary>
+    /// Pay premium per skill. Each salaried role that mentions the skill is compared with the median pay of roles at the
+    /// same seniority that don't, and the premium is the median of those gaps. Matching on level matters: skills that
+    /// mostly appear in senior adverts would otherwise look better paid just because senior roles are.
+    /// Skills with fewer than <paramref name="minRoles"/> comparable roles are left out; levels with fewer than
+    /// <paramref name="minBaseline"/> salaried roles without the skill can't be compared and are skipped.
+    /// </summary>
+    public static IReadOnlyList<SkillPremium> SkillPremiums(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills, int minRoles = 8, int minBaseline = 5)
     {
-        var posted = cluster.Listings.Where(l => Text.PosterKey(l.Company) == posterKey)
-            .DistinctBy(l => l.SourceKey).Select(l => l.AdvertisedFrom).Order().ToList();
-        return posted.Zip(posted.Skip(1)).Count(p => p.Second - p.First >= RoleCluster.RepostGap);
+        var paid = roles.Select(r => (Role: r, Mid: RoleMidpoint(r))).Where(x => x.Mid is not null)
+            .Select(x => (x.Role, Mid: x.Mid!.Value, Level: x.Role.Cluster.Seniority)).ToList();
+        var result = new List<SkillPremium>();
+        foreach (var skill in skills)
+        {
+            var mentions = paid.Select(x => x.Role.Cluster.Listings.Any(l => skill.Pattern.IsMatch(l.Title) || skill.Pattern.IsMatch(l.Description))).ToList();
+            var with = paid.Where((_, i) => mentions[i]).ToList();
+            if (with.Count < minRoles) continue;
+            var baseline = paid.Where((_, i) => !mentions[i])
+                .GroupBy(x => x.Level)
+                .Where(g => g.Count() >= minBaseline)
+                .ToDictionary(g => g.Key, g => SalaryEstimator.Percentile(g.Select(x => x.Mid).Order().ToList(), 0.5));
+            var compared = with.Where(x => baseline.ContainsKey(x.Level)).ToList();
+            if (compared.Count < minRoles) continue;
+            var gaps = compared.Select(x => x.Mid - baseline[x.Level]).Order().ToList();
+            result.Add(new SkillPremium(skill.Name, compared.Count,
+                Round(SalaryEstimator.Percentile(compared.Select(x => x.Mid).Order().ToList(), 0.5)),
+                Round(SalaryEstimator.Percentile(gaps, 0.5))));
+        }
+        return result.OrderByDescending(p => p.Premium).ThenByDescending(p => p.Roles).ThenBy(p => p.Skill).ToList();
     }
 
 
