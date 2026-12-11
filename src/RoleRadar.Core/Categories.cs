@@ -159,7 +159,8 @@ public static class Categories
              Rest, Aws, Azure, Docker, CiCd, Testing, NoSql, Postgres]),
 
         new("go", "Go", false,
-            ["Golang developer", "Go developer"],
+            // Not "Go developer": Reed matches the word "go" anywhere and returns hundreds of unrelated jobs.
+            ["Golang developer"],
             ["golang", "go developer", "go engineer", "go software engineer", "go backend", "backend go"],
             ["golang"],
             [Microservices, Rest, S("gRPC", @"\bgrpc\b"), Kubernetes, Docker, Aws, Gcp, Postgres, Messaging, Terraform, Linux, CiCd]),
@@ -222,7 +223,7 @@ public static class CategoryClassifier
     private static readonly string[] Excluded =
     [
         "recruitment", "recruiter", "talent acquisition", "resourcer", "teacher", "teaching", "lecturer", "tutor", "trainer", "sales",
-        "account manager", "account executive", "business development", "technician", "business analyst", "project manager",
+        "account manager", "account executive", "business development", "business developer", "technician", "business analyst", "project manager",
         "programme manager", "scrum master", "delivery manager", "service desk", "helpdesk", "help desk", "it support",
         "support analyst", "security officer", "security guard", "receptionist", "estimator", "surveyor",
     ];
