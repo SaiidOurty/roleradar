@@ -29,6 +29,35 @@ public sealed record MarketSnapshot(
     public IEnumerable<RoleView> RolesIn(string? category) =>
         category is null ? Roles : Roles.Where(r => r.Cluster.Category == category);
 
+    private IReadOnlyList<IReadOnlySet<string>[]>? _advertShingles;
+
+    /// <summary>
+    /// The text fingerprint of every advert, per role (in <see cref="Roles"/> order), worked out once per snapshot
+    /// rather than on every advert check.
+    /// </summary>
+    public IReadOnlyList<IReadOnlySet<string>[]> AdvertShingles =>
+        LazyInitializer.EnsureInitialized(ref _advertShingles,
+            () => Roles.Select(r => r.Cluster.Listings.Select(l => Text.Shingles(l.Description)).ToArray()).ToList());
+
+    /// <summary>
+    /// Roles that look like a pasted advert: by title words, or by sharing its wording with one of the role's adverts.
+    /// Used by "Check an advert" to show whether an advert is already on the radar.
+    /// </summary>
+    public IReadOnlyList<(RoleView Role, double Similarity)> SimilarTo(string title, string text, double threshold = 0.45, int take = 5)
+    {
+        var titleTokens = Text.TitleTokens(title);
+        var shingles = Text.Shingles(text);
+        var fingerprints = AdvertShingles;
+        return Roles
+            .Select((r, i) => (Role: r, Similarity: Math.Max(
+                titleTokens.Count == 0 ? 0 : Text.Jaccard(titleTokens, r.Cluster.TitleTokens) * 0.8,
+                shingles.Count == 0 || fingerprints[i].Length == 0 ? 0 : fingerprints[i].Max(f => Text.Jaccard(shingles, f)))))
+            .Where(x => x.Similarity >= threshold)
+            .OrderByDescending(x => x.Similarity)
+            .Take(take)
+            .ToList();
+    }
+
     /// <summary>The Companies House record for an advertiser name, if one has been checked.</summary>
     public CompanyRecord? CompanyFor(string advertiser) =>
         Companies?.GetValueOrDefault(Text.PosterKey(advertiser));

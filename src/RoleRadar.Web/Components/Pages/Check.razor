@@ -1,6 +1,7 @@
 @page "/check"
 @rendermode InteractiveServer
 @inject MarketSnapshotService Snapshots
+@inject TimeProvider Clock
 
 <PageTitle>Check an advert · Role Radar</PageTitle>
 
@@ -83,24 +84,22 @@
     private IReadOnlyList<SignalFlag> _scamFlags = [];
     private List<(RoleView Role, double Similarity)> _matches = [];
 
+    // One check per visitor every couple of seconds: each compares against every advert on the radar.
+    private static readonly TimeSpan MinGap = TimeSpan.FromSeconds(2);
+    private DateTimeOffset _lastCheck = DateTimeOffset.MinValue;
+
     private async Task RunCheckAsync()
     {
+        var now = Clock.GetUtcNow();
+        if (now - _lastCheck < MinGap) return;
+        _lastCheck = now;
+
         // maxlength is only a browser hint: enforce it on the server too.
         _title = _title.Length > MaxTitle ? _title[..MaxTitle] : _title;
         _text = _text.Length > MaxText ? _text[..MaxText] : _text;
         _scamFlags = ScamDetector.Check($"{_title}\n{_text}");
         var snapshot = await Snapshots.GetAsync();
-        var titleTokens = Text.TitleTokens(_title);
-        var shingles = Text.Shingles(_text);
-
-        _matches = snapshot.Roles
-            .Select(r => (Role: r, Similarity: Math.Max(
-                titleTokens.Count == 0 ? 0 : Text.Jaccard(titleTokens, r.Cluster.TitleTokens) * 0.8,
-                shingles.Count == 0 ? 0 : r.Cluster.Listings.Max(l => Text.Jaccard(shingles, Text.Shingles(l.Description))))))
-            .Where(x => x.Similarity >= 0.45)
-            .OrderByDescending(x => x.Similarity)
-            .Take(5)
-            .ToList();
+        _matches = snapshot.SimilarTo(_title, _text).ToList();
         _checked = true;
     }
 }

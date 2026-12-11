@@ -101,8 +101,8 @@ public sealed class RoleEnricher(
         var now = clock.GetUtcNow();
         var dayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
         var hourAgo = now.AddHours(-1);
-        // Filter in memory: SQLite can't translate DateTimeOffset comparisons, and the table is small.
-        var times = await db.RoleInsights.AsNoTracking().Select(i => i.GeneratedAt).ToListAsync(ct);
+        var since = dayStart < hourAgo ? dayStart : hourAgo;
+        var times = await db.RoleInsights.AsNoTracking().Where(i => i.GeneratedAt >= since).Select(i => i.GeneratedAt).ToListAsync(ct);
         if (times.Count(t => t >= dayStart) >= options.Value.DailyLimit)
             return "Today's AI explanations have all been used. Try again tomorrow.";
         if (times.Count(t => t >= hourAgo) >= options.Value.HourlyLimit)

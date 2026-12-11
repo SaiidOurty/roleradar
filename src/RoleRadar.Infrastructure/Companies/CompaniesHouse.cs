@@ -123,7 +123,7 @@ public sealed class CompanyCheckService(
         var liveFrom = now.AddDays(-radar.Value.LiveWindowDays);
         var recheckBefore = now.AddDays(-options.Value.RecheckAfterDays);
 
-        // Filtered in memory: SQLite can't translate DateTimeOffset comparisons.
+        // Grouped in memory: advertiser names are normalised by Text.PosterKey, which SQL can't run. Two columns only.
         var advertisers = (await db.Listings.AsNoTracking().Select(l => new { l.Company, l.LastSeenAt }).ToListAsync(ct))
             .Where(l => !string.IsNullOrWhiteSpace(l.Company))
             .GroupBy(l => Text.PosterKey(l.Company))

@@ -61,10 +61,7 @@ public sealed class MarketSnapshotService(
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
             var cutoff = now.AddDays(-options.Value.HistoryDays);
-            // Filter in memory: SQLite can't translate DateTimeOffset comparisons. Old rows are purged after each ingestion.
-            var listings = (await db.Listings.AsNoTracking().ToListAsync(ct))
-                .Where(l => l.LastSeenAt >= cutoff)
-                .ToList();
+            var listings = await db.Listings.AsNoTracking().Where(l => l.LastSeenAt >= cutoff).ToListAsync(ct);
             var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.PosterKey, ct);
             var sponsors = await db.VisaSponsors.AsNoTracking().ToDictionaryAsync(s => s.Key, ct);
             var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies,

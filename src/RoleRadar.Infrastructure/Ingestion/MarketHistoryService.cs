@@ -68,9 +68,6 @@ public sealed class MarketHistoryService(
     {
         var boards = sources.Where(s => s.IsConfigured).Select(s => s.Source).ToHashSet();
         var cutoff = now.AddDays(-options.Value.HistoryDays);
-        // Filtered in memory: SQLite can't translate DateTimeOffset comparisons.
-        return (await db.Listings.AsNoTracking().ToListAsync(ct))
-            .Where(l => boards.Contains(l.Source) && l.LastSeenAt >= cutoff)
-            .ToList();
+        return await db.Listings.AsNoTracking().Where(l => boards.Contains(l.Source) && l.LastSeenAt >= cutoff).ToListAsync(ct);
     }
 }

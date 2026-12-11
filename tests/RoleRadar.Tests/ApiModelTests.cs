@@ -84,4 +84,18 @@ public class ApiModelTests
         Assert.Equal("", new RoleQuery().ToQueryString());
         Assert.Equal("q=" + new string('a', RoleQuery.MaxQueryLength), new RoleQuery(Q: new string('a', 500)).ToQueryString());
     }
+
+    [Fact]
+    public void A_pasted_advert_finds_its_role_and_reuses_the_cached_fingerprints()
+    {
+        var role = Snapshot.Roles.First(r => r.Cluster.Listings[0].Description.Length > 100);
+        var advert = role.Cluster.Listings[0];
+
+        var matches = Snapshot.SimilarTo("", advert.Description);
+
+        Assert.Equal(role, matches[0].Role);
+        Assert.Equal(1.0, matches[0].Similarity, 3);
+        Assert.Same(Snapshot.AdvertShingles, Snapshot.AdvertShingles);
+        Assert.Empty(Snapshot.SimilarTo("", ""));
+    }
 }

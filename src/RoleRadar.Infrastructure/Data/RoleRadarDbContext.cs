@@ -45,6 +45,21 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
     public DbSet<VisaSponsor> VisaSponsors => Set<VisaSponsor>();
     public DbSet<RoleRadar.Infrastructure.Companies.VisaSponsorRead> VisaSponsorReads => Set<RoleRadar.Infrastructure.Companies.VisaSponsorRead>();
 
+    /// <summary>
+    /// SQLite (local runs, tests) has no date type, and EF can't translate DateTimeOffset comparisons there, which
+    /// used to force loading whole tables to filter them. Stored as UTC ticks instead, dates compare as numbers in
+    /// SQL. PostgreSQL keeps its native timestamptz: migrations are built against it and don't see this.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder c)
+    {
+        if (!Database.IsSqlite()) return;
+        c.Properties<DateTimeOffset>().HaveConversion<UtcTicksConverter>();
+        c.Properties<DateTimeOffset?>().HaveConversion<UtcTicksConverter>();
+    }
+
+    private sealed class UtcTicksConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset, long>(
+        v => v.UtcTicks, v => new DateTimeOffset(v, TimeSpan.Zero));
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<JobListing>(e =>
