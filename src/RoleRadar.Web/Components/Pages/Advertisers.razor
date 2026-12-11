@@ -8,7 +8,7 @@
 
 <div class="wrap section--tight">
 
-<CategoryNav Current="@_category" Path="/advertisers" Keep="@(("sort", SortKey == "adverts" ? null : SortKey))" Label="Show advertisers in" />
+<CategoryNav Current="@_category" Path="/advertisers" Keep="@SortQuery(_sort.Key, _descending)" Label="Show advertisers in" />
 
 @if (_reports is null)
 {
@@ -26,10 +26,16 @@ else
     </div>
     <nav class="sort" aria-label="Sort advertisers">
         <span class="muted small">Sort by</span>
-        @foreach (var (key, label) in SortOptions)
+        @foreach (var option in SortOptions)
         {
-            @if (key == SortKey) { <strong aria-current="true">@label</strong> }
-            else { <a href="@SortHref(key)">@label</a> }
+            @if (option == _sort)
+            {
+                <a href="@Href(option)" aria-current="true" class="current" title="Reverse the order">@option.Label@(_descending ? " ↓" : " ↑")</a>
+            }
+            else
+            {
+                <a href="@Href(option)">@option.Label</a>
+            }
         }
     </nav>
 
@@ -37,15 +43,19 @@ else
         <table class="report">
             <thead>
                 <tr>
-                    <th>Advertiser</th><th>Type</th><th class="num">Adverts</th><th class="num">Roles</th>
-                    <th class="num" title="Roles it re-posted as new at least a week later">Re-post rate</th>
-                    <th class="num" title="Roles other advertisers were also advertising">Shared roles</th>
-                    <th class="num">Salary hidden</th><th class="num">Average score</th>
+                    <SortHeader Label="Advertiser" Href="@Href(Find(AdvertiserOrder.Name))" Active="@(_sort.Order == AdvertiserOrder.Name)" Descending="_descending" />
+                    <SortHeader Label="Type" Href="@Href(Find(AdvertiserOrder.Type))" Active="@(_sort.Order == AdvertiserOrder.Type)" Descending="_descending" />
+                    <SortHeader Label="Adverts" Numeric Href="@Href(Find(AdvertiserOrder.Adverts))" Active="@(_sort.Order == AdvertiserOrder.Adverts)" Descending="_descending" />
+                    <SortHeader Label="Roles" Numeric Href="@Href(Find(AdvertiserOrder.Roles))" Active="@(_sort.Order == AdvertiserOrder.Roles)" Descending="_descending" />
+                    <SortHeader Label="Re-post rate" Numeric Title="Roles it re-posted as new at least a week later" Href="@Href(Find(AdvertiserOrder.RepostRate))" Active="@(_sort.Order == AdvertiserOrder.RepostRate)" Descending="_descending" />
+                    <SortHeader Label="Shared roles" Numeric Title="Roles other advertisers were also advertising" Href="@Href(Find(AdvertiserOrder.SharedRate))" Active="@(_sort.Order == AdvertiserOrder.SharedRate)" Descending="_descending" />
+                    <SortHeader Label="Salary hidden" Numeric Href="@Href(Find(AdvertiserOrder.HiddenSalary))" Active="@(_sort.Order == AdvertiserOrder.HiddenSalary)" Descending="_descending" />
+                    <SortHeader Label="Average score" Numeric Href="@Href(Find(AdvertiserOrder.Score))" Active="@(_sort.Order == AdvertiserOrder.Score)" Descending="_descending" />
                     @if (_companies) { <th>Companies House</th> }
                 </tr>
             </thead>
             <tbody>
-                @foreach (var a in Sorted)
+                @foreach (var a in _reports)
                 {
                     <tr>
                         <td>@a.Name</td>
@@ -64,6 +74,7 @@ else
     </div>
     </section>
     <p class="muted small">
+        Select a column heading or a sort option to sort by it, and again to reverse the order.
         Advertisers are matched by name, so one company trading under two names appears twice.
         A high re-post rate isn't proof of a fake job, but it often means the role is hard to fill or not really open.
     </p>
@@ -73,38 +84,64 @@ else
 
 @code {
     private const int MinAdverts = 2;
-    private static readonly (string Key, string Label)[] SortOptions =
-        [("adverts", "most adverts"), ("reposts", "re-post rate"), ("hidden", "salary hidden"), ("score", "average score")];
 
-    [SupplyParameterFromQuery(Name = "sort")] private string? Sort { get; set; }
+    /// <summary>A sort the page offers: its ?sort= value, what it orders by, and its label.</summary>
+    private sealed record SortOption(string Key, AdvertiserOrder Order, string Label);
+
+    // The first is the default. Keys "adverts", "reposts", "hidden" and "score" are kept from older links.
+    private static readonly SortOption[] SortOptions =
+    [
+        new("adverts", AdvertiserOrder.Adverts, "most adverts"),
+        new("name", AdvertiserOrder.Name, "name"),
+        new("type", AdvertiserOrder.Type, "type"),
+        new("roles", AdvertiserOrder.Roles, "most roles"),
+        new("reposts", AdvertiserOrder.RepostRate, "re-post rate"),
+        new("shared", AdvertiserOrder.SharedRate, "shared roles"),
+        new("hidden", AdvertiserOrder.HiddenSalary, "salary hidden"),
+        new("score", AdvertiserOrder.Score, "average score"),
+    ];
+
+    [SupplyParameterFromQuery(Name = "sort")] private string? SortQueryValue { get; set; }
+    [SupplyParameterFromQuery(Name = "dir")] private string? DirQueryValue { get; set; }
+    [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
     [Inject] private Microsoft.Extensions.Options.IOptions<RoleRadarOptions> OptionsAccessor { get; set; } = default!;
 
     private RoleRadarOptions Options => OptionsAccessor.Value;
     private IReadOnlyList<AdvertiserReport>? _reports;
     private MarketSnapshot? _snapshot;
     private bool _companies;
-
-    private string SortKey => SortOptions.Any(o => o.Key == Sort) ? Sort! : "adverts";
-
-    private IEnumerable<AdvertiserReport> Sorted => SortKey switch
-    {
-        "reposts" => _reports!.OrderByDescending(a => a.RepostRate).ThenByDescending(a => a.Roles),
-        "hidden" => _reports!.OrderByDescending(a => a.HiddenSalaryShare).ThenByDescending(a => a.Adverts),
-        "score" => _reports!.OrderByDescending(a => a.AverageScore).ThenByDescending(a => a.Adverts),
-        _ => _reports!,
-    };
-
-    [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
     private string? _category;
+    private SortOption _sort = SortOptions[0];
+    private bool _descending = true;
 
-    private string SortHref(string key) =>
-        CategoryLinks.Href("/advertisers", _category, null, ("sort", key == "adverts" ? null : key));
+    private static SortOption Find(AdvertiserOrder order) => SortOptions.First(o => o.Order == order);
+
+    /// <summary>The ?sort= and ?dir= values for a sort; each is left out when it's the default.</summary>
+    private static (string Name, string? Value)[] SortQuery(string key, bool descending) =>
+    [
+        ("sort", key == SortOptions[0].Key ? null : key),
+        ("dir", descending == AdvertiserSort.DescendingByDefault(SortOptions.First(o => o.Key == key).Order) ? null : descending ? "desc" : "asc"),
+    ];
+
+    /// <summary>A link that sorts by the option: the current one reversed, any other in its natural direction.</summary>
+    private string Href(SortOption option)
+    {
+        var descending = option == _sort ? !_descending : AdvertiserSort.DescendingByDefault(option.Order);
+        return CategoryLinks.Href("/advertisers", _category, null, SortQuery(option.Key, descending));
+    }
 
     protected override async Task OnInitializedAsync()
     {
         _category = CategoryLinks.Resolve(CategoryQuery);
+        _sort = SortOptions.FirstOrDefault(o => string.Equals(o.Key, SortQueryValue, StringComparison.OrdinalIgnoreCase)) ?? SortOptions[0];
+        _descending = DirQueryValue?.ToLowerInvariant() switch
+        {
+            "asc" => false,
+            "desc" => true,
+            _ => AdvertiserSort.DescendingByDefault(_sort.Order),
+        };
         _snapshot = await Snapshots.GetAsync();
         _companies = _snapshot.Companies is { Count: > 0 };
-        _reports = Insights.Advertisers(_snapshot.RolesIn(_category).ToList(), MinAdverts);
+        _reports = AdvertiserSort.Apply(Insights.Advertisers(_snapshot.RolesIn(_category).ToList(), MinAdverts), _sort.Order, _descending);
     }
 }

@@ -1,0 +1,21 @@
+@* A table column heading that sorts by its column; selecting the sorted column again reverses it. Plain links, so it works without JavaScript. *@
+
+<th class="sortable @(Numeric ? "num" : "")" aria-sort="@(Active ? Descending ? "descending" : "ascending" : null)" title="@Title">
+    <a href="@Href">@Label<span class="sort-arrow" aria-hidden="true">@(Active ? Descending ? " ↓" : " ↑" : "")</span></a>
+</th>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>Where the heading links: this column, in the direction a click should give.</summary>
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+
+    /// <summary>True when the table is sorted by this column.</summary>
+    [Parameter] public bool Active { get; set; }
+
+    [Parameter] public bool Descending { get; set; }
+
+    [Parameter] public bool Numeric { get; set; }
+
+    [Parameter] public string? Title { get; set; }
+}
