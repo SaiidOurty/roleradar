@@ -156,7 +156,7 @@ public static partial class Insights
     }
 
     /// <summary>Advertised annual salary per role (midpoint), skipping day rates. One value per role.</summary>
-    private static decimal? RoleMidpoint(RoleView r) =>
+    public static decimal? RoleMidpoint(RoleView r) =>
         r.Cluster.DisclosedSalary is { } s && (s.Min + s.Max) / 2 > 2_000m ? (s.Min + s.Max) / 2 : null;
 
     /// <summary>Median advertised annual salary across roles that state one; null when none do.</summary>

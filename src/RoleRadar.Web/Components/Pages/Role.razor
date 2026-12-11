@@ -99,6 +99,10 @@ else
                     <p class="big">Not stated</p>
                     <p class="muted">Not enough similar adverts with a salary to estimate it.</p>
                 }
+                @if (OnsLine() is { } ons)
+                {
+                    <p class="muted small ons-line">@ons <a href="/insights?category=@c.Category#ons">Compare</a></p>
+                }
             </section>
         </div>
 
@@ -203,6 +207,17 @@ else
     };
 
     [Parameter] public string Key { get; set; } = "";
+    /// <summary>Where this role's pay sits among UK full-time employees in its occupation, per ONS.</summary>
+    private string? OnsLine()
+    {
+        var role = _role!;
+        var pay = Insights.RoleMidpoint(role) ?? (role.Cluster.DisclosedSalary is null ? role.EstimatedSalary?.Median : null);
+        if (pay is not { } p) return null;
+        var o = OnsBenchmarks.For(role.Cluster);
+        return $"That's {OnsBenchmarks.Describe(OnsBenchmarks.Position(o, p))} of what UK full-time {o.Name.ToLowerInvariant()} earn " +
+               $"(ONS median {UiFormat.Money(o.Median)}, {OnsBenchmarks.Edition}).";
+    }
+
     private RoleView? _role;
     private MarketSnapshot? _snapshot;
     private RoleInsight? _insight;
