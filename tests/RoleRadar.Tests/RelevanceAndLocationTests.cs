@@ -27,6 +27,8 @@ public class CategoryTests
     [InlineData("Mechanical Engineer", "Design pumps and valves.")]
     [InlineData("Business Analyst", "Gather requirements for a Python platform.")]
     [InlineData("German Speaking Business Developer – Life Sciences", "")]
+    [InlineData("CNC Miller - Programmer/Setter", "")]
+    [InlineData("Technical Product Owner - Azure / Software Development", "")]
     public void Non_software_jobs_get_no_category(string title, string description) =>
         Assert.Null(CategoryClassifier.Classify(Listing(title, description: description)));
 

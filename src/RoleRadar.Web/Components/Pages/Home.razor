@@ -102,9 +102,9 @@
                     <a class="role" href="/roles/@r.Cluster.Key">
                         <div>
                             <h3>@r.Cluster.Title</h3>
-                            @if (r.Stack is { Count: > 0 } stack)
+                            @if (StackLine(r) is { Length: > 0 } stack)
                             {
-                                <p class="role-stack"><span class="visually-hidden">Stack: </span>@string.Join(" · ", stack)</p>
+                                <p class="role-stack"><span class="visually-hidden">Stack: </span>@stack</p>
                             }
                             <div class="role-meta">
                                 <span title="@string.Join(", ", r.Cluster.Locations)"><Icon Name="pin" />@UiFormat.Places(r.Cluster)</span>
@@ -290,6 +290,20 @@
             "posters" => roles.OrderByDescending(r => r.Cluster.Listings.Count),
             _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstSeenAt),
         };
+    }
+
+    /// <summary>
+    /// The skills under a role's title. When the title doesn't name the stack ("Senior Software Engineer"),
+    /// the category the advert text or search put it in leads, so the card still says what the job is.
+    /// </summary>
+    private static string StackLine(RoleView r)
+    {
+        var parts = new List<string>();
+        if (r.Cluster.Category != Categories.GeneralKey &&
+            CategoryClassifier.Match(r.Cluster.Representative) is { Reason: not CategoryReason.Title })
+            parts.Add(CategoryNav.NameOf(r.Cluster.Category));
+        parts.AddRange(r.Stack ?? []);
+        return string.Join(" · ", parts.Take(4));
     }
 
     private static bool IsWarning(SignalFlag f) => f.Severity is FlagSeverity.Warning or FlagSeverity.High;

@@ -298,6 +298,7 @@ public static class CategoryClassifier
         "account manager", "account executive", "business development", "business developer", "technician", "business analyst", "project manager",
         "programme manager", "scrum master", "delivery manager", "service desk", "helpdesk", "help desk", "it support",
         "support analyst", "security officer", "security guard", "receptionist", "estimator", "surveyor",
+        "product owner", "product manager", "cnc", "machinist", "setter", "toolmaker", "welder", "fitter",
     ];
 
     /// <summary>Titles that are software roles even when they don't name a stack ("Lead Software Engineer").</summary>
