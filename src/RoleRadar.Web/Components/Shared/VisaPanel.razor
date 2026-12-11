@@ -1,0 +1,54 @@
+@* The visa picture for one role: the employer's licence, what its adverts say about sponsorship, and pay against the
+   Skilled Worker thresholds. Each line is a separate fact, because a licence alone doesn't mean this role is sponsored. *@
+
+<section class="card" aria-labelledby="visa-title">
+    <h2 id="visa-title">Visa sponsorship</h2>
+    <ul class="flags">
+        <li class="@(Visa.Licensed ? "pos" : "info")">
+            @(Visa.Licensed
+                ? "The employer advertises this itself and is an A-rated Skilled Worker sponsor on the Home Office register."
+                : "No advert is from an employer on the Home Office register of Skilled Worker sponsors. Agencies' own licences don't count: they cover their staff, not their clients.")
+        </li>
+        @if (WordingLine() is { } wording)
+        {
+            <li class="@(Visa.Wording == SponsorshipWording.Refused ? (Visa.Licensed ? "high" : "warn") : "pos")">@wording</li>
+        }
+        <li class="@PayClass">@PayLine()</li>
+    </ul>
+    <p class="muted small">
+        Checked against the general threshold of @UiFormat.Money(VisaChecks.GeneralThreshold) and the new-entrant floor of
+        @UiFormat.Money(VisaChecks.NewEntrantThreshold) (@VisaChecks.Edition). Some occupations have a higher going rate:
+        <a href="@VisaChecks.GuidanceUrl" target="_blank" rel="noopener">check the GOV.UK rules</a> and ask the employer before applying.
+    </p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public VisaOutlook Visa { get; set; } = default!;
+
+    private string? WordingLine() => Visa.Wording switch
+    {
+        SponsorshipWording.Refused when Visa.Licensed =>
+            "But an advert for this role says it can't sponsor, or that you must already have the right to work in the UK. A licence is not a promise.",
+        SponsorshipWording.Refused =>
+            "An advert for this role says it can't sponsor, or that you must already have the right to work in the UK.",
+        SponsorshipWording.Offered => "An advert for this role says sponsorship is available.",
+        _ => null,
+    };
+
+    private string PayLine() => Visa.Pay switch
+    {
+        VisaPay.Meets => "The stated salary is above the general Skilled Worker threshold.",
+        VisaPay.Partly => "The stated range crosses the general threshold: an offer at the lower end wouldn't qualify.",
+        VisaPay.NewEntrantOnly => "The stated salary is below the general threshold, but would meet the lower rate for new entrants such as recent graduates and under-26s.",
+        VisaPay.Below => "The stated salary is below the lowest Skilled Worker threshold, so this role couldn't be sponsored at that pay.",
+        _ => "No annual salary is stated, so it can't be checked against the thresholds.",
+    };
+
+    private string PayClass => Visa.Pay switch
+    {
+        VisaPay.Meets => "pos",
+        VisaPay.Partly or VisaPay.NewEntrantOnly => "warn",
+        VisaPay.Below => "high",
+        _ => "info",
+    };
+}

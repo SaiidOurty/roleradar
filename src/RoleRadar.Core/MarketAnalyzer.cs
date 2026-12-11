@@ -1,8 +1,12 @@
 namespace RoleRadar.Core;
 
 /// <param name="Stack">The skills its adverts mention most, from its category's list: what makes a vague title specific.</param>
-/// <param name="VisaSponsor">The employer advertises it itself and can sponsor a Skilled Worker visa (see <see cref="VisaSponsors.SponsorsRole"/>).</param>
-public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEstimate? EstimatedSalary, IReadOnlyList<string>? Stack = null, bool VisaSponsor = false);
+/// <param name="Visa">The visa picture, when the sponsor register has been read (see <see cref="VisaChecks.For"/>).</param>
+public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEstimate? EstimatedSalary, IReadOnlyList<string>? Stack = null, VisaOutlook? Visa = null)
+{
+    /// <summary>The employer advertises it itself, can sponsor a Skilled Worker visa, and no advert says it won't.</summary>
+    public bool VisaSponsor => Visa is { Sponsors: true };
+}
 
 public sealed record MarketStats(
     int TotalListings,
@@ -122,7 +126,7 @@ public static class MarketAnalyzer
                 SignalScorer.Score(c, now, lookup),
                 c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null,
                 Insights.StackOf(c, Categories.Find(key)!.Skills),
-                sponsors is not null && VisaSponsors.SponsorsRole(c, sponsors, lookup))));
+                sponsors is null ? null : VisaChecks.For(c, VisaSponsors.SponsorsRole(c, sponsors, lookup)))));
             categoryStats[key] = Stats(members, clusters);
             allClusters.AddRange(clusters);
         }

@@ -38,6 +38,7 @@ Before writing any of these, use the one that exists:
 | A score signal and its points | `SignalFlag` (with `Points`); show it with `<ScoreBreakdown>` |
 | A check that needs the whole advert's text | Add a reader to `AdvertText`: it runs once when the details are fetched and only its codes are kept |
 | Scam signs in an advert (snippet and full text) | `ScamDetector.ForListing` |
+| Visa sponsorship wording, pay against the Skilled Worker thresholds | `VisaChecks` (`RoleView.Visa`); show it with `<VisaPanel>` |
 | Changing the database model | Add a migration and update the snapshot; `MigrationTests` fails until they match |
 | "1 role" / "3 roles" | `UiFormat.Count`, `UiFormat.Plural` |
 | Money, money differences, "3 days ago", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Percent` |

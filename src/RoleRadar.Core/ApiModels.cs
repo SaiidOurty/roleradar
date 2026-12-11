@@ -24,6 +24,8 @@ public sealed record RoleSummary(
     string Verdict,
     IReadOnlyList<string> Flags,
     bool VisaSponsor,
+    string? SponsorshipWording,
+    string? VisaPay,
     string WorkMode,
     int? OfficeDays,
     bool Contract,
@@ -38,6 +40,7 @@ public sealed record RoleSummary(
         return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
             c.Posters, c.AgencyPosterCount, c.RepostCount, salary, c.FirstAdvertisedAt, c.LastSeenAt,
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor,
+            r.Visa?.Wording.ToString(), r.Visa?.Pay.ToString(),
             c.Arrangement.Mode.ToString(), c.Arrangement.OfficeDays, c.Arrangement.Contract, c.Arrangement.Ir35.ToString());
     }
 }

@@ -15,7 +15,7 @@
             }
             <span><Icon Name="clock" />First advertised @UiFormat.Ago(Role.Cluster.FirstAdvertisedAt, Now)</span>
         </div>
-        @if (Role.Cluster.Listings.Count > 1 || Role.VisaSponsor || Applied is not null || Role.Signal.Flags.Any(IsWarning))
+        @if (Role.Cluster.Listings.Count > 1 || Role.VisaSponsor || Role.Visa is { LicensedButRefuses: true } || Applied is not null || Role.Signal.Flags.Any(IsWarning))
         {
             <div class="chips role-posters">
                 @if (Role.Cluster.Listings.Count > 1)
@@ -33,6 +33,10 @@
                 @if (Role.VisaSponsor)
                 {
                     <span class="chip chip--good">Visa sponsor</span>
+                }
+                else if (Role.Visa is { LicensedButRefuses: true })
+                {
+                    <span class="chip chip--warn" title="The employer is a licensed sponsor, but an advert for this role says it can't sponsor">Won't sponsor this role</span>
                 }
                 @foreach (var f in Role.Signal.Flags.Where(IsWarning).Take(3))
                 {

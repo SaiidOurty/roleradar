@@ -14,6 +14,7 @@ public static class AdvertText
     private static readonly Func<string, IEnumerable<string>>[] Readers =
     [
         text => ScamDetector.Check(text).Select(f => f.Code),
+        VisaChecks.Codes,
     ];
 
     /// <summary>The codes the text produces, comma separated for storage; empty when there are none.</summary>

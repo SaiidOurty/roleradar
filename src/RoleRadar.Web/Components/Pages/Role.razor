@@ -41,6 +41,10 @@ else
                 {
                     <span class="chip chip--white" title="The employer advertises this itself and is an A-rated Skilled Worker sponsor on the Home Office register">Visa sponsor</span>
                 }
+                else if (_role.Visa is { LicensedButRefuses: true })
+                {
+                    <span class="chip chip--white" title="The employer is a licensed sponsor, but an advert for this role says it can't sponsor">Licensed sponsor, but not for this role</span>
+                }
             </div>
         </ChildContent>
         <Side>
@@ -100,6 +104,11 @@ else
                 }
             </section>
         </div>
+
+        @if (_role.Visa is { } visa)
+        {
+            <VisaPanel Visa="visa" />
+        }
 
         <section class="card card--lilac">
             <div class="ai-head">
