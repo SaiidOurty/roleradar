@@ -12,7 +12,9 @@ public static class SignalScorer
     public const int FreshWithinDays = 7;
 
     /// <param name="companies">Companies House records by advertiser name, when checks are switched on.</param>
-    public static RoleSignal Score(RoleCluster cluster, DateTimeOffset now, Func<string, CompanyRecord?>? companies = null)
+    /// <param name="typicalPay">Pay for similar roles in the same field, to spot pay that looks too good to be true.</param>
+    public static RoleSignal Score(RoleCluster cluster, DateTimeOffset now, Func<string, CompanyRecord?>? companies = null,
+        SalaryEstimate? typicalPay = null)
     {
         var flags = new List<SignalFlag>();
         void Add(string code, FlagSeverity severity, int points, string message) => flags.Add(new(code, severity, message, points));
@@ -64,6 +66,7 @@ public static class SignalScorer
         flags.AddRange(cluster.Listings
             .SelectMany(ScamDetector.ForListing)
             .DistinctBy(f => f.Code));
+        if (ScamDetector.UnrealisticPay(cluster, typicalPay) is { } tooGood) flags.Add(tooGood);
 
         var score = Math.Clamp(Baseline + flags.Sum(f => f.Points), 0, 100);
         var verdict = score switch

@@ -105,6 +105,11 @@ else
             </section>
         </div>
 
+        @if (_role.Signal.Flags.Any(f => f.Code.StartsWith(ScamDetector.CodePrefix, StringComparison.Ordinal)))
+        {
+            <ScamHelp AsksForFee="@_role.Signal.Flags.Any(f => f.Code == ScamDetector.FeeCode)" />
+        }
+
         @if (_role.Visa is { } visa)
         {
             <VisaPanel Visa="visa" />
