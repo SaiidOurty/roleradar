@@ -30,9 +30,31 @@ public static class VisaSponsors
     /// The employer itself advertises the role and can sponsor a Skilled Worker visa today. An agency's own licence
     /// says nothing about its client, so agency adverts never count.
     /// </summary>
-    public static bool SponsorsRole(RoleCluster role, IReadOnlyDictionary<string, VisaSponsor> register) =>
-        role.Listings.Any(l => l.PosterType == PosterType.DirectEmployer
-                               && register.GetValueOrDefault(Key(l.Company)) is { CanSponsor: true });
+    public static bool SponsorsRole(RoleCluster role, IReadOnlyDictionary<string, VisaSponsor> register,
+        Func<string, CompanyRecord?>? companies = null) =>
+        role.Listings.Any(l => EmployerSponsor(l, register, companies) is { CanSponsor: true });
+
+    /// <summary>
+    /// The register entry of the employer behind an advert, or null when the advertiser isn't that employer: an
+    /// agency, a job board or hiring platform posting as the employer, or a firm Companies House files as a
+    /// recruitment business. Their own licence covers their staff, not the jobs they advertise.
+    /// </summary>
+    public static VisaSponsor? EmployerSponsor(JobListing listing, IReadOnlyDictionary<string, VisaSponsor> register,
+        Func<string, CompanyRecord?>? companies = null)
+    {
+        if (listing.PosterType != PosterType.DirectEmployer) return null;
+        var key = Key(listing.Company);
+        if (JobBoards.Contains(key) || companies?.Invoke(listing.Company) is { Found: true, IsEmploymentAgency: true }) return null;
+        return register.GetValueOrDefault(key);
+    }
+
+    // Job boards and hiring platforms that Reed sometimes lists as the employer, keyed as Key() files them.
+    private static readonly HashSet<string> JobBoards =
+    [
+        "efinancialcareers", "hackajob", "jobsite", "cwjobs", "totaljobs", "indeed", "reed", "reed co", "linkedin", "glassdoor",
+        "cv library", "cv-library", "technojobs", "jobserve", "dice", "otta", "welcome to the jungle", "talent com", "adzuna",
+        "monster", "guardian jobs", "workinstartups", "hired", "jobgether", "builtin", "built in", "jooble", "simplyhired",
+    ];
 
     /// <summary>
     /// Reads the register CSV (Organisation Name, Town/City, County, Type &amp; Rating, Route) into a lookup by

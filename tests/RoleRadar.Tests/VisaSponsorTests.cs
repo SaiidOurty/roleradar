@@ -82,6 +82,23 @@ public class VisaSponsorTests
     }
 
     [Fact]
+    public void Job_boards_and_recruiters_posting_as_the_employer_never_count()
+    {
+        // eFinancialCareers and FDM Group both hold licences, for their own staff.
+        string[] register = ["Organisation Name,Town/City,County,Type & Rating,Route",
+            "eFinancialCareers Ltd,London,,Worker (A rating),Skilled Worker",
+            "FDM Group Ltd,London,,Worker (A rating),Skilled Worker"];
+        var index = VisaSponsors.Index(register);
+        var board = Listing(company: "eFinancialCareers", poster: PosterType.DirectEmployer);
+        var recruiter = Listing(company: "FDM Group", poster: PosterType.DirectEmployer);
+        var fdm = new CompanyRecord { PosterKey = "fdm", Found = true, SicCodes = "78109" };
+
+        Assert.Null(VisaSponsors.EmployerSponsor(board, index));
+        Assert.NotNull(VisaSponsors.EmployerSponsor(recruiter, index));
+        Assert.Null(VisaSponsors.EmployerSponsor(recruiter, index, _ => fdm));
+    }
+
+    [Fact]
     public void Analysis_marks_sponsored_roles_and_the_query_filters_them()
     {
         var listings = new List<JobListing>

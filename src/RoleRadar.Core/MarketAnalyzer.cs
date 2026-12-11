@@ -37,6 +37,10 @@ public sealed record MarketSnapshot(
     public VisaSponsor? SponsorFor(string advertiser) =>
         Sponsors?.GetValueOrDefault(VisaSponsors.Key(advertiser));
 
+    /// <summary>The register entry of the employer behind an advert; null for agencies, job boards and recruiters.</summary>
+    public VisaSponsor? EmployerSponsor(JobListing listing) =>
+        Sponsors is null ? null : VisaSponsors.EmployerSponsor(listing, Sponsors, CompanyFor);
+
     private static readonly MarketStats Empty = new(0, 0, 0, 0, 0, 0, 0);
 }
 
@@ -71,7 +75,7 @@ public static class MarketAnalyzer
                 SignalScorer.Score(c, now, lookup),
                 c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null,
                 Insights.StackOf(c, Categories.Find(key)!.Skills),
-                sponsors is not null && VisaSponsors.SponsorsRole(c, sponsors))));
+                sponsors is not null && VisaSponsors.SponsorsRole(c, sponsors, lookup))));
             categoryStats[key] = Stats(members, clusters);
             allClusters.AddRange(clusters);
         }

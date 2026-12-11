@@ -148,7 +148,7 @@ else
         _hasSponsors = snapshot.Sponsors is not null;
         _topSponsors = _live.Where(r => r.VisaSponsor)
             .SelectMany(r => r.Cluster.Listings
-                .Where(l => l.PosterType == PosterType.DirectEmployer && snapshot.SponsorFor(l.Company) is { CanSponsor: true })
+                .Where(l => snapshot.EmployerSponsor(l) is { CanSponsor: true })
                 .Select(l => (Key: VisaSponsors.Key(l.Company), l.Company, Role: r.Cluster.Key)))
             .GroupBy(x => x.Key)
             .Select(g => (Name: g.First().Company, Roles: g.Select(x => x.Role).Distinct().Count()))

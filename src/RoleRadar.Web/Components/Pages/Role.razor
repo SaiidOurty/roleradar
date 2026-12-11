@@ -157,7 +157,7 @@ else
                                 <td>
                                     @l.Company
                                     @if (_snapshot?.CompanyFor(l.Company) is { } co) { <br /><CompanyBadge Company="co" /> }
-                                    @if (l.PosterType == PosterType.DirectEmployer && _snapshot?.SponsorFor(l.Company) is { } sp) { <br /><SponsorBadge Sponsor="sp" /> }
+                                    @if (_snapshot?.EmployerSponsor(l) is { } sp) { <br /><SponsorBadge Sponsor="sp" /> }
                                 </td>
                                 <td>@UiFormat.Poster(l.PosterType)</td>
                                 <td>@l.Title</td>
