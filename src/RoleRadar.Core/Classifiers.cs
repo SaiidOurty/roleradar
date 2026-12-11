@@ -60,13 +60,26 @@ public static partial class ScamDetector
     /// <summary>Points a scam sign takes off the score: enough for one high-risk sign to sink a role on its own.</summary>
     public static int Penalty(FlagSeverity severity) => severity switch { FlagSeverity.High => 40, FlagSeverity.Warning => 15, _ => 5 };
 
+    /// <summary>
+    /// The scam signs in one advert: its title and snippet, plus any found in the full text when its details were read.
+    /// </summary>
+    public static IEnumerable<SignalFlag> ForListing(JobListing listing)
+    {
+        var inFullText = AdvertText.Codes(listing.TextSignals).ToHashSet();
+        return Check($"{listing.Title}\n{listing.Description}")
+            .Concat(Rules.Where(r => inFullText.Contains(r.Code)).Select(Flag));
+    }
+
+    private static SignalFlag Flag((Regex Pattern, FlagSeverity Severity, string Code, string Message) r) =>
+        new(r.Code, r.Severity, r.Message, -Penalty(r.Severity));
+
     public static IReadOnlyList<SignalFlag> Check(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return [];
         var lower = text.ToLowerInvariant();
         return Rules
             .Where(r => r.Pattern.IsMatch(lower))
-            .Select(r => new SignalFlag(r.Code, r.Severity, r.Message, -Penalty(r.Severity)))
+            .Select(Flag)
             .ToList();
     }
 

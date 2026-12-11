@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<IngestionService>();
         services.AddScoped<MarketHistoryService>();
         services.AddScoped<CompanyCheckService>();
+        services.AddScoped<AdvertDetailService>();
         services.AddScoped<VisaSponsorService>();
         services.AddScoped<RoleEnricher>();
         services.AddScoped<SiteStatusService>();
