@@ -29,6 +29,10 @@ else
                 <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
                 <span class="chip chip--white"><Icon Name="clock" Size="16" />First advertised @UiFormat.Ago(c.FirstAdvertisedAt, _now)</span>
                 <span class="chip chip--white">@(_snapshot!.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
+                @if (c.Applications is { } apps)
+                {
+                    <span class="chip chip--white" title="@($"Applications made on Reed, as of {apps.AsOf:d MMM yyyy}. Applications on an employer's own site aren't counted, and someone who applied to two adverts counts twice.")">@UiFormat.Count(apps.Total, "application") on Reed</span>
+                }
                 @if (c.Arrangement.ModeText is { Length: > 0 } mode)
                 {
                     <span class="chip chip--white"><Icon Name="home" Size="16" />@mode</span>
@@ -192,6 +196,10 @@ else
                                     @if (!string.IsNullOrEmpty(l.Url))
                                     {
                                         <a href="@l.Url" target="_blank" rel="noopener nofollow">@l.Source <Icon Name="external" Size="14" Label="opens in a new tab" /></a>
+                                    }
+                                    @if (l.ApplicationCount is { } count)
+                                    {
+                                        <br /><span class="muted small">@UiFormat.Count(count, "application")</span>
                                     }
                                     @if (l.ApplyHost is { } host)
                                     {

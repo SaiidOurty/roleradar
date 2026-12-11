@@ -18,6 +18,10 @@ internal static class JsonExtensions
             ? d
             : null;
 
+    /// <summary>A whole number, zero included (a count, unlike a salary, can be 0).</summary>
+    public static int? Int(this JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) && i >= 0 ? i : null;
+
     /// <summary>Reed dates are dd/MM/yyyy.</summary>
     public static DateTimeOffset? UkDate(this JsonElement e, string name) =>
         DateTime.TryParseExact(e.Str(name), "dd/MM/yyyy", CultureInfo.InvariantCulture,
