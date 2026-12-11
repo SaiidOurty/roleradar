@@ -55,7 +55,8 @@ public static class AppliedListFile
                 Cut(a.Title, MaxTitleLength),
                 (a.Adverts ?? []).Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => Cut(k, MaxKeyLength)).Distinct(StringComparer.Ordinal).Take(MaxAdverts).ToList(),
                 string.IsNullOrWhiteSpace(a.Via) ? null : Cut(a.Via.Trim(), MaxViaLength),
-                a.AppliedAt))
+                a.AppliedAt,
+                a.FollowUpOn))
             .ToList();
         return new AppliedListRead(applications, null);
     }

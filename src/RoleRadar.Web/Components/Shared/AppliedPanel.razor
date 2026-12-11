@@ -22,7 +22,25 @@
                         over who put you forward, and some employers reject both.
                     </p>
                 </div>
+                <RepresentedNote Applied="m.Applied" />
             }
+            else
+            {
+                <details class="represented-more">
+                    <summary>Another agency got in touch about this role?</summary>
+                    <RepresentedNote Applied="m.Applied" />
+                </details>
+            }
+            <div class="follow-up @(Applications.FollowUpDue(m.Applied, Today) ? "follow-up--due" : "")">
+                <label>
+                    @(Applications.FollowUpDue(m.Applied, Today) ? "Time to follow up: " : "Follow up on ")
+                    <input type="date" value="@m.Applied.FollowUpOn?.ToString("yyyy-MM-dd")" @onchange="SetFollowUpAsync" aria-label="Follow-up date" />
+                </label>
+                @if (m.Applied.FollowUpOn is not null)
+                {
+                    <button type="button" class="btn btn--small btn--ghost" @onclick="() => FollowUpAsync(null)">Done, no reminder</button>
+                }
+            </div>
             <div class="actions">
                 @if (m.NewAdverts.Count > 0)
                 {
@@ -55,6 +73,10 @@
         {
             <p class="warn-text small">This browser blocked saving, so your list won't be kept. Private browsing often does this.</p>
         }
+        else if (Applied.Persisted == false)
+        {
+            <p class="muted small">Your browser may clear this list if it runs short of space. <a href="/applied">Download a copy</a> to keep it safe.</p>
+        }
     </section>
 }
 
@@ -77,6 +99,17 @@
     private async Task AddAsync()
     {
         await Applied.AddAsync(Role, _via, Clock.GetUtcNow());
+        _match = Applied.Match(Role);
+    }
+
+    private DateOnly Today => UiFormat.UkDate(Clock.GetUtcNow());
+
+    private Task SetFollowUpAsync(ChangeEventArgs e) =>
+        FollowUpAsync(DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var on) ? on : null);
+
+    private async Task FollowUpAsync(DateOnly? on)
+    {
+        await Applied.FollowUpAsync(_match!.Applied, on);
         _match = Applied.Match(Role);
     }
 

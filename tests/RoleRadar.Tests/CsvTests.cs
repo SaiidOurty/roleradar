@@ -36,8 +36,8 @@ public class CsvTests
 
         var lines = Lines(AppliedRow.ToCsv([AppliedRow.For(applied, snapshot), AppliedRow.For(gone, snapshot)], Now, new Uri("https://roleradar.example/")));
 
-        Assert.Equal("Role,Location,Applied,Through,Status,Link", lines[0]);
-        Assert.Equal($"Senior .NET Developer,Leeds,{Now.AddDays(-2):yyyy-MM-dd},Hays,Still advertised,https://roleradar.example/roles/{Uri.EscapeDataString(role.Cluster.Key)}", lines[1]);
-        Assert.Equal($"Old Role,,{Now.AddDays(-30):yyyy-MM-dd},Not noted,No longer tracked,", lines[2]);
+        Assert.Equal("Role,Location,Applied,Through,Status,Follow up,Link", lines[0]);
+        Assert.Equal($"Senior .NET Developer,Leeds,{Now.AddDays(-2):yyyy-MM-dd},Hays,Still advertised,{Now.AddDays(5):yyyy-MM-dd},https://roleradar.example/roles/{Uri.EscapeDataString(role.Cluster.Key)}", lines[1]);
+        Assert.Equal($"Old Role,,{Now.AddDays(-30):yyyy-MM-dd},Not noted,No longer tracked,,", lines[2]);
     }
 }

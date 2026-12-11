@@ -54,7 +54,8 @@ public static class UiFormat
         catch (TimeZoneNotFoundException) { return TimeZoneInfo.Utc; }   // no tz database: UTC is at most an hour out
     }
 
-    private static DateOnly UkDate(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, Uk).DateTime);
+    /// <summary>The calendar day in the UK at that moment.</summary>
+    public static DateOnly UkDate(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, Uk).DateTime);
 
     public static string VerdictClass(Verdict v) => v switch
     {

@@ -46,6 +46,8 @@ Before writing any of these, use the one that exists:
 | A bar in a bar list | `<BarRow>` |
 | Writing CSV (quoting, formula-injection guard, Excel BOM) | `Csv.Write` |
 | Giving the visitor a file to download | `FileDownload.SaveAsync` |
+| Copying text to the visitor's clipboard | `ClipboardCopy.CopyAsync` |
+| Follow-up reminders on applications | `Applications.FollowUp`, `Applications.FollowUpDue` |
 | Role filters from a query string (API, RSS) | `RoleFilter` with `[AsParameters]`, then `RoleQuery` |
 | An in-memory database in a test | `TestDb` |
 | A listing, role cluster or role view in a test | `TestData.Listing`, `TestData.Cluster`, `TestData.Role` |
