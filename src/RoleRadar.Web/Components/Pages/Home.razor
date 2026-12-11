@@ -319,42 +319,23 @@
         _visible = Filter().ToList();
     }
 
-    private string FeedUrl
-    {
-        get
-        {
-            var query = new List<string> { $"category={_category ?? CategoryNav.AllKey}" };
-            if (!string.IsNullOrWhiteSpace(_query)) query.Add($"q={Uri.EscapeDataString(_query.Trim())}");
-            if (_sponsorsOnly) query.Add("sponsor=true");
-            if (_mode.Length > 0) query.Add($"mode={_mode.ToLowerInvariant()}");
-            if (_terms.Length > 0) query.Add(_terms == "permanent" ? "contract=false" : "contract=true");
-            if (_terms == "outside") query.Add("ir35=outside");
-            return "/feed.xml?" + string.Join("&", query);
-        }
-    }
+    /// <summary>The filters on screen, as the same query the API and RSS feed run, so the feed link returns these roles.</summary>
+    private RoleQuery CurrentQuery => new(
+        Q: _query,
+        Category: _category,
+        VisaSponsor: _sponsorsOnly,
+        Mode: Enum.TryParse<WorkMode>(_mode, out var mode) ? mode : null,
+        Contract: _terms switch { "permanent" => false, "contract" or "outside" => true, _ => null },
+        Ir35: _terms == "outside" ? Ir35.Outside : null,
+        Verdict: Enum.TryParse<Verdict>(_verdict, out var verdict) ? verdict : null);
+
+    private string FeedUrl => "/feed.xml?" + (CurrentQuery with { Category = _category ?? CategoryNav.AllKey }).ToQueryString();
 
     private IEnumerable<RoleView> Filter()
     {
-        var roles = _snapshot!.RolesIn(_category);
+        var roles = CurrentQuery.Apply(_snapshot!.Roles);
         if (_liveOnly) roles = roles.Where(r => Snapshots.IsLive(r.Cluster));
-        if (_sponsorsOnly) roles = roles.Where(r => r.VisaSponsor);
         if (_hideApplied) roles = roles.Where(r => !_applied.ContainsKey(r.Cluster.Key));
-        if (Enum.TryParse<WorkMode>(_mode, out var mode)) roles = roles.Where(r => r.Cluster.Arrangement.Mode == mode);
-        roles = _terms switch
-        {
-            "permanent" => roles.Where(r => !r.Cluster.Arrangement.Contract),
-            "contract" => roles.Where(r => r.Cluster.Arrangement.Contract),
-            "outside" => roles.Where(r => r.Cluster.Arrangement is { Contract: true, Ir35: Ir35.Outside }),
-            _ => roles,
-        };
-        if (!string.IsNullOrWhiteSpace(_query))
-        {
-            var tokens = Text.TitleTokens(_query);
-            roles = roles.Where(r =>
-                r.Cluster.Title.Contains(_query, StringComparison.OrdinalIgnoreCase) ||
-                (tokens.Count > 0 && tokens.All(r.Cluster.TitleTokens.Contains)));
-        }
-        if (Enum.TryParse<Verdict>(_verdict, out var v)) roles = roles.Where(r => r.Signal.Verdict == v);
         return _sort switch
         {
             "newest" => roles.OrderByDescending(r => r.Cluster.FirstAdvertisedAt),

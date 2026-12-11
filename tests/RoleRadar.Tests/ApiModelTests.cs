@@ -55,4 +55,33 @@ public class ApiModelTests
         Assert.Equal("Role Radar: new .NET / C# roles", channel.Element("title")!.Value);
         Assert.Contains("category=dotnet", channel.Element("generator")!.Value);
     }
+
+    [Fact]
+    public void Title_search_matches_every_word_in_any_order()
+    {
+        var senior = Snapshot.Roles.First(r => r.Cluster.Title.StartsWith("Senior .NET", StringComparison.Ordinal) && r.Cluster.Title.Contains("Developer", StringComparison.Ordinal));
+
+        Assert.Contains(senior, new RoleQuery(Q: "developer senior").Apply(Snapshot.Roles));
+        Assert.Contains(senior, new RoleQuery(Q: "Senior .NET").Apply(Snapshot.Roles));
+        Assert.DoesNotContain(senior, new RoleQuery(Q: "senior python").Apply(Snapshot.Roles));
+    }
+
+    [Fact]
+    public void Query_filters_by_verdict()
+    {
+        var caution = new RoleQuery(Verdict: Verdict.TreatWithCaution).Apply(Snapshot.Roles).ToList();
+        Assert.All(caution, r => Assert.Equal(Verdict.TreatWithCaution, r.Signal.Verdict));
+        Assert.Equal(Snapshot.Roles.Count(r => r.Signal.Verdict == Verdict.TreatWithCaution), caution.Count);
+    }
+
+    [Fact]
+    public void Query_string_carries_every_filter_and_cuts_long_searches()
+    {
+        var query = new RoleQuery(70, " react senior ", "javascript", true, WorkMode.Remote, true, Ir35.Outside, Verdict.LikelyReal);
+
+        Assert.Equal("category=javascript&q=react%20senior&minScore=70&sponsor=true&mode=remote&contract=true&ir35=outside&verdict=likelyreal",
+            query.ToQueryString());
+        Assert.Equal("", new RoleQuery().ToQueryString());
+        Assert.Equal("q=" + new string('a', RoleQuery.MaxQueryLength), new RoleQuery(Q: new string('a', 500)).ToQueryString());
+    }
 }

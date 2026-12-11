@@ -10,7 +10,7 @@ public static class RssFeed
 
     public static XDocument Build(IEnumerable<RoleView> roles, Uri siteRoot, RoleQuery query, DateTimeOffset now)
     {
-        var self = new UriBuilder(new Uri(siteRoot, "feed.xml")) { Query = QueryString(query) }.Uri;
+        var self = new UriBuilder(new Uri(siteRoot, "feed.xml")) { Query = query.ToQueryString() }.Uri;
         var area = Categories.Find(query.Category)?.Name ?? "UK tech";
         var title = string.IsNullOrWhiteSpace(query.Q) ? $"Role Radar: new {area} roles" : $"Role Radar: new {area} roles matching “{query.Q.Trim()}”";
         if (query.MinScore is > 0) title += $", score {query.MinScore}+";
@@ -18,6 +18,7 @@ public static class RssFeed
         if (query.Mode is { } mode && mode != WorkMode.Unknown) title += mode == WorkMode.Office ? ", office-based" : $", {mode.ToString().ToLowerInvariant()}";
         if (query.Contract is { } contract) title += contract ? ", contract" : ", permanent";
         if (query.Ir35 is { } status) title += status == Ir35.Outside ? " outside IR35" : " inside IR35";
+        if (query.Verdict is { } verdict) title += verdict switch { Verdict.LikelyReal => ", likely real", Verdict.MixedSignals => ", mixed signals", _ => ", treat with caution" };
 
         var items = query.Apply(roles)
             .OrderByDescending(r => r.Cluster.FirstAdvertisedAt)
@@ -49,14 +50,5 @@ public static class RssFeed
                     new XElement("ttl", 360),
                     new XElement("generator", self.AbsoluteUri),
                     items)));
-    }
-
-    private static string QueryString(RoleQuery q)
-    {
-        var parts = new List<string>();
-        if (q.Category is not null) parts.Add($"category={q.Category}");
-        if (!string.IsNullOrWhiteSpace(q.Q)) parts.Add($"q={Uri.EscapeDataString(q.Q.Trim())}");
-        if (q.MinScore is > 0) parts.Add($"minScore={q.MinScore}");
-        return string.Join('&', parts);
     }
 }
