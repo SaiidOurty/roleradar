@@ -179,6 +179,10 @@ else
                                     {
                                         <a href="@l.Url" target="_blank" rel="noopener nofollow">@l.Source <Icon Name="external" Size="14" Label="opens in a new tab" /></a>
                                     }
+                                    @if (l.ApplyHost is { } host)
+                                    {
+                                        <br /><span class="muted small" title="Applications for this advert go to another site, which often names the real employer">Apply on @host</span>
+                                    }
                                     else
                                     {
                                         <span class="muted">@l.Source</span>

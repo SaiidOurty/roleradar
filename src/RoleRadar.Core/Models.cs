@@ -46,6 +46,24 @@ public sealed class JobListing
     public DateTimeOffset AdvertisedFrom => PostedAt is { } posted && posted < FirstSeenAt ? posted : FirstSeenAt;
     public int TimesSeen { get; set; } = 1;
 
+    /// <summary>When the board's details call was read for this advert; null until it has been.</summary>
+    public DateTimeOffset? DetailsReadAt { get; set; }
+
+    /// <summary>The board's pay period ("per annum", "per day"), from the details call.</summary>
+    public string? SalaryType { get; set; }
+
+    /// <summary>The board's contract type ("permanent", "contract", "temporary"), from the details call.</summary>
+    public string? ContractType { get; set; }
+
+    /// <summary>Where applying actually happens when it's off the job board: often the real employer's careers site.</summary>
+    public string? ApplyUrl { get; set; }
+
+    /// <summary>Signal codes read from the full advert text (see <see cref="AdvertText"/>); the text itself is not kept.</summary>
+    public string? TextSignals { get; set; }
+
+    /// <summary>The site applications go to when it isn't the job board, such as "careers.acme.co.uk".</summary>
+    public string? ApplyHost => Uri.TryCreate(ApplyUrl, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "") : null;
+
     public bool HasDisclosedSalary =>
         !SalaryIsPredicted && (SalaryMin is > 0 || SalaryMax is > 0);
 

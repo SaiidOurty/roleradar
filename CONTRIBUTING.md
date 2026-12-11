@@ -35,6 +35,10 @@ Before writing any of these, use the one that exists:
 | The "all categories" key, the default category | `Categories.AllKey`, `Categories.DefaultKey` |
 | Reading `?category=` and building any link that carries it | `CategoryLinks.Resolve`, `CategoryLinks.Href` |
 | Verdict wording | `verdict.Label()` |
+| A score signal and its points | `SignalFlag` (with `Points`); show it with `<ScoreBreakdown>` |
+| A check that needs the whole advert's text | Add a reader to `AdvertText`: it runs once when the details are fetched and only its codes are kept |
+| Scam signs in an advert (snippet and full text) | `ScamDetector.ForListing` |
+| Changing the database model | Add a migration and update the snapshot; `MigrationTests` fails until they match |
 | "1 role" / "3 roles" | `UiFormat.Count`, `UiFormat.Plural` |
 | Money, money differences, "3 days ago", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Percent` |
 | A bar in a bar list | `<BarRow>` |

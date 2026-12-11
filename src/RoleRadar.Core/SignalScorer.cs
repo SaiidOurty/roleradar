@@ -62,7 +62,7 @@ public static class SignalScorer
             flags.AddRange(CompanyChecks.Flags(cluster, companies, now).Select(x => x.Flag with { Points = -x.Penalty }));
 
         flags.AddRange(cluster.Listings
-            .SelectMany(l => ScamDetector.Check($"{l.Title}\n{l.Description}"))
+            .SelectMany(ScamDetector.ForListing)
             .DistinctBy(f => f.Code));
 
         var score = Math.Clamp(Baseline + flags.Sum(f => f.Points), 0, 100);

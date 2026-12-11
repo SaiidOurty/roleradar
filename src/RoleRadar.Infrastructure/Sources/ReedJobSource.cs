@@ -11,6 +11,9 @@ public sealed class ReedOptions
 {
     public string? ApiKey { get; set; }
     public int MaxResultsPerQuery { get; set; } = 200;
+
+    /// <summary>Most details calls per poll: one per new advert, so the first polls work through the backlog.</summary>
+    public int MaxDetailsPerRun { get; set; } = 300;
 }
 
 /// <summary>
@@ -28,7 +31,6 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
     public async Task<IReadOnlyList<JobListing>> SearchAsync(string keywords, string? location, CancellationToken ct)
     {
         if (!IsConfigured) return [];
-        var auth = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{options.Value.ApiKey}:"));
         var results = new Dictionary<string, JobListing>();
 
         foreach (var (filter, poster) in new[]
@@ -44,15 +46,62 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
                           $"&{filter}=true&resultsToTake={PageSize}&resultsToSkip={skip}";
                 // A poll runs ~45 searches, each paged twice over: space the calls out rather than burst them.
                 await Task.Delay(PauseBetweenCalls, ct);
-                var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
-                var page = await JobBoardPage.FetchAsync(http, request, root => Parse(root, poster), log, "Reed", keywords, ct);
+                var page = await JobBoardPage.FetchAsync(http, Request(url), root => Parse(root, poster), log, "Reed", keywords, ct);
                 if (page is null) break;
                 foreach (var l in page) results.TryAdd(l.ExternalId, l);
                 if (page.Count < PageSize) break;
             }
         }
         return results.Values.ToList();
+    }
+
+    /// <summary>
+    /// One advert's details (https://www.reed.co.uk/api/1.0/jobs/{id}). Returns the board's answer, an empty result
+    /// for a job it no longer has, or null when the call failed (logged) and should be tried again later.
+    /// </summary>
+    public async Task<DetailsResult?> DetailsAsync(string jobId, CancellationToken ct)
+    {
+        if (!IsConfigured) return null;
+        await Task.Delay(PauseBetweenCalls, ct);
+        using var request = Request($"https://www.reed.co.uk/api/1.0/jobs/{Uri.EscapeDataString(jobId)}");
+        using var response = await http.SendAsync(request, ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new(null, []);
+        if (!response.IsSuccessStatusCode)
+        {
+            log.LogWarning("Reed returned {Status} for the details of job {JobId}", (int)response.StatusCode, jobId);
+            return null;
+        }
+        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var root = doc.RootElement;
+        var fields = root.ValueKind == JsonValueKind.Object ? root.EnumerateObject().Select(p => p.Name).ToList() : [];
+        return new(ParseDetails(root), fields);
+    }
+
+    /// <summary>A details answer, with the field names it carried so the log can show what Reed actually returns.</summary>
+    public sealed record DetailsResult(AdvertDetails? Details, IReadOnlyList<string> Fields);
+
+    /// <summary>Reed answers an unknown id with a blank job, so no title and no text means nothing to record.</summary>
+    public static AdvertDetails? ParseDetails(JsonElement j)
+    {
+        if (j.ValueKind != JsonValueKind.Object) return null;
+        var text = SourceText.Clean(j.Str("jobDescription"));
+        if (text.Length == 0 && string.IsNullOrWhiteSpace(j.Str("jobTitle"))) return null;
+        return new AdvertDetails(
+            SalaryType: Label(j.Str("salaryType")),
+            ContractType: Label(j.Str("contractType")),
+            ExpiresAt: j.UkDate("expirationDate"),
+            ApplyUrl: SourceText.SafeUrl(j.Str("externalUrl")) is { Length: > 0 } url ? url : null,
+            FullText: text);
+    }
+
+    private static string? Label(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
+
+    private HttpRequestMessage Request(string url)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
+            Convert.ToBase64String(Encoding.ASCII.GetBytes($"{options.Value.ApiKey}:")));
+        return request;
     }
 
     public static IReadOnlyList<JobListing> Parse(JsonElement root, PosterType poster)

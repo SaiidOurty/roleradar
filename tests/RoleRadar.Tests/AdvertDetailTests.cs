@@ -1,0 +1,169 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using RoleRadar.Core;
+using RoleRadar.Infrastructure.Data;
+using RoleRadar.Infrastructure.Ingestion;
+using RoleRadar.Infrastructure.Sources;
+using static RoleRadar.Tests.TestData;
+
+namespace RoleRadar.Tests;
+
+public class AdvertDetailTests : IDisposable
+{
+    private readonly TestDb _db = new();
+    public void Dispose() => _db.Dispose();
+
+    private const string Details = """
+        {"jobId":101,"employerName":"Acme Recruitment","jobTitle":"Senior .NET Developer",
+         "salaryType":"Per Day","contractType":"Contract","expirationDate":"31/12/2026",
+         "externalUrl":"https://careers.example.test/jobs/1",
+         "jobDescription":"<p>Great role. Message me on WhatsApp to arrange an interview.</p>"}
+        """;
+
+    [Fact]
+    public void Reads_the_details_reed_returns()
+    {
+        var d = ReedJobSource.ParseDetails(JsonDocument.Parse(Details).RootElement)!;
+
+        Assert.Equal("per day", d.SalaryType);
+        Assert.Equal("contract", d.ContractType);
+        Assert.Equal(new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero), d.ExpiresAt);
+        Assert.Equal("https://careers.example.test/jobs/1", d.ApplyUrl);
+        Assert.Contains("WhatsApp", d.FullText);
+        Assert.DoesNotContain("<p>", d.FullText);
+    }
+
+    [Fact]
+    public void A_blank_job_has_no_details() =>
+        Assert.Null(ReedJobSource.ParseDetails(JsonDocument.Parse("""{"jobId":0,"jobTitle":null,"jobDescription":null}""").RootElement));
+
+    [Fact]
+    public void Keeps_the_signals_from_the_full_text_but_not_the_text()
+    {
+        var listing = Listing();
+        AdvertText.Apply(listing, ReedJobSource.ParseDetails(JsonDocument.Parse(Details).RootElement), Now);
+
+        Assert.Equal(Now, listing.DetailsReadAt);
+        Assert.Equal("scam.messaging-app", listing.TextSignals);
+        Assert.Equal("careers.example.test", listing.ApplyHost);
+        Assert.DoesNotContain("WhatsApp", listing.Description);
+    }
+
+    [Fact]
+    public void Signs_found_only_in_the_full_text_count_in_the_score()
+    {
+        var listing = Listing(description: "Senior .NET role in Cambridge.");
+        var before = SignalScorer.Score(Cluster(listing), Now);
+        listing.TextSignals = "scam.messaging-app";
+        var after = SignalScorer.Score(Cluster(listing), Now);
+
+        Assert.DoesNotContain(before.Flags, f => f.Code == "scam.messaging-app");
+        Assert.Contains(after.Flags, f => f.Code == "scam.messaging-app");
+        Assert.True(after.Score < before.Score);
+    }
+
+    [Fact]
+    public void A_sign_in_both_the_snippet_and_the_full_text_counts_once()
+    {
+        var listing = Listing(description: "Message me on WhatsApp.");
+        listing.TextSignals = "scam.messaging-app";
+
+        Assert.Single(SignalScorer.Score(Cluster(listing), Now).Flags, f => f.Code == "scam.messaging-app");
+    }
+
+    [Fact]
+    public async Task Reads_live_unread_adverts_newest_first_up_to_the_cap()
+    {
+        var old = Listing(externalId: "1", firstSeenDaysAgo: 10);
+        var newest = Listing(externalId: "2", firstSeenDaysAgo: 1);
+        var gone = Listing(externalId: "3", firstSeenDaysAgo: 40);
+        gone.LastSeenAt = Now.AddDays(-30);
+        _db.Context.Listings.AddRange(old, newest, gone);
+        await _db.Context.SaveChangesAsync();
+        var board = new FakeBoard(_ => Json(Details));
+
+        Assert.Equal(1, await Service(board, max: 1).RunAsync());
+        Assert.Equal(["/api/1.0/jobs/2"], board.Paths);
+
+        Assert.Equal(1, await Service(board).RunAsync());
+        Assert.Equal(["/api/1.0/jobs/2", "/api/1.0/jobs/1"], board.Paths);
+        Assert.Equal(0, await Service(board).RunAsync());
+
+        var stored = await _db.NewContext().Listings.SingleAsync(l => l.ExternalId == "1");
+        Assert.Equal("per day", stored.SalaryType);
+        Assert.Equal("scam.messaging-app", stored.TextSignals);
+    }
+
+    [Fact]
+    public async Task Stops_at_the_first_error_and_tries_again_next_poll()
+    {
+        _db.Context.Listings.AddRange(Listing(externalId: "1"), Listing(externalId: "2"));
+        await _db.Context.SaveChangesAsync();
+
+        Assert.Equal(0, await Service(new FakeBoard(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests))).RunAsync());
+        Assert.False(await _db.NewContext().Listings.AnyAsync(l => l.DetailsReadAt != null));
+    }
+
+    [Fact]
+    public async Task A_job_reed_no_longer_has_is_marked_read()
+    {
+        _db.Context.Listings.Add(Listing(externalId: "1"));
+        await _db.Context.SaveChangesAsync();
+
+        Assert.Equal(1, await Service(new FakeBoard(_ => new HttpResponseMessage(HttpStatusCode.NotFound))).RunAsync());
+        var stored = await _db.NewContext().Listings.SingleAsync();
+        Assert.NotNull(stored.DetailsReadAt);
+        Assert.Null(stored.TextSignals);
+    }
+
+    [Fact]
+    public async Task Does_nothing_without_a_reed_key()
+    {
+        _db.Context.Listings.Add(Listing());
+        await _db.Context.SaveChangesAsync();
+        var board = new FakeBoard(_ => Json(Details));
+
+        Assert.Equal(0, await Service(board, key: null).RunAsync());
+        Assert.Empty(board.Paths);
+    }
+
+    private sealed class FakeBoard(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<string> Paths { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Paths.Add(request.RequestUri!.AbsolutePath);
+            return Task.FromResult(respond(request));
+        }
+    }
+
+    private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body) };
+
+    private AdvertDetailService Service(FakeBoard board, string? key = "test-key", int max = 300)
+    {
+        var options = Options.Create(new ReedOptions { ApiKey = key, MaxDetailsPerRun = max });
+        var reed = new ReedJobSource(new HttpClient(board), options, NullLogger<ReedJobSource>.Instance);
+        return new AdvertDetailService(_db.Context, reed, options, Options.Create(new RoleRadarOptions()), new FixedClock(Now),
+            NullLogger<AdvertDetailService>.Instance);
+    }
+}
+
+public class MigrationTests
+{
+    /// <summary>
+    /// Production applies migrations at startup and refuses to start if the model has changed without one.
+    /// CI's container runs on SQLite, so this is the check that a model change came with its migration.
+    /// </summary>
+    [Fact]
+    public void The_migrations_match_the_model()
+    {
+        using var db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>()
+            .UseNpgsql("Host=unused;Database=unused").Options);
+
+        Assert.False(db.Database.HasPendingModelChanges());
+    }
+}

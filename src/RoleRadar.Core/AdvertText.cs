@@ -1,0 +1,41 @@
+namespace RoleRadar.Core;
+
+/// <summary>What a job board's details call says about one advert beyond the search result.</summary>
+/// <param name="FullText">The whole advert, read for signals and then dropped: full advert text is never stored.</param>
+public sealed record AdvertDetails(
+    string? SalaryType, string? ContractType, DateTimeOffset? ExpiresAt, string? ApplyUrl, string FullText);
+
+/// <summary>
+/// Reads the full text of an advert once, when its details are fetched, and keeps only signal codes.
+/// Each reader turns text into codes; a check that needs the full advert adds a reader here.
+/// </summary>
+public static class AdvertText
+{
+    private static readonly Func<string, IEnumerable<string>>[] Readers =
+    [
+        text => ScamDetector.Check(text).Select(f => f.Code),
+    ];
+
+    /// <summary>The codes the text produces, comma separated for storage; empty when there are none.</summary>
+    public static string Signals(string fullText) =>
+        string.Join(',', Readers.SelectMany(read => read(fullText)).Distinct());
+
+    /// <summary>Stored codes back as a list.</summary>
+    public static IReadOnlyList<string> Codes(string? stored) =>
+        string.IsNullOrEmpty(stored) ? [] : stored.Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// Records the details on the listing. The details' expiry date replaces the search result's; the rest
+    /// fills fields the search result doesn't have.
+    /// </summary>
+    public static void Apply(JobListing listing, AdvertDetails? details, DateTimeOffset now)
+    {
+        listing.DetailsReadAt = now;
+        if (details is null) return;   // the board answered with a blank job: read, nothing to record
+        listing.SalaryType = details.SalaryType;
+        listing.ContractType = details.ContractType;
+        listing.ApplyUrl = details.ApplyUrl;
+        listing.ExpiresAt = details.ExpiresAt ?? listing.ExpiresAt;
+        listing.TextSignals = Signals(details.FullText);
+    }
+}
