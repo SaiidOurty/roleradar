@@ -44,6 +44,7 @@ Before writing any of these, use the one that exists:
 | "1 role" / "3 roles" | `UiFormat.Count`, `UiFormat.Plural` |
 | Money, money differences, "3 days ago", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Percent` |
 | A bar in a bar list | `<BarRow>` |
+| Share of adverts stating pay (overall, by skill, by advertiser, by week) | `Insights.PayStated`, `PayStatedBySkill`, `PayStatedByAdvertiser`, `PayHiddenByAdvertiser`, `PayStatedByWeek` |
 | Writing CSV (quoting, formula-injection guard, Excel BOM) | `Csv.Write` |
 | Giving the visitor a file to download | `FileDownload.SaveAsync` |
 | Copying text to the visitor's clipboard | `ClipboardCopy.CopyAsync` |

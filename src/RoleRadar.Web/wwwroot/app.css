@@ -440,3 +440,7 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 
 /* A sub-heading that follows other content in a card (a table, a list) needs room above it, or it reads as part of what's above. */
 .card > * + h3 { margin-top: var(--space-m); }
+
+/* Pay transparency: the two advertiser tables sit side by side inside the card. */
+.pay-boards { margin-top: var(--space-m); margin-bottom: var(--space-s); }
+.pay-boards h3 { margin-top: 0; }

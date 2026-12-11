@@ -1,0 +1,20 @@
+@* A short table of advertisers with the share of their adverts that state pay. *@
+<div class="table-wrap">
+    <table class="report">
+        <thead><tr><th>Advertiser</th><th class="num">Adverts</th><th class="num">Pay stated</th></tr></thead>
+        <tbody>
+            @foreach (var a in Advertisers)
+            {
+                <tr>
+                    <td>@a.Name <span class="muted small">· @UiFormat.Poster(a.Type)</span></td>
+                    <td class="num">@a.Adverts</td>
+                    <td class="num">@UiFormat.Percent(1 - a.HiddenSalaryShare)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AdvertiserReport> Advertisers { get; set; } = [];
+}
