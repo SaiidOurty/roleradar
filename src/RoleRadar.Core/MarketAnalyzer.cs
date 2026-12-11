@@ -121,12 +121,12 @@ public static class MarketAnalyzer
         {
             var clusters = DuplicateClusterer.Cluster(members, options, key);
             var salaryPool = SalaryEstimator.Prepare(members);
-            roles.AddRange(clusters.Select(c => new RoleView(
-                c,
-                SignalScorer.Score(c, now, lookup),
-                c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null,
-                Insights.StackOf(c, Categories.Find(key)!.Skills),
-                sponsors is null ? null : VisaChecks.For(c, VisaSponsors.SponsorsRole(c, sponsors, lookup)))));
+            roles.AddRange(clusters.Select(c => (Cluster: c, Typical: SalaryEstimator.Estimate(c.Title, salaryPool))).Select(x => new RoleView(
+                x.Cluster,
+                SignalScorer.Score(x.Cluster, now, lookup, x.Typical),
+                x.Cluster.DisclosedSalary is null ? x.Typical : null,
+                Insights.StackOf(x.Cluster, Categories.Find(key)!.Skills),
+                sponsors is null ? null : VisaChecks.For(x.Cluster, VisaSponsors.SponsorsRole(x.Cluster, sponsors, lookup)))));
             categoryStats[key] = Stats(members, clusters);
             allClusters.AddRange(clusters);
         }

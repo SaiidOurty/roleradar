@@ -74,6 +74,13 @@ public sealed class JobListing
     public (decimal Min, decimal Max)? SalaryRange =>
         HasDisclosedSalary ? (SalaryMin ?? SalaryMax!.Value, SalaryMax ?? SalaryMin!.Value) : null;
 
+    /// <summary>
+    /// The stated range when it's an annual salary: not a day rate (by the board's pay period, or by size when that's
+    /// unknown), not a guess. What visa thresholds and pay sanity checks compare against.
+    /// </summary>
+    public (decimal Min, decimal Max)? AnnualSalaryRange =>
+        SalaryType is null or "per annum" && SalaryRange is { Min: > Pay.DayRateCeiling } range ? range : null;
+
     public string SourceKey => $"{Source}:{ExternalId}";
 }
 

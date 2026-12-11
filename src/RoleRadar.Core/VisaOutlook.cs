@@ -93,10 +93,8 @@ public static partial class VisaChecks
     public static VisaPay PayAgainstThreshold(RoleCluster role)
     {
         var annual = role.Listings
-            .Where(l => l.SalaryType is null or "per annum")
-            .Select(l => l.SalaryRange)
+            .Select(l => l.AnnualSalaryRange)
             .OfType<(decimal Min, decimal Max)>()
-            .Where(r => r.Min > Pay.DayRateCeiling)
             .ToList();
         if (annual.Count == 0) return VisaPay.Unknown;
         var (min, max) = (annual.Min(r => r.Min), annual.Max(r => r.Max));

@@ -1,0 +1,26 @@
+@* Where to get advice and report a suspected scam, shown on roles with scam signs. Fee-charging by agencies has its
+   own route: it breaks employment agency law, which the Fair Work Agency enforces. *@
+
+<section class="card card--peach" aria-labelledby="scam-help-title">
+    <h2 id="scam-help-title">Think it's a scam?</h2>
+    <p>Don't pay anything, don't send bank or ID details, and keep talking on the job board rather than a messaging app.</p>
+    <ul>
+        <li>
+            <a href="https://www.reportfraud.police.uk/" target="_blank" rel="noopener">Report Fraud</a>
+            (England, Wales and Northern Ireland, or call 0300 123 2040). In Scotland, call Police Scotland on 101.
+        </li>
+        <li><a href="https://www.jobsaware.co.uk/" target="_blank" rel="noopener">JobsAware</a> gives free advice on job scams and unfair treatment at work.</li>
+        @if (AsksForFee)
+        {
+            <li>
+                An employment agency charging you to find you work is against the law:
+                <a href="https://www.gov.uk/government/publications/pay-and-work-rights-complaints" target="_blank" rel="noopener">complain to the Fair Work Agency</a>.
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    /// <summary>An advert asks for a fee, which is a matter for the Fair Work Agency as well as for fraud reporting.</summary>
+    [Parameter] public bool AsksForFee { get; set; }
+}

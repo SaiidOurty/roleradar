@@ -82,7 +82,7 @@
         "reposted" => "Re-posted",
         "long-running" => "Open a long time",
         "agency-only" => "Agency only",
-        _ when code.StartsWith("scam.") => "Scam warning",
+        _ when code.StartsWith(ScamDetector.CodePrefix, StringComparison.Ordinal) => "Scam warning",
         _ when code.Contains("salary") => "Salary hidden",
         _ => code,
     };
