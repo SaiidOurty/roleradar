@@ -37,6 +37,21 @@ public class AdvertDetailTests : IDisposable
     }
 
     [Fact]
+    public void Wording_deep_in_a_long_advert_is_read()
+    {
+        var filler = string.Concat(Enumerable.Repeat("<p>You'll build cloud services in C# with a friendly team.</p>", 40));
+        var json = JsonSerializer.Serialize(new { jobId = 7, jobTitle = "Senior .NET Developer",
+            jobDescription = filler + "<p>Unfortunately we are unable to offer visa sponsorship.</p>" });
+
+        var details = ReedJobSource.ParseDetails(JsonDocument.Parse(json).RootElement)!;
+        var listing = Listing();
+        AdvertText.Apply(listing, details, Now);
+
+        Assert.True(details.FullText.Length > 2_000);
+        Assert.Contains(VisaChecks.RefusedCode, AdvertText.Codes(listing.TextSignals));
+    }
+
+    [Fact]
     public void A_blank_job_has_no_details() =>
         Assert.Null(ReedJobSource.ParseDetails(JsonDocument.Parse("""{"jobId":0,"jobTitle":null,"jobDescription":null}""").RootElement));
 

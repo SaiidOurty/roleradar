@@ -7,12 +7,19 @@ internal static partial class SourceText
 {
     public const int SnippetLength = 500;
 
+/// <summary>Plain text cut to a snippet: what is stored and shown for an advert.</summary>
     public static string Clean(string? html)
+    {
+        var text = Plain(html);
+        return text.Length <= SnippetLength ? text : text[..SnippetLength].TrimEnd() + "…";
+    }
+
+    /// <summary>The whole text with tags and extra spaces removed, for checks that read a full advert once.</summary>
+    public static string Plain(string? html)
     {
         if (string.IsNullOrWhiteSpace(html)) return "";
         var text = WebUtility.HtmlDecode(Tags().Replace(html, " "));
-        text = Spaces().Replace(text, " ").Trim();
-        return text.Length <= SnippetLength ? text : text[..SnippetLength].TrimEnd() + "…";
+        return Spaces().Replace(text, " ").Trim();
     }
 
     /// <summary>Only absolute http(s) links from a job board are kept; anything else (javascript:, data:, relative) is dropped.</summary>

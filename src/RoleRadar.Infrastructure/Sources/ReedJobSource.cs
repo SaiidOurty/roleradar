@@ -84,7 +84,7 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
     public static AdvertDetails? ParseDetails(JsonElement j)
     {
         if (j.ValueKind != JsonValueKind.Object) return null;
-        var text = SourceText.Clean(j.Str("jobDescription"));
+        var text = SourceText.Plain(j.Str("jobDescription"));
         if (text.Length == 0 && string.IsNullOrWhiteSpace(j.Str("jobTitle"))) return null;
         return new AdvertDetails(
             SalaryType: Label(j.Str("salaryType")),
