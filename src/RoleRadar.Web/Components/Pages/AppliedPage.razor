@@ -22,6 +22,10 @@ else if (_rows.Count == 0)
         <p class="muted">Open any role and use "Mark as applied". It'll show up here, and on the role list.</p>
         <div class="actions"><a class="btn" href="/#roles">Browse roles</a></div>
     </div>
+    <section class="card">
+        <h2>Moving from another browser?</h2>
+        <AppliedTransfer OnImported="BuildRowsAsync" />
+    </section>
 }
 else
 {
@@ -70,6 +74,10 @@ else
                 </tbody>
             </table>
         </div>
+    </section>
+    <section class="card">
+        <h2>Use this list elsewhere</h2>
+        <AppliedTransfer OnImported="BuildRowsAsync" />
     </section>
     @if (!Applied.CanSave)
     {

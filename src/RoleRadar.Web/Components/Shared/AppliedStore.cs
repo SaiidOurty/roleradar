@@ -25,8 +25,7 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
         string json;
         try
         {
-            _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/applied.js");
-            json = await _module.InvokeAsync<string>("load");
+            json = await (await ModuleAsync()).InvokeAsync<string>("load");
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
         {
@@ -53,6 +52,39 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
         return SaveAsync();
     }
 
+    /// <summary>Offers the list as a file download, to import in another browser. Nothing is sent to the server.</summary>
+    public async Task<bool> ExportAsync(DateTimeOffset now)
+    {
+        try
+        {
+            var module = await ModuleAsync();
+            await module.InvokeVoidAsync("download", $"roleradar-applications-{now:yyyy-MM-dd}.json", AppliedListFile.Serialize(_items, now));
+            return true;
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Adds the applications in an exported file to this browser's list and saves it.</summary>
+    public async Task<(AppliedMerge? Result, string? Error)> ImportAsync(string json)
+    {
+        var read = AppliedListFile.Parse(json);
+        if (read.Error is not null) return (null, read.Error);
+        await LoadAsync();   // merge into the latest saved copy, in case another tab changed it
+        var merge = Applications.Merge(_items, read.Applications);
+        _items = merge.Applications.ToList();
+        await SaveAsync();
+        return (merge, null);
+    }
+
+    // Every caller wraps this in the try/catch for JS failures, which the analyzer can't see across methods.
+#pragma warning disable BL0016
+    private async Task<IJSObjectReference> ModuleAsync() =>
+        _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/applied.js");
+#pragma warning restore BL0016
+
     private Task ReplaceAsync(AppliedRole old, AppliedRole updated)
     {
         var i = _items.IndexOf(old);
@@ -64,8 +96,7 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
     {
         try
         {
-            _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/applied.js");
-            CanSave = await _module.InvokeAsync<bool>("save", JsonSerializer.Serialize(_items, Json));
+            CanSave = await (await ModuleAsync()).InvokeAsync<bool>("save", JsonSerializer.Serialize(_items, Json));
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
         {

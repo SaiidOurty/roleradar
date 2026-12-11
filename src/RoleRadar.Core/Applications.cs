@@ -15,6 +15,9 @@ public sealed record AppliedMatch(AppliedRole Applied, IReadOnlyList<JobListing>
         NewAdverts.Where(l => l.Company.Length > 0).DistinctBy(l => Text.PosterKey(l.Company)).Select(l => l.Company).ToList();
 }
 
+/// <summary>The result of importing applications: the combined list and how many were new or changed.</summary>
+public sealed record AppliedMerge(IReadOnlyList<AppliedRole> Applications, int Added, int Updated);
+
 public static class Applications
 {
     /// <summary>Recording an application: the role's key and title, every advert it has now, and who it went through.</summary>
@@ -49,6 +52,39 @@ public static class Applications
     /// <summary>The application with the role's current adverts marked as seen, so the "new adverts" warning clears.</summary>
     public static AppliedRole Acknowledge(AppliedRole applied, RoleCluster role) =>
         applied with { Adverts = applied.Adverts.Union(AdvertKeys(role), StringComparer.Ordinal).ToList() };
+
+    /// <summary>
+    /// Adds imported applications to the ones already saved, so importing never loses anything. The same role in both
+    /// is one application: every advert either knew of, the earlier date, and the note already saved here if it has one.
+    /// </summary>
+    public static AppliedMerge Merge(IReadOnlyList<AppliedRole> saved, IReadOnlyList<AppliedRole> imported)
+    {
+        var merged = saved.ToList();
+        int added = 0, updated = 0;
+        foreach (var incoming in imported)
+        {
+            var i = merged.FindIndex(a => a.Key == incoming.Key);
+            if (i < 0)
+            {
+                merged.Add(incoming);
+                added++;
+                continue;
+            }
+            var current = merged[i];
+            var combined = current with
+            {
+                Adverts = current.Adverts.Union(incoming.Adverts, StringComparer.Ordinal).ToList(),
+                Via = current.Via ?? incoming.Via,
+                AppliedAt = current.AppliedAt <= incoming.AppliedAt ? current.AppliedAt : incoming.AppliedAt,
+            };
+            if (combined.Adverts.Count != current.Adverts.Count || combined.Via != current.Via || combined.AppliedAt != current.AppliedAt)
+            {
+                merged[i] = combined;
+                updated++;
+            }
+        }
+        return new AppliedMerge(merged, added, updated);
+    }
 
     private static List<string> AdvertKeys(RoleCluster role) => role.Listings.Select(l => l.SourceKey).Distinct(StringComparer.Ordinal).ToList();
 }
