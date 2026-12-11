@@ -3,8 +3,11 @@ namespace RoleRadar.Core;
 /// <summary>How many adverts state their pay: overall, from direct employers and from agencies.</summary>
 public sealed record PayStatedSummary(int Adverts, int Stated, double Share, double DirectShare, double AgencyShare);
 
-/// <summary>The share of one group's adverts that state pay.</summary>
-public sealed record PayStatedRow(string Label, int Adverts, double Share);
+/// <summary>
+/// The share of one group's adverts that state pay. <paramref name="Share"/> is the average of each advertiser's own share,
+/// so one firm with hundreds of near-identical adverts counts no more than any other.
+/// </summary>
+public sealed record PayStatedRow(string Label, int Adverts, int Advertisers, double Share);
 
 /// <summary>The share of live adverts stating pay in the week starting <paramref name="Week"/> (a Monday).</summary>
 public sealed record PayStatedWeek(DateOnly Week, double Share);
@@ -18,6 +21,9 @@ public static partial class Insights
     /// <summary>Fewer adverts than this and a group's share is too noisy to rank.</summary>
     public const int PayStatedMinimumAdverts = 10;
 
+    /// <summary>A skill needs adverts from at least this many advertisers before its share is ranked.</summary>
+    public const int PayStatedMinimumAdvertisers = 5;
+
     public static PayStatedSummary PayStated(IReadOnlyList<RoleView> roles)
     {
         var adverts = AdvertsOf(roles);
@@ -27,14 +33,20 @@ public static partial class Insights
             ShareStated(adverts.Where(l => l.PosterType == PosterType.Agency).ToList()));
     }
 
-    /// <summary>Each skill's adverts that state pay, most open first, for skills with enough adverts to compare.</summary>
+    /// <summary>
+    /// How openly each skill's advertisers state pay, most open first. Each advertiser counts once: the share is the
+    /// average of their own shares over the adverts that mention the skill, so a few bulk advertisers can't decide it.
+    /// Only skills advertised by at least <paramref name="minAdvertisers"/> advertisers are ranked.
+    /// </summary>
     public static IReadOnlyList<PayStatedRow> PayStatedBySkill(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills,
-        int minAdverts = PayStatedMinimumAdverts) =>
+        int minAdvertisers = PayStatedMinimumAdvertisers) =>
         skills
-            .Select(s => (s.Name, Adverts: AdvertsOf(roles.Where(r => s.IsMentionedBy(r.Cluster)))))
-            .Where(x => x.Adverts.Count >= minAdverts)
-            .Select(x => new PayStatedRow(x.Name, x.Adverts.Count, ShareStated(x.Adverts)))
-            .OrderByDescending(r => r.Share).ThenByDescending(r => r.Adverts).ThenBy(r => r.Label)
+            .Select(s => (s.Name, Adverts: AdvertsOf(roles.Where(r => s.IsMentionedBy(r.Cluster))).Where(s.IsMentionedIn).ToList()))
+            .Select(x => (x.Name, x.Adverts, ByAdvertiser: x.Adverts.Where(l => l.Company.Length > 0)
+                .GroupBy(l => Text.PosterKey(l.Company)).Select(g => ShareStated(g.ToList())).ToList()))
+            .Where(x => x.ByAdvertiser.Count >= minAdvertisers)
+            .Select(x => new PayStatedRow(x.Name, x.Adverts.Count, x.ByAdvertiser.Count, x.ByAdvertiser.Average()))
+            .OrderByDescending(r => r.Share).ThenByDescending(r => r.Advertisers).ThenBy(r => r.Label)
             .ToList();
 
     /// <summary>
