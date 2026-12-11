@@ -1,0 +1,94 @@
+@inject AppliedStore Applied
+@inject TimeProvider Clock
+
+@* Shown once the browser's list has loaded: JS interop isn't available while the page prerenders. *@
+@if (_loaded)
+{
+    <section class="card applied-card @(_match is { NewAdverts.Count: > 0 } ? "applied-card--warn" : "")" aria-labelledby="applied-title">
+        @if (_match is { } m)
+        {
+            <h2 id="applied-title">You applied for this role</h2>
+            <p>
+                Marked as applied <strong>@UiFormat.Ago(m.Applied.AppliedAt, Clock.GetUtcNow())</strong>
+                (@m.Applied.AppliedAt.ToString("d MMM yyyy"))@(m.Applied.Via is { } via ? $", through {via}" : "").
+            </p>
+            @if (m.NewAdverts.Count > 0)
+            {
+                <div class="note">
+                    <Ping Pose="PingPose.Oops" Size="64" />
+                    <p>
+                        <strong>@m.NewAdverts.Count new @(m.NewAdverts.Count == 1 ? "advert" : "adverts") since you applied</strong>@(m.NewAdvertisers.Count > 0 ? $", from {string.Join(", ", m.NewAdvertisers)}" : "").
+                        It's the same job, so there's no need to apply again. Applying through a second agency can start a dispute
+                        over who put you forward, and some employers reject both.
+                    </p>
+                </div>
+            }
+            <div class="actions">
+                @if (m.NewAdverts.Count > 0)
+                {
+                    <button type="button" class="btn btn--small" @onclick="AcknowledgeAsync">Got it, hide this warning</button>
+                }
+                <button type="button" class="btn btn--small btn--ghost" @onclick="RemoveAsync">Not applied after all</button>
+                <a class="btn btn--small btn--ghost" href="/applied">All your applications</a>
+            </div>
+        }
+        else
+        {
+            <h2 id="applied-title">Applied for this role?</h2>
+            <p class="muted small">
+                Mark it, and Role Radar warns you when another agency advertises the same job as new.
+                Saved only in this browser: nothing is sent to Role Radar.
+            </p>
+            <div class="filters applied-form">
+                <select @bind="_via" aria-label="Who you applied through">
+                    <option value="">Who did you apply through? (optional)</option>
+                    @foreach (var p in Role.Posters)
+                    {
+                        <option value="@p">@p</option>
+                    }
+                    <option value="the employer directly">The employer directly</option>
+                </select>
+                <button type="button" class="btn btn--small" @onclick="AddAsync">Mark as applied</button>
+            </div>
+        }
+        @if (!Applied.CanSave)
+        {
+            <p class="warn-text small">This browser blocked saving, so your list won't be kept. Private browsing often does this.</p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public RoleCluster Role { get; set; } = default!;
+
+    private bool _loaded;
+    private AppliedMatch? _match;
+    private string _via = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await Applied.LoadAsync();
+        _match = Applied.Match(Role);
+        _loaded = true;
+        StateHasChanged();
+    }
+
+    private async Task AddAsync()
+    {
+        await Applied.AddAsync(Role, _via, Clock.GetUtcNow());
+        _match = Applied.Match(Role);
+    }
+
+    private async Task AcknowledgeAsync()
+    {
+        await Applied.AcknowledgeAsync(_match!.Applied, Role);
+        _match = Applied.Match(Role);
+    }
+
+    private async Task RemoveAsync()
+    {
+        await Applied.RemoveAsync(_match!.Applied);
+        _match = null;
+    }
+}

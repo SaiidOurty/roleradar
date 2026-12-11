@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @inject MarketSnapshotService Snapshots
 @inject TimeProvider Clock
+@inject AppliedStore Applied
 
 <PageTitle>Role Radar · one real role, not six adverts</PageTitle>
 
@@ -96,6 +97,10 @@
                 {
                     <label class="check" title="Advertised by the employer itself, which is on the Home Office register of licensed Skilled Worker sponsors"><input type="checkbox" @bind="_sponsorsOnly" @bind:after="ApplyFilters" /> Visa sponsors only</label>
                 }
+                @if (_applied.Count > 0)
+                {
+                    <label class="check" title="Roles you marked as applied, saved in this browser"><input type="checkbox" @bind="_hideApplied" @bind:after="ApplyFilters" /> Hide roles I've applied to</label>
+                }
             </div>
 
             <p class="result-count" aria-live="polite">
@@ -131,12 +136,21 @@
                                 }
                                 <span><Icon Name="clock" />First advertised @UiFormat.Ago(r.Cluster.FirstAdvertisedAt, _now)</span>
                             </div>
-                            @if (r.Cluster.Listings.Count > 1 || r.VisaSponsor || r.Signal.Flags.Any(IsWarning))
+                            @{ var applied = _applied.GetValueOrDefault(r.Cluster.Key); }
+                            @if (r.Cluster.Listings.Count > 1 || r.VisaSponsor || applied is not null || r.Signal.Flags.Any(IsWarning))
                             {
                                 <div class="chips role-posters">
                                     @if (r.Cluster.Listings.Count > 1)
                                     {
                                         <span class="chip">@r.Cluster.Listings.Count adverts · @r.Cluster.Posters.Count @(r.Cluster.Posters.Count == 1 ? "advertiser" : "advertisers")</span>
+                                    }
+                                    @if (applied is not null)
+                                    {
+                                        <span class="chip chip--applied">Applied @UiFormat.Ago(applied.Applied.AppliedAt, _now)</span>
+                                        @if (applied.NewAdverts.Count > 0)
+                                        {
+                                            <span class="chip chip--high" title="Same role, newly advertised: no need to apply again">@applied.NewAdverts.Count new @(applied.NewAdverts.Count == 1 ? "advert" : "adverts") since</span>
+                                        }
                                     }
                                     @if (r.VisaSponsor)
                                     {
@@ -236,6 +250,10 @@
     private bool _liveOnly = true;
     private bool _sponsorsOnly;
     private string _mode = "", _terms = "";
+    private bool _hideApplied;
+
+    /// <summary>Applications saved in this browser, matched to roles by key. Empty until the page is interactive.</summary>
+    private Dictionary<string, AppliedMatch> _applied = [];
 
     // The filtered list is worked out once per change, not on every render, and long lists
     // are shown a page at a time so a keystroke never re-renders hundreds of cards.
@@ -270,6 +288,19 @@
             .ThenByDescending(r => r.Signal.Flags.Count)
             .FirstOrDefault();
         ApplyFilters();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _snapshot is null) return;
+        await Applied.LoadAsync();
+        if (Applied.Items.Count == 0) return;
+        _applied = _snapshot.Roles
+            .Select(r => (r.Cluster.Key, Match: Applied.Match(r.Cluster)))
+            .Where(x => x.Match is not null)
+            .ToDictionary(x => x.Key, x => x.Match!);
+        ApplyFilters();
+        StateHasChanged();
     }
 
     /// <summary>Filters once typing pauses for 250 ms instead of on every keystroke.</summary>
@@ -307,6 +338,7 @@
         var roles = _snapshot!.RolesIn(_category);
         if (_liveOnly) roles = roles.Where(r => Snapshots.IsLive(r.Cluster));
         if (_sponsorsOnly) roles = roles.Where(r => r.VisaSponsor);
+        if (_hideApplied) roles = roles.Where(r => !_applied.ContainsKey(r.Cluster.Key));
         if (Enum.TryParse<WorkMode>(_mode, out var mode)) roles = roles.Where(r => r.Cluster.Arrangement.Mode == mode);
         roles = _terms switch
         {

@@ -1,0 +1,46 @@
+namespace RoleRadar.Core;
+
+/// <summary>
+/// A role the user marked as applied. Kept only in their own browser, never on the server.
+/// <paramref name="Adverts"/> holds the source keys of every advert the role had when they applied,
+/// so adverts that join it later can be told apart.
+/// </summary>
+public sealed record AppliedRole(string Key, string Title, IReadOnlyList<string> Adverts, string? Via, DateTimeOffset AppliedAt);
+
+/// <summary>An application matched to a role, with the adverts for that role that appeared after it.</summary>
+public sealed record AppliedMatch(AppliedRole Applied, IReadOnlyList<JobListing> NewAdverts)
+{
+    /// <summary>Advertisers behind the new adverts, one name each.</summary>
+    public IReadOnlyList<string> NewAdvertisers =>
+        NewAdverts.Where(l => l.Company.Length > 0).DistinctBy(l => Text.PosterKey(l.Company)).Select(l => l.Company).ToList();
+}
+
+public static class Applications
+{
+    /// <summary>Recording an application: the role's key and title, every advert it has now, and who it went through.</summary>
+    public static AppliedRole Record(RoleCluster role, string? via, DateTimeOffset at) =>
+        new(role.Key, role.Title, AdvertKeys(role), string.IsNullOrWhiteSpace(via) ? null : via.Trim(), at);
+
+    /// <summary>
+    /// The application for this role, if there is one: same role key, or failing that any advert in common.
+    /// Matching on adverts keeps an application attached when a role's key changes, which happens if an
+    /// older advert for the same job is found later and becomes the role's first.
+    /// </summary>
+    public static AppliedMatch? Match(RoleCluster role, IReadOnlyList<AppliedRole> applied)
+    {
+        if (applied.Count == 0) return null;
+        var adverts = AdvertKeys(role).ToHashSet(StringComparer.Ordinal);
+        var match = applied.FirstOrDefault(a => a.Key == role.Key) ?? applied.FirstOrDefault(a => a.Adverts.Any(adverts.Contains));
+        if (match is null) return null;
+        var known = match.Adverts.ToHashSet(StringComparer.Ordinal);
+        var fresh = role.Listings.DistinctBy(l => l.SourceKey).Where(l => !known.Contains(l.SourceKey))
+            .OrderBy(l => l.AdvertisedFrom).ToList();
+        return new AppliedMatch(match, fresh);
+    }
+
+    /// <summary>The application with the role's current adverts marked as seen, so the "new adverts" warning clears.</summary>
+    public static AppliedRole Acknowledge(AppliedRole applied, RoleCluster role) =>
+        applied with { Adverts = applied.Adverts.Union(AdvertKeys(role), StringComparer.Ordinal).ToList() };
+
+    private static List<string> AdvertKeys(RoleCluster role) => role.Listings.Select(l => l.SourceKey).Distinct(StringComparer.Ordinal).ToList();
+}

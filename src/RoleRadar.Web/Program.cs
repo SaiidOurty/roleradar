@@ -13,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddRoleRadar(builder.Configuration);
 builder.Services.AddHealthChecks();
+builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
 builder.Services.AddOpenApi();
 // Keys live in the database so antiforgery tokens and Blazor circuits survive redeploys.
 builder.Services.AddDataProtection()

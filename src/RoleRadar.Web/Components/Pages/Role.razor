@@ -52,6 +52,8 @@ else
     </PageHero>
 
     <div class="wrap section--tight">
+        <AppliedPanel Role="c" />
+
         <section class="card category-card" aria-labelledby="category-title">
             <h2 id="category-title">@CategoryNav.NameOf(c.Category)</h2>
             @if (_role.Stack is { Count: > 0 } stack)
