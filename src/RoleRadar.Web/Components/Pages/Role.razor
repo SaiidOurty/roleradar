@@ -71,12 +71,7 @@ else
         <div class="grid-2">
             <section class="card">
                 <h2>Why this score</h2>
-                <ul class="flags">
-                    @foreach (var f in _role.Signal.Flags)
-                    {
-                        <li class="@UiFormat.SeverityClass(f.Severity)">@f.Message</li>
-                    }
-                </ul>
+                <ScoreBreakdown Signal="_role.Signal" />
             </section>
 
             <section class="card">

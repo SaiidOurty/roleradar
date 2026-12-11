@@ -57,13 +57,16 @@ public static partial class ScamDetector
             "Uses pressure language (\"act now\", \"limited spaces\")."),
     ];
 
+    /// <summary>Points a scam sign takes off the score: enough for one high-risk sign to sink a role on its own.</summary>
+    public static int Penalty(FlagSeverity severity) => severity switch { FlagSeverity.High => 40, FlagSeverity.Warning => 15, _ => 5 };
+
     public static IReadOnlyList<SignalFlag> Check(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return [];
         var lower = text.ToLowerInvariant();
         return Rules
             .Where(r => r.Pattern.IsMatch(lower))
-            .Select(r => new SignalFlag(r.Code, r.Severity, r.Message))
+            .Select(r => new SignalFlag(r.Code, r.Severity, r.Message, -Penalty(r.Severity)))
             .ToList();
     }
 

@@ -63,7 +63,8 @@ public sealed record SalaryEstimate(decimal P25, decimal Median, decimal P75, in
 
 public enum FlagSeverity { Positive, Info, Warning, High }
 
-public sealed record SignalFlag(string Code, FlagSeverity Severity, string Message);
+/// <param name="Points">What this signal added to (positive) or took off (negative) the baseline score; 0 for information only.</param>
+public sealed record SignalFlag(string Code, FlagSeverity Severity, string Message, int Points = 0);
 
 public enum Verdict { LikelyReal, MixedSignals, TreatWithCaution }
 
@@ -78,4 +79,8 @@ public static class VerdictText
     };
 }
 
-public sealed record RoleSignal(int Score, Verdict Verdict, IReadOnlyList<SignalFlag> Flags);
+public sealed record RoleSignal(int Score, Verdict Verdict, IReadOnlyList<SignalFlag> Flags)
+{
+    /// <summary>The baseline plus every flag's points, before the score is held between 0 and 100.</summary>
+    public int Unclamped => SignalScorer.Baseline + Flags.Sum(f => f.Points);
+}
