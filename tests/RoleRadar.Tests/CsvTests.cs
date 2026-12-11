@@ -1,0 +1,43 @@
+using RoleRadar.Core;
+using RoleRadar.Web.Components.Shared;
+using static RoleRadar.Tests.TestData;
+
+namespace RoleRadar.Tests;
+
+public class CsvTests
+{
+    private static string[] Lines(string csv) => csv.TrimStart('\uFEFF').Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+
+    [Fact]
+    public void Cells_with_commas_quotes_or_line_breaks_are_quoted()
+    {
+        var csv = Csv.Write([["plain", "a, b", "say \"hi\"", "two\nlines", null]]);
+
+        Assert.StartsWith("\uFEFF", csv);                       // so Excel reads £ as UTF-8
+        Assert.Equal("plain,\"a, b\",\"say \"\"hi\"\"\",\"two\nlines\",\r\n", csv[1..]);
+    }
+
+    [Theory]
+    [InlineData("=HYPERLINK(\"http://evil\")")]
+    [InlineData("+44 20 7946 0000")]
+    [InlineData("-1+1")]
+    [InlineData("@SUM(A1)")]
+    public void Text_a_spreadsheet_would_run_as_a_formula_is_defused(string cell) =>
+        Assert.StartsWith("'", Lines(Csv.Write([[cell]]))[0].TrimStart('"'));
+
+    [Fact]
+    public void The_applications_spreadsheet_has_a_row_per_application_with_its_status_and_link()
+    {
+        var listing = Listing(company: "Hays", location: "Leeds");
+        var snapshot = MarketAnalyzer.Analyze([listing], Now);
+        var role = Assert.Single(snapshot.Roles);
+        var applied = Applications.Record(role.Cluster, "Hays", Now.AddDays(-2));
+        var gone = new AppliedRole("gone", "Old Role", ["reed:none"], null, Now.AddDays(-30));
+
+        var lines = Lines(AppliedRow.ToCsv([AppliedRow.For(applied, snapshot), AppliedRow.For(gone, snapshot)], Now, new Uri("https://roleradar.example/")));
+
+        Assert.Equal("Role,Location,Applied,Through,Status,Link", lines[0]);
+        Assert.Equal($"Senior .NET Developer,Leeds,{Now.AddDays(-2):yyyy-MM-dd},Hays,Still advertised,https://roleradar.example/roles/{Uri.EscapeDataString(role.Cluster.Key)}", lines[1]);
+        Assert.Equal($"Old Role,,{Now.AddDays(-30):yyyy-MM-dd},Not noted,No longer tracked,", lines[2]);
+    }
+}

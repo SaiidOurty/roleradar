@@ -3,6 +3,8 @@
 @inject MarketSnapshotService Snapshots
 @inject AppliedStore Applied
 @inject TimeProvider Clock
+@inject FileDownload Download
+@inject NavigationManager Navigation
 
 <PageTitle>Your applications · Role Radar</PageTitle>
 
@@ -38,7 +40,11 @@ else
         </div>
     }
     <section class="card">
-        <h2>@UiFormat.Count(_rows.Count, "application")</h2>
+        <div class="section-head">
+            <h2>@UiFormat.Count(_rows.Count, "application")</h2>
+            <button type="button" class="btn btn--small btn--ghost" @onclick="DownloadCsvAsync">Download as spreadsheet</button>
+        </div>
+        @if (_csvFailed) { <p class="warn-text small" role="status">Your browser blocked the download. Try again, or allow downloads from this site.</p> }
         <div class="table-wrap">
             <table class="report">
                 <thead><tr><th>Role</th><th>Applied</th><th>Through</th><th>Now</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
@@ -58,16 +64,8 @@ else
                                 }
                             </td>
                             <td>@row.Applied.AppliedAt.ToString("d MMM yyyy")</td>
-                            <td>@(row.Applied.Via ?? "Not noted")</td>
-                            <td>
-                                @if (row.Role is null) { <span class="muted">No longer tracked</span> }
-                                else if (row.Match?.NewAdverts.Count > 0)
-                                {
-                                    <span class="chip chip--high">@row.Match.NewAdverts.Count new @UiFormat.Plural(row.Match.NewAdverts.Count, "advert"): @string.Join(", ", row.Match.NewAdvertisers)</span>
-                                }
-                                else if (row.Live) { <span>Still advertised</span> }
-                                else { <span class="muted">Last seen @UiFormat.Ago(row.Role.Cluster.LastSeenAt, _now)</span> }
-                            </td>
+                            <td>@row.Via</td>
+                            <td><span class="@StatusClass(row.Status)">@row.StatusText(_now)</span></td>
                             <td><button type="button" class="btn btn--small btn--ghost" @onclick="() => RemoveAsync(row.Applied)">Remove</button></td>
                         </tr>
                     }
@@ -87,10 +85,9 @@ else
 </div>
 
 @code {
-    private sealed record Row(AppliedRole Applied, RoleView? Role, AppliedMatch? Match, bool Live);
-
     private bool _loaded;
-    private List<Row> _rows = [];
+    private List<AppliedRow> _rows = [];
+    private bool _csvFailed;
     private DateTimeOffset _now;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -107,13 +104,22 @@ else
         _now = Clock.GetUtcNow();
         var snapshot = await Snapshots.GetAsync();
         _rows = Applied.Items
-            .Select(a =>
-            {
-                var role = Applications.FindRole(snapshot.Roles, a);
-                return new Row(a, role, role is null ? null : Applications.Match(role.Cluster, [a]), role is not null && snapshot.IsLive(role.Cluster));
-            })
+            .Select(a => AppliedRow.For(a, snapshot))
             .OrderByDescending(r => r.Match?.NewAdverts.Count > 0).ThenByDescending(r => r.Applied.AppliedAt)
             .ToList();
+    }
+
+    private static string StatusClass(AppliedStatus status) => status switch
+    {
+        AppliedStatus.NewAdverts => "chip chip--high",
+        AppliedStatus.StillAdvertised => "",
+        _ => "muted",
+    };
+
+    private async Task DownloadCsvAsync()
+    {
+        var csv = AppliedRow.ToCsv(_rows, _now, new Uri(Navigation.BaseUri));
+        _csvFailed = !await Download.SaveAsync($"roleradar-applications-{_now:yyyy-MM-dd}.csv", csv, FileDownload.Csv);
     }
 
     private async Task RemoveAsync(AppliedRole applied)
