@@ -59,6 +59,15 @@ public sealed class RoleCluster
     public DateTimeOffset FirstAdvertisedAt => Listings.Min(l => l.AdvertisedFrom);
     public DateTimeOffset LastSeenAt => Listings.Max(l => l.LastSeenAt);
 
+    /// <summary>
+    /// Applications through the job board across this role's adverts, and when the oldest of those counts was taken;
+    /// null when no advert has a count. A sum, so someone who applied to two adverts is counted twice.
+    /// </summary>
+    public (int Total, DateTimeOffset AsOf)? Applications =>
+        Listings.DistinctBy(l => l.SourceKey).Where(l => l.ApplicationCount is not null && l.DetailsReadAt is not null).ToList() is { Count: > 0 } counted
+            ? (counted.Sum(l => l.ApplicationCount!.Value), counted.Min(l => l.DetailsReadAt!.Value))
+            : null;
+
     /// <summary>Remote, hybrid or office working, and contract terms, as most of its adverts state them.</summary>
     public WorkArrangement Arrangement => _arrangement ??= WorkArrangements.ForRole(this);
 

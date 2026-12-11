@@ -182,3 +182,72 @@ public class MigrationTests
         Assert.False(db.Database.HasPendingModelChanges());
     }
 }
+
+public class ApplicationCountTests : IDisposable
+{
+    private readonly TestDb _db = new();
+    public void Dispose() => _db.Dispose();
+
+    [Theory]
+    [InlineData("""{"jobId":1,"jobTitle":"Dev","jobDescription":"Role","applicationCount":42}""", 42)]
+    [InlineData("""{"jobId":1,"jobTitle":"Dev","jobDescription":"Role","applicationCount":0}""", 0)]
+    [InlineData("""{"jobId":1,"jobTitle":"Dev","jobDescription":"Role"}""", null)]
+    public void Reads_the_applications_count(string json, int? expected) =>
+        Assert.Equal(expected, ReedJobSource.ParseDetails(JsonDocument.Parse(json).RootElement)!.Applications);
+
+    [Fact]
+    public void A_role_adds_up_its_adverts_counts_once_each()
+    {
+        var a = Listing(externalId: "a");
+        var b = Listing(externalId: "b", company: "Bluefin Recruitment");
+        var c = Listing(externalId: "c", company: "Hays");
+        AdvertText.Apply(a, new AdvertDetails(null, null, null, null, "", 30), Now.AddDays(-2));
+        AdvertText.Apply(b, new AdvertDetails(null, null, null, null, "", 12), Now);
+
+        var applications = Cluster(a, b, c).Applications;
+
+        Assert.Equal(42, applications?.Total);
+        Assert.Equal(Now.AddDays(-2), applications?.AsOf);
+        Assert.Null(Cluster(c).Applications);
+    }
+
+    [Fact]
+    public async Task Unread_adverts_come_first_then_counts_over_a_week_old_are_refreshed()
+    {
+        var fresh = Listing(externalId: "1");
+        fresh.DetailsReadAt = Now.AddDays(-2);
+        var stale = Listing(externalId: "2");
+        stale.DetailsReadAt = Now.AddDays(-9);
+        var unread = Listing(externalId: "3");
+        _db.Context.Listings.AddRange(fresh, stale, unread);
+        await _db.Context.SaveChangesAsync();
+        var paths = new List<string>();
+        var board = new Board(r =>
+        {
+            paths.Add(r.RequestUri!.AbsolutePath);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("""{"jobId":1,"jobTitle":"Dev","jobDescription":"Role","applicationCount":7}""") };
+        });
+
+        Assert.Equal(2, await Service(board).RunAsync());
+
+        Assert.Equal(["/api/1.0/jobs/3", "/api/1.0/jobs/2"], paths);
+        var stored = await _db.NewContext().Listings.SingleAsync(l => l.ExternalId == "2");
+        Assert.Equal(7, stored.ApplicationCount);
+        Assert.Equal(Now, stored.DetailsReadAt);
+    }
+
+    private sealed class Board(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(respond(request));
+    }
+
+    private AdvertDetailService Service(Board board)
+    {
+        var options = Options.Create(new ReedOptions { ApiKey = "test-key" });
+        var reed = new ReedJobSource(new HttpClient(board), options, NullLogger<ReedJobSource>.Instance);
+        return new AdvertDetailService(_db.Context, reed, options, Options.Create(new RoleRadarOptions()), new FixedClock(Now),
+            NullLogger<AdvertDetailService>.Instance);
+    }
+}

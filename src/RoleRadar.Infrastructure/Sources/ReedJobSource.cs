@@ -14,6 +14,9 @@ public sealed class ReedOptions
 
     /// <summary>Most details calls per poll: one per new advert, so the first polls work through the backlog.</summary>
     public int MaxDetailsPerRun { get; set; } = 300;
+
+    /// <summary>Live adverts are read again after this many days, to keep their applications count current.</summary>
+    public int RefreshDetailsAfterDays { get; set; } = 7;
 }
 
 /// <summary>
@@ -91,7 +94,8 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
             ContractType: Label(j.Str("contractType")),
             ExpiresAt: j.UkDate("expirationDate"),
             ApplyUrl: SourceText.SafeUrl(j.Str("externalUrl")) is { Length: > 0 } url ? url : null,
-            FullText: text);
+            FullText: text,
+            Applications: j.Int("applicationCount"));
     }
 
     private static string? Label(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();

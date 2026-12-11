@@ -8,7 +8,8 @@ using Microsoft.Extensions.Options;
 namespace RoleRadar.Infrastructure.Ingestion;
 
 /// <summary>
-/// Reads Reed's details for adverts not yet read, newest live adverts first, a capped number per poll.
+/// Reads Reed's details for live adverts not yet read (newest first), then for those last read over a week ago so their
+/// applications count stays current; a capped number per poll.
 /// Only what the details say is kept (pay period, contract type, expiry, apply link, signal codes), never the full text.
 /// </summary>
 public sealed class AdvertDetailService(
@@ -25,9 +26,12 @@ public sealed class AdvertDetailService(
         if (!reed.IsConfigured || options.Value.MaxDetailsPerRun <= 0) return 0;
         var now = clock.GetUtcNow();
         var liveFrom = now.AddDays(-radar.Value.LiveWindowDays);
+        var staleBefore = now.AddDays(-options.Value.RefreshDetailsAfterDays);
         var due = await db.Listings
-            .Where(l => l.Source == JobSource.Reed && l.DetailsReadAt == null && l.LastSeenAt >= liveFrom)
-            .OrderByDescending(l => l.FirstSeenAt)
+            .Where(l => l.Source == JobSource.Reed && l.LastSeenAt >= liveFrom && (l.DetailsReadAt == null || l.DetailsReadAt < staleBefore))
+            .OrderBy(l => l.DetailsReadAt != null)
+            .ThenBy(l => l.DetailsReadAt)
+            .ThenByDescending(l => l.FirstSeenAt)
             .Take(options.Value.MaxDetailsPerRun)
             .ToListAsync(ct);
 

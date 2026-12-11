@@ -58,6 +58,12 @@ public sealed class JobListing
     /// <summary>Where applying actually happens when it's off the job board: often the real employer's careers site.</summary>
     public string? ApplyUrl { get; set; }
 
+    /// <summary>
+    /// Applications made through the job board, as of <see cref="DetailsReadAt"/>. Applications on an employer's own
+    /// site aren't counted, and one person may apply to several adverts for the same role.
+    /// </summary>
+    public int? ApplicationCount { get; set; }
+
     /// <summary>Signal codes read from the full advert text (see <see cref="AdvertText"/>); the text itself is not kept.</summary>
     public string? TextSignals { get; set; }
 
