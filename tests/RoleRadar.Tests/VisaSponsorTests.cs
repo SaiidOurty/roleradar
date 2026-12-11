@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using RoleRadar.Core;
+using RoleRadar.Web.Api.Contracts;
 using RoleRadar.Infrastructure.Companies;
 using RoleRadar.Infrastructure.Data;
 using static RoleRadar.Tests.TestData;

@@ -2,10 +2,15 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Ingestion;
+using RoleRadar.Web.Api.Contracts;
 
 namespace RoleRadar.Web;
 
-/// <summary>The public JSON API under /api and the RSS feed. Both are rate limited and cached for 60 seconds.</summary>
+/// <summary>
+/// The public JSON API under /api and the RSS feed. Both are rate limited and cached for 60 seconds.
+/// Endpoints only check input, call a service and map the result to a type in <see cref="Api.Contracts"/>: nothing internal
+/// (a database entity or an analysis model) is returned as it is, so the API changes only when a contract does.
+/// </summary>
 public static class ApiEndpoints
 {
     public static void MapRoleRadarApi(this WebApplication app)
@@ -13,11 +18,11 @@ public static class ApiEndpoints
         var api = app.MapGroup("/api").RequireRateLimiting("api").CacheOutput("api").WithTags("RoleRadar");
         // Every endpoint takes an optional category key (see /api/categories); leave it out for all of UK tech.
 
-        api.MapGet("/categories", () => Categories.All.Select(c => new { c.Key, c.Name, c.Searches }))
+        api.MapGet("/categories", () => Categories.All.Select(CategoryDto.From).ToList())
             .WithSummary("The job categories Role Radar tracks, with the job-board searches behind each.");
 
         api.MapGet("/stats", async (MarketSnapshotService s, string? category, CancellationToken ct) =>
-                UnknownCategory(category) ? BadCategory() : Results.Ok((await s.GetAsync(ct)).StatsFor(Categories.Find(category)?.Key)))
+                UnknownCategory(category) ? BadCategory() : Results.Ok(MarketStatsDto.From((await s.GetAsync(ct)).StatsFor(Categories.Find(category)?.Key))))
             .WithSummary("Market numbers, for all of UK tech or one category: adverts, distinct roles, duplicate, agency and hidden-salary shares.");
 
         api.MapGet("/roles", async (MarketSnapshotService s, [AsParameters] RoleFilter filter, CancellationToken ct) =>
@@ -30,7 +35,7 @@ public static class ApiEndpoints
             .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100), a title search (q), sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false, ir35=outside|inside and verdict=likelyreal|mixedsignals|treatwithcaution.");
 
         api.MapGet("/history", async (MarketHistoryService h, int? days, string? category, CancellationToken ct) =>
-                UnknownCategory(category) ? BadCategory() : Results.Ok(await h.GetAsync(days ?? 90, Categories.Find(category)?.Key, ct)))
+                UnknownCategory(category) ? BadCategory() : Results.Ok((await h.GetAsync(days ?? 90, Categories.Find(category)?.Key, ct)).Select(MarketDayDto.From).ToList()))
             .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts.");
 
         // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
