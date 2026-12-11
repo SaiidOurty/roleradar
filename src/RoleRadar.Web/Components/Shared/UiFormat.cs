@@ -8,7 +8,7 @@ public static class UiFormat
     private static readonly CultureInfo Gb = CultureInfo.GetCultureInfo("en-GB");
 
     public static string Money(decimal value) =>
-        value >= 1000 ? $"£{Math.Round(value / 1000m, value % 1000 == 0 ? 0 : 1).ToString(Gb)}k" : $"£{value:N0}";
+        value >= 1000 ? $"£{Math.Round(value / 1000m, 1).ToString("0.#", Gb)}k" : $"£{value:N0}";
 
     /// <summary>
     /// A pay difference with its sign, always in thousands to the nearest £100 so a column of them reads alike:
