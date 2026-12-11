@@ -109,7 +109,7 @@ public static partial class Insights
 
     /// <summary>Pay by town for towns with at least <paramref name="minRoles"/> salaried roles. Remote is its own place.</summary>
     public static IReadOnlyList<SalaryBucket> SalaryByPlace(IReadOnlyList<RoleView> roles, int minRoles = 3) =>
-        Buckets(roles, r => r.Cluster.Locations.Count > 2 ? null : r.Cluster.Location.Trim() is { Length: > 0 } place ? place : null, minRoles)
+        Buckets(roles, r => r.Cluster.Locations.Count > 2 ? null : r.Cluster.Locations.FirstOrDefault(), minRoles)
             .OrderByDescending(b => b.Roles).ThenByDescending(b => b.Median).ToList();
 
     public static IReadOnlyList<MonthlySalary> SalaryByMonth(IReadOnlyList<RoleView> roles) =>

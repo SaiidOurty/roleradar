@@ -49,10 +49,11 @@ public sealed class RoleCluster
     public bool HasDirectEmployer =>Listings.Any(l => l.PosterType == PosterType.DirectEmployer);
 
     /// <summary>Distinct places this role is advertised under, representative's first.</summary>
+    // One name per town or city, so "London" and "London, UK" are one place, not a job spread across two.
     public IReadOnlyList<string> Locations => _locations ??=
-        Listings.Select(l => l.Location.Trim()).Where(l => l.Length > 0)
-                .Prepend(Representative.Location.Trim()).Where(l => l.Length > 0)
-                .DistinctBy(l => Text.Canonicalise(l)).ToList();
+        Listings.Select(l => l.Location).Prepend(Representative.Location)
+                .Select(UkPlace.Name).OfType<string>()
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     public DateTimeOffset FirstSeenAt => Listings.Min(l => l.FirstSeenAt);
     public DateTimeOffset LastSeenAt => Listings.Max(l => l.LastSeenAt);
 
