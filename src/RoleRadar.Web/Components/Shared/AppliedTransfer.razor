@@ -1,0 +1,76 @@
+@* Moves the applications list between browsers as a file: download it here, import it there. Nothing goes to the server. *@
+@inject AppliedStore Applied
+@inject TimeProvider Clock
+
+<div class="applied-transfer">
+    <div class="actions">
+        @if (Applied.Items.Count > 0)
+        {
+            <button type="button" class="btn btn--small btn--ghost" @onclick="ExportAsync">Download my list</button>
+        }
+        <label class="btn btn--small btn--ghost file-button">
+            Import a list
+            <InputFile class="visually-hidden" accept=".json,application/json" OnChange="ImportAsync" />
+        </label>
+    </div>
+    <p class="muted small">To use your list on another device or browser, download it here and import the file there. Importing adds to the list already saved; nothing is removed.</p>
+    @if (_message is not null)
+    {
+        <p class="small @(_failed ? "warn-text" : "")" role="status">@_message</p>
+    }
+</div>
+
+@code {
+    /// <summary>Called after an import changed the list, so the page can redraw it.</summary>
+    [Parameter] public EventCallback OnImported { get; set; }
+
+    private string? _message;
+    private bool _failed;
+
+    private async Task ExportAsync()
+    {
+        var ok = await Applied.ExportAsync(Clock.GetUtcNow());
+        Show(ok ? null : "Your browser blocked the download. Try again, or allow downloads from this site.", failed: !ok);
+    }
+
+    private async Task ImportAsync(InputFileChangeEventArgs e)
+    {
+        if (e.File.Size > AppliedListFile.MaxBytes)
+        {
+            Show("That file is too big to be a Role Radar list.", failed: true);
+            return;
+        }
+
+        string json;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(AppliedListFile.MaxBytes);
+            using var reader = new StreamReader(stream);
+            json = await reader.ReadToEndAsync();
+        }
+        catch (IOException)
+        {
+            Show("That file couldn't be read. Try choosing it again.", failed: true);
+            return;
+        }
+
+        var (result, error) = await Applied.ImportAsync(json);
+        if (result is null)
+        {
+            Show(error, failed: true);
+            return;
+        }
+        Show(result.Added + result.Updated == 0
+            ? "Everything in that file was already on your list."
+            : $"Imported: {result.Added} added, {result.Updated} updated."
+              + (Applied.CanSave ? "" : " This browser blocked saving, so the list will be lost when you leave."),
+            failed: false);
+        await OnImported.InvokeAsync();
+    }
+
+    private void Show(string? message, bool failed)
+    {
+        _message = message;
+        _failed = failed;
+    }
+}

@@ -1,0 +1,64 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace RoleRadar.Core;
+
+/// <summary>What an import found: the applications, or why the file can't be used.</summary>
+public sealed record AppliedListRead(IReadOnlyList<AppliedRole> Applications, string? Error)
+{
+    public static AppliedListRead Failed(string error) => new([], error);
+}
+
+/// <summary>
+/// The file a visitor downloads to move their applications to another browser, and reads back there.
+/// An imported file is untrusted: anyone can edit it, so it is size-limited and every field is checked.
+/// </summary>
+public static class AppliedListFile
+{
+    public const string Format = "roleradar.applied";
+    public const int Version = 1;
+
+    /// <summary>Largest file accepted, in bytes: thousands of applications fit well inside it.</summary>
+    public const int MaxBytes = 1_000_000;
+
+    public const int MaxApplications = 2_000;
+    private const int MaxAdverts = 200, MaxKeyLength = 200, MaxTitleLength = 300, MaxViaLength = 200;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    private sealed record FileBody(string? Format, int Version, DateTimeOffset ExportedAt, List<AppliedRole?>? Applications);
+
+    public static string Serialize(IReadOnlyList<AppliedRole> applications, DateTimeOffset now) =>
+        JsonSerializer.Serialize(new FileBody(Format, Version, now, applications.Cast<AppliedRole?>().ToList()), Json);
+
+    /// <summary>
+    /// Reads an exported file. Entries with a missing key or title are skipped rather than failing the whole file;
+    /// over-long text is cut to length. Anything that isn't a Role Radar export is refused.
+    /// </summary>
+    public static AppliedListRead Parse(string json)
+    {
+        FileBody? body;
+        try { body = JsonSerializer.Deserialize<FileBody>(json, Json); }
+        catch (JsonException) { return AppliedListRead.Failed("That file isn't a Role Radar applications list."); }
+
+        if (body is null || body.Format != Format || body.Applications is null)
+            return AppliedListRead.Failed("That file isn't a Role Radar applications list.");
+        if (body.Version > Version)
+            return AppliedListRead.Failed("That list was saved by a newer version of Role Radar. Reload the page and try again.");
+        if (body.Applications.Count > MaxApplications)
+            return AppliedListRead.Failed($"That list has more than {MaxApplications:N0} applications, which is more than Role Radar can import.");
+
+        var applications = body.Applications
+            .Where(a => a is not null && !string.IsNullOrWhiteSpace(a.Key) && !string.IsNullOrWhiteSpace(a.Title))
+            .Select(a => new AppliedRole(
+                Cut(a!.Key, MaxKeyLength),
+                Cut(a.Title, MaxTitleLength),
+                (a.Adverts ?? []).Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => Cut(k, MaxKeyLength)).Distinct(StringComparer.Ordinal).Take(MaxAdverts).ToList(),
+                string.IsNullOrWhiteSpace(a.Via) ? null : Cut(a.Via.Trim(), MaxViaLength),
+                a.AppliedAt))
+            .ToList();
+        return new AppliedListRead(applications, null);
+    }
+
+    private static string Cut(string text, int max) => text.Length <= max ? text : text[..max];
+}
