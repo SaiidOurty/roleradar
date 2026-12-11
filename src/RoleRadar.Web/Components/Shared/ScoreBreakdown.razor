@@ -1,0 +1,25 @@
+@* How a role's score was worked out: the starting point, each signal with the points it added or took off, and the total. *@
+
+<ul class="flags score-breakdown">
+    <li class="info"><span class="points">@SignalScorer.Baseline</span> Every role starts here.</li>
+    @foreach (var f in Signal.Flags)
+    {
+        <li class="@UiFormat.SeverityClass(f.Severity)">
+            <span class="points" aria-label="@PointsLabel(f.Points)">@UiFormat.Points(f.Points)</span> @f.Message
+        </li>
+    }
+</ul>
+<p class="score-total">
+    <strong>Score: @Signal.Score</strong>
+    @if (Signal.Unclamped != Signal.Score)
+    {
+        <span class="muted small"> (the signals add up to @Signal.Unclamped; scores are kept between 0 and 100)</span>
+    }
+</p>
+
+@code {
+    [Parameter, EditorRequired] public RoleSignal Signal { get; set; } = default!;
+
+    private static string PointsLabel(int points) =>
+        points == 0 ? "No effect on the score" : $"{Math.Abs(points)} points {(points > 0 ? "added" : "taken off")}";
+}

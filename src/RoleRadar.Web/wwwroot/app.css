@@ -423,3 +423,7 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .report th.sortable a:hover { text-decoration: underline; }
 .report th[aria-sort] a { color: var(--ink); }
 .sort a.current { background: var(--ink); color: var(--card); box-shadow: none; }
+
+/* Score breakdown: each signal's points in a fixed-width column so they line up. */
+.score-breakdown .points { flex: 0 0 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.score-total { margin-top: var(--space-s); }

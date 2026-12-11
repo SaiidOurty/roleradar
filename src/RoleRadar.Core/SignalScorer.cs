@@ -2,8 +2,8 @@ namespace RoleRadar.Core;
 
 /// <summary>
 /// Turns what we know about a role into a 0-100 "signal" score: how likely the
-/// advert is a real, open role worth applying to. Every point deducted comes with
-/// a human-readable flag so the score is never a black box.
+/// advert is a real, open role worth applying to. Every point added or deducted comes with
+/// a human-readable flag carrying those points, so the score is never a black box.
 /// </summary>
 public static class SignalScorer
 {
@@ -15,90 +15,57 @@ public static class SignalScorer
     public static RoleSignal Score(RoleCluster cluster, DateTimeOffset now, Func<string, CompanyRecord?>? companies = null)
     {
         var flags = new List<SignalFlag>();
-        var score = Baseline;
+        void Add(string code, FlagSeverity severity, int points, string message) => flags.Add(new(code, severity, message, points));
 
         if (cluster.HasDirectEmployer)
-        {
-            score += 10;
-            flags.Add(new("direct-employer", FlagSeverity.Positive,
-                "Advertised directly by the employer."));
-        }
+            Add("direct-employer", FlagSeverity.Positive, +10, "Advertised directly by the employer.");
         else if (cluster.AgencyPosterCount > 0)
-        {
-            score -= 10;
-            flags.Add(new("agency-only", FlagSeverity.Info,
-                "Only advertised by agencies, so the end client isn't named."));
-        }
+            Add("agency-only", FlagSeverity.Info, -10, "Only advertised by agencies, so the end client isn't named.");
 
         if (cluster.AgencyPosterCount >= 2)
         {
-            score -= Math.Min(15, 5 * (cluster.AgencyPosterCount - 1));
-            flags.Add(new("multi-agency", FlagSeverity.Warning,
+            Add("multi-agency", FlagSeverity.Warning, -Math.Min(15, 5 * (cluster.AgencyPosterCount - 1)),
                 $"The same role is advertised by {cluster.AgencyPosterCount} different agencies. " +
                 (cluster.HasDirectEmployer
                     ? "The employer also advertises it directly, so apply to them."
-                    : "Apply once, through one of them, or you may be put forward twice.")));
+                    : "Apply once, through one of them, or you may be put forward twice."));
         }
 
         var places = cluster.Locations;
         if (places.Count >= 2)
         {
             var shown = string.Join(", ", places.Take(4)) + (places.Count > 4 ? $" and {places.Count - 4} more" : "");
-            flags.Add(new("multi-location", FlagSeverity.Info,
+            Add("multi-location", FlagSeverity.Info, 0,
                 $"The same advert is listed under {places.Count} locations ({shown}). It's one job, often remote or hybrid, " +
-                "spread across towns to appear in more searches."));
+                "spread across towns to appear in more searches.");
         }
 
         var reposts = cluster.RepostCount;
         if (reposts > 0)
         {
-            score -= Math.Min(35, 15 * reposts);
-            flags.Add(new("reposted", reposts >= 2 ? FlagSeverity.High : FlagSeverity.Warning,
+            Add("reposted", reposts >= 2 ? FlagSeverity.High : FlagSeverity.Warning, -Math.Min(35, 15 * reposts),
                 reposts == 1
                     ? "Re-posted once as a new advert, which resets its 'posted' date."
-                    : $"Re-posted {reposts} times as new adverts, a common ghost-job pattern."));
+                    : $"Re-posted {reposts} times as new adverts, a common ghost-job pattern.");
         }
 
         var ageDays = (now - cluster.FirstAdvertisedAt).TotalDays;
         if (ageDays > StaleAfterDays)
-        {
-            score -= 20;
-            flags.Add(new("long-running", FlagSeverity.Warning,
-                $"First advertised {(int)ageDays} days ago and still advertised."));
-        }
+            Add("long-running", FlagSeverity.Warning, -20, $"First advertised {(int)ageDays} days ago and still advertised.");
         else if (ageDays <= FreshWithinDays)
-        {
-            score += 5;
-            flags.Add(new("fresh", FlagSeverity.Positive, "First advertised in the last week."));
-        }
+            Add("fresh", FlagSeverity.Positive, +5, "First advertised in the last week.");
 
         if (cluster.DisclosedSalary is null)
-        {
-            score -= 10;
-            flags.Add(new("hidden-salary", FlagSeverity.Info,
-                "No advert for this role states a salary."));
-        }
+            Add("hidden-salary", FlagSeverity.Info, -10, "No advert for this role states a salary.");
 
         if (companies is not null)
-        {
-            foreach (var (flag, penalty) in CompanyChecks.Flags(cluster, companies, now))
-            {
-                score -= penalty;
-                flags.Add(flag);
-            }
-        }
+            flags.AddRange(CompanyChecks.Flags(cluster, companies, now).Select(x => x.Flag with { Points = -x.Penalty }));
 
-        var scamFlags = cluster.Listings
+        flags.AddRange(cluster.Listings
             .SelectMany(l => ScamDetector.Check($"{l.Title}\n{l.Description}"))
-            .DistinctBy(f => f.Code)
-            .ToList();
-        foreach (var f in scamFlags)
-        {
-            score -= f.Severity switch { FlagSeverity.High => 40, FlagSeverity.Warning => 15, _ => 5 };
-            flags.Add(f);
-        }
+            .DistinctBy(f => f.Code));
 
-        score = Math.Clamp(score, 0, 100);
+        var score = Math.Clamp(Baseline + flags.Sum(f => f.Points), 0, 100);
         var verdict = score switch
         {
             >= 70 => Verdict.LikelyReal,

@@ -75,6 +75,9 @@ public static class UiFormat
     public static string BarWidth(double value, double max) =>
         max <= 0 ? "0%" : $"{Math.Round(value / max * 100, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";
 
+    /// <summary>A score change with its sign: "+10", "−15", or "0" for information that doesn't change the score.</summary>
+    public static string Points(int points) => points switch { > 0 => $"+{points}", < 0 => $"−{-points}", _ => "0" };
+
     public static string Percent(double share) => $"{Math.Round(share * 100):0}%";
 
     /// <summary>The word for a count: "role" for one, "roles" otherwise (or the given plural, e.g. "has"/"have").</summary>
