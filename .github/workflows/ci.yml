@@ -54,7 +54,7 @@ jobs:
             if [ "$code" = "$1" ]; then echo "ok   $code $2"; else echo "FAIL $code $2 (expected $1)"; failed=1; fi
           }
           for page in / "/?category=all" "/?category=python" /insights "/insights?category=all" /advertisers \
-                      "/advertisers?category=all&sort=reposts" /applied /check /status /about /api-docs \
+                      "/advertisers?category=all&sort=reposts" "/advertisers?sort=name&dir=desc" "/advertisers?sort=type" /applied /check /status /about /api-docs \
                       /api/stats /api/categories "/api/roles?mode=remote" "/api/history?category=all" "/feed.xml?verdict=likelyreal"; do
             check 200 "$page"
           done

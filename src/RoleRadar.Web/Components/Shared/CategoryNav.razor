@@ -15,8 +15,8 @@
     /// <summary>Page path the links point at, e.g. "/insights".</summary>
     [Parameter, EditorRequired] public string Path { get; set; } = "/";
 
-    /// <summary>Another query value to keep, e.g. ("sort", "reposts"); left out when its value is null.</summary>
-    [Parameter] public (string Name, string? Value) Keep { get; set; } = ("", null);
+    /// <summary>Other query values to keep, e.g. ("sort", "reposts"); each is left out when its value is null.</summary>
+    [Parameter] public (string Name, string? Value)[] Keep { get; set; } = [];
 
     /// <summary>Anchor to jump to, e.g. "roles".</summary>
     [Parameter] public string? Fragment { get; set; }
