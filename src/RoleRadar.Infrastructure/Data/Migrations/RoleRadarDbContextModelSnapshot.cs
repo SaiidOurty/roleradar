@@ -16,7 +16,7 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211030032_AddVisaSponsors";
+    public override string LastMigrationId => "20261211120000_AddAdvertDetails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -97,15 +97,26 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("ApplyUrl")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
                 b.Property<string>("Company")
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<string>("ContractType")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)");
+
+                b.Property<DateTimeOffset?>("DetailsReadAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTimeOffset?>("ExpiresAt")
                     .HasColumnType("timestamp with time zone");
@@ -145,6 +156,10 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(12, 2)
                     .HasColumnType("numeric(12,2)");
 
+                b.Property<string>("SalaryType")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
                 b.Property<string>("SearchCategory")
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)");
@@ -153,6 +168,10 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(16)
                     .HasColumnType("character varying(16)");
+
+                b.Property<string>("TextSignals")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
 
                 b.Property<int>("TimesSeen")
                     .HasColumnType("integer");

@@ -49,6 +49,11 @@ public sealed class IngestionWorker(
         {
             if (await sp.GetRequiredService<Companies.CompanyCheckService>().RunAsync(ct) > 0) await snapshots.RefreshAsync(ct);
         });
+        // Reads each new advert's full details once; the snapshot is rebuilt to use what they say.
+        await StepAsync("Reading advert details", async () =>
+        {
+            if (await sp.GetRequiredService<AdvertDetailService>().RunAsync(ct) > 0) await snapshots.RefreshAsync(ct);
+        });
         // The register is republished most working days; a new edition is read once and the snapshot rebuilt.
         await StepAsync("Reading the visa sponsor register", async () =>
         {
