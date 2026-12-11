@@ -167,6 +167,15 @@ public sealed class IngestionWorker(
             var run = await ingestion.RunAsync(stoppingToken);
             log.LogInformation("Ingestion finished: {Added} new, {Updated} seen again", run.Added, run.Updated);
             await snapshots.RefreshAsync(stoppingToken);
+            try
+            {
+                await scope.ServiceProvider.GetRequiredService<MarketHistoryService>().RecordAsync(stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // History is a nice-to-have: a failure here must not stop the next fetch.
+                log.LogError(ex, "Recording market history failed");
+            }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }

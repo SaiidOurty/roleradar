@@ -16,7 +16,7 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210212324_AddDataProtectionKeys";
+    public override string LastMigrationId => "20261211004337_AddMarketHistory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -126,6 +126,58 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("listings");
+            });
+
+        modelBuilder.Entity("RoleRadar.Core.MarketDay", b =>
+            {
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date");
+
+                b.Property<string>("Category")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<double>("AgencyShare")
+                    .HasColumnType("double precision");
+
+                b.Property<bool>("Backfilled")
+                    .HasColumnType("boolean");
+
+                b.Property<double>("DuplicateShare")
+                    .HasColumnType("double precision");
+
+                b.Property<double>("HiddenSalaryShare")
+                    .HasColumnType("double precision");
+
+                b.Property<int>("LiveAdverts")
+                    .HasColumnType("integer");
+
+                b.Property<int>("LiveRoles")
+                    .HasColumnType("integer");
+
+                b.Property<decimal?>("MedianSalary")
+                    .HasPrecision(12, 2)
+                    .HasColumnType("numeric(12,2)");
+
+                b.Property<int>("MultiAgencyRoles")
+                    .HasColumnType("integer");
+
+                b.Property<int>("NewRoles")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("RepostedRoles")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Skills")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Day", "Category");
+
+                b.ToTable("market_days");
             });
 
         modelBuilder.Entity("RoleRadar.Infrastructure.Data.IngestionRun", b =>

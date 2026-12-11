@@ -69,6 +69,8 @@ api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, C
             .Select(RoleSummary.From).ToList();
     })
     .WithSummary("Live roles, best signal first. Filter by minimum score (0-100) and a title search.");
+api.MapGet("/history", async (MarketHistoryService h, int? days, CancellationToken ct) => await h.GetAsync(days ?? 90, ct))
+    .WithSummary("The market day by day (default last 90 days, at most 366): live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts.");
 
 // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
 app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, int? minScore, string? q, CancellationToken ct) =>

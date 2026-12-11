@@ -39,6 +39,27 @@ else
     </section>
 
     <section class="card">
+        <h2>Market history</h2>
+        @if (_history.Count == 0)
+        {
+            <p class="muted">Ping records one row of market figures a day after fetching adverts. The first one appears after the next fetch.</p>
+        }
+        else
+        {
+            var backfilled = _history.Count(d => d.Backfilled);
+            <p>
+                @_history.Count @(_history.Count == 1 ? "day" : "days") recorded, from @_history[0].Day.ToString("d MMM yyyy")
+                to @_history[^1].Day.ToString("d MMM yyyy").
+                @if (backfilled > 0)
+                {
+                    <span>@backfilled of them were rebuilt from stored adverts, so they only count adverts still held.</span>
+                }
+            </p>
+            <p class="small"><a href="/api/history" data-enhance-nav="false">Download it as JSON</a></p>
+        }
+    </section>
+
+    <section class="card">
         <h2>Recent fetches</h2>
         @if (_runs.Count == 0)
         {
@@ -77,6 +98,7 @@ else
     private MarketSnapshot? _snapshot;
     private List<IngestionRun>? _runs;
     private int _listings, _insights;
+    private List<(DateOnly Day, bool Backfilled)> _history = [];
     private DateTimeOffset _now;
 
     protected override async Task OnInitializedAsync()
@@ -85,6 +107,12 @@ else
         _snapshot = await Snapshots.GetAsync();
         _listings = await Db.Listings.CountAsync();
         _insights = await Db.RoleInsights.CountAsync();
+        _history = (await Db.MarketDays.AsNoTracking()
+                .Where(d => d.Category == MarketDay.AllCategories)
+                .OrderBy(d => d.Day)
+                .Select(d => new { d.Day, d.Backfilled })
+                .ToListAsync())
+            .Select(d => (d.Day, d.Backfilled)).ToList();
         // Ids increase with time, so ordering by id avoids DateTimeOffset ordering, which SQLite can't translate.
         _runs = await Db.IngestionRuns.AsNoTracking().OrderByDescending(r => r.Id).Take(12).ToListAsync();
     }

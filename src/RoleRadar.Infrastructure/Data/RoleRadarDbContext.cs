@@ -1,6 +1,8 @@
+using System.Text.Json;
 using RoleRadar.Core;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace RoleRadar.Infrastructure.Data;
 
@@ -38,6 +40,7 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
     public DbSet<JobListing> Listings => Set<JobListing>();
     public DbSet<RoleInsight> RoleInsights => Set<RoleInsight>();
     public DbSet<IngestionRun> IngestionRuns => Set<IngestionRun>();
+    public DbSet<MarketDay> MarketDays => Set<MarketDay>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -66,6 +69,23 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
             e.ToTable("role_insights");
             e.HasKey(x => x.ClusterKey);
             e.Property(x => x.ClusterKey).HasMaxLength(100);
+        });
+
+        b.Entity<MarketDay>(e =>
+        {
+            e.ToTable("market_days");
+            e.HasKey(x => new { x.Day, x.Category });
+            e.Property(x => x.Category).HasMaxLength(32);
+            e.Property(x => x.MedianSalary).HasPrecision(12, 2);
+            // Skill counts are only ever read whole, so they are kept as one JSON text column.
+            e.Property(x => x.Skills)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<Dictionary<string, int>>(v, (JsonSerializerOptions?)null) ?? new())
+                .Metadata.SetValueComparer(new ValueComparer<Dictionary<string, int>>(
+                    (a, b) => a!.Count == b!.Count && !a.Except(b).Any(),
+                    v => v.Aggregate(0, (h, kv) => HashCode.Combine(h, kv.Key, kv.Value)),
+                    v => new Dictionary<string, int>(v)));
         });
 
         b.Entity<IngestionRun>(e => e.ToTable("ingestion_runs"));

@@ -45,6 +45,7 @@ public static class DependencyInjection
 
         services.AddScoped<ListingStore>();
         services.AddScoped<IngestionService>();
+        services.AddScoped<MarketHistoryService>();
         services.AddScoped<RoleEnricher>();
         services.AddSingleton<MarketSnapshotService>();
         if (runIngestionWorker) services.AddHostedService<IngestionWorker>();

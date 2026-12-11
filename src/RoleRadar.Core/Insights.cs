@@ -115,6 +115,13 @@ public static partial class Insights
     private static decimal? RoleMidpoint(RoleView r) =>
         r.Cluster.DisclosedSalary is { } s && (s.Min + s.Max) / 2 > 2_000m ? (s.Min + s.Max) / 2 : null;
 
+    /// <summary>Median advertised annual salary across roles that state one; null when none do.</summary>
+    public static decimal? MedianSalary(IReadOnlyList<RoleView> roles)
+    {
+        var sorted = roles.Select(RoleMidpoint).OfType<decimal>().Order().ToList();
+        return sorted.Count == 0 ? null : Round(SalaryEstimator.Percentile(sorted, 0.5));
+    }
+
     public static IReadOnlyList<SalaryBucket> SalaryBySeniority(IReadOnlyList<RoleView> roles) =>
         Buckets(roles, r => r.Cluster.Seniority == Seniority.Unknown ? null : r.Cluster.Seniority.ToString(), 1)
             .OrderBy(b => Enum.Parse<Seniority>(b.Label)).ToList();
