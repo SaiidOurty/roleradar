@@ -1,0 +1,74 @@
+@* Insights: who says what they pay. Per advert, like the daily history, with the most and least open advertisers. *@
+<section class="card" id="pay-transparency">
+    <h2>Who says what they pay</h2>
+    @if (Summary.Adverts == 0)
+    {
+        <p class="muted">No live adverts yet.</p>
+    }
+    else
+    {
+        <p>
+            <strong>@UiFormat.Percent(Summary.Share) of @Summary.Adverts.ToString("N0") live adverts state the pay.</strong>
+            Direct employers: @UiFormat.Percent(Summary.DirectShare). Agencies: @UiFormat.Percent(Summary.AgencyShare).
+        </p>
+        <p class="muted small">
+            The government has said it will make employers put pay in job adverts ("say what you pay"), but hasn't set a date.
+            Counted per advert, so an advertiser hiding pay on twelve adverts counts twelve times. A job board's own guess doesn't count as stated.
+        </p>
+
+        @if (Weeks.Count >= 2)
+        {
+            <h3>Week by week</h3>
+            <ul class="bars">
+                @foreach (var w in Weeks)
+                {
+                    <BarRow Label="@($"w/c {w.Week:d MMM}")" Value="w.Share" Max="1">@UiFormat.Percent(w.Share)</BarRow>
+                }
+            </ul>
+        }
+
+        @if (BySkill.Count > 0)
+        {
+            <h3>By skill</h3>
+            <p class="muted small">Skills with at least @Insights.PayStatedMinimumAdverts live adverts, most open first.</p>
+            <ul class="bars">
+                @foreach (var s in BySkill)
+                {
+                    <BarRow Label="@s.Label" Value="s.Share" Max="1">@UiFormat.Percent(s.Share) <span class="muted">of @s.Adverts</span></BarRow>
+                }
+            </ul>
+        }
+
+        @if (MostOpen.Count > 0)
+        {
+            <div class="grid-2 pay-boards">
+                <div>
+                    <h3>Most open advertisers</h3>
+                    <AdvertiserPayTable Advertisers="MostOpen" />
+                </div>
+                @if (LeastOpen.Count > 0)
+                {
+                    <div>
+                        <h3>Least open advertisers</h3>
+                        <AdvertiserPayTable Advertisers="LeastOpen" />
+                    </div>
+                }
+            </div>
+            <p class="muted small">
+                Advertisers with at least @Insights.PayStatedMinimumAdverts live adverts.
+                <a href="@CategoryLinks.Href("/advertisers", Category, null, ("sort", "hidden"))">All advertisers by hidden pay</a>.
+            </p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PayStatedSummary Summary { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<PayStatedWeek> Weeks { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<PayStatedRow> BySkill { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<AdvertiserReport> MostOpen { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<AdvertiserReport> LeastOpen { get; set; } = [];
+
+    /// <summary>The category shown; null for all tech.</summary>
+    [Parameter] public string? Category { get; set; }
+}
