@@ -10,9 +10,16 @@ public static class UiFormat
     public static string Money(decimal value) =>
         value >= 1000 ? $"£{Math.Round(value / 1000m, value % 1000 == 0 ? 0 : 1).ToString(Gb)}k" : $"£{value:N0}";
 
-    /// <summary>A pay difference with its sign: "+£6k", "−£2.5k", or "±£0" when there is none.</summary>
-    public static string MoneyDiff(decimal value) =>
-        value == 0 ? "±£0" : (value > 0 ? "+" : "−") + Money(Math.Abs(value));
+    /// <summary>
+    /// A pay difference with its sign, always in thousands to the nearest £100 so a column of them reads alike:
+    /// "+£6k", "−£2.4k", "+£0.8k", or "±£0" when it rounds to nothing.
+    /// </summary>
+    public static string MoneyDiff(decimal value)
+    {
+        var hundreds = Math.Round(Math.Abs(value) / 100m, MidpointRounding.AwayFromZero);
+        if (hundreds == 0) return "±£0";
+        return (value > 0 ? "+" : "−") + $"£{(hundreds / 10m).ToString("0.#", Gb)}k";
+    }
 
     public static string Salary(RoleView r) => r.Cluster.DisclosedSalary is { } d
         ? d.Min == d.Max ? Money(d.Min) : $"{Money(d.Min)}–{Money(d.Max)}"
