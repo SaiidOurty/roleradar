@@ -17,7 +17,7 @@ public static class RssFeed
         if (query.VisaSponsor) title += ", from visa sponsors";
 
         var items = query.Apply(roles)
-            .OrderByDescending(r => r.Cluster.FirstSeenAt)
+            .OrderByDescending(r => r.Cluster.FirstAdvertisedAt)
             .Take(MaxItems)
             .Select(r =>
             {
@@ -31,7 +31,7 @@ public static class RssFeed
                     new XElement("title", $"{c.Title} ({r.Signal.Score})"),
                     new XElement("link", link),
                     new XElement("guid", new XAttribute("isPermaLink", "true"), link),
-                    new XElement("pubDate", c.FirstSeenAt.ToString("r", CultureInfo.InvariantCulture)),
+                    new XElement("pubDate", c.FirstAdvertisedAt.ToString("r", CultureInfo.InvariantCulture)),
                     new XElement("description", summary));
             });
 

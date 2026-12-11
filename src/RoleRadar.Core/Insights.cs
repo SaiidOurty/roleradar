@@ -59,12 +59,10 @@ public static partial class Insights
     private static int RepostsBy(RoleCluster cluster, string posterKey)
     {
         var posted = cluster.Listings.Where(l => Text.PosterKey(l.Company) == posterKey)
-            .DistinctBy(l => l.SourceKey).Select(PostedOn).Order().ToList();
+            .DistinctBy(l => l.SourceKey).Select(l => l.AdvertisedFrom).Order().ToList();
         return posted.Zip(posted.Skip(1)).Count(p => p.Second - p.First >= RoleCluster.RepostGap);
     }
 
-    private static DateTimeOffset PostedOn(JobListing l) =>
-        l.PostedAt is { } posted && posted < l.FirstSeenAt ? posted : l.FirstSeenAt;
 
     /// <summary>
     /// The skills one role's adverts mention, most-mentioned first and then in the category's own order,
@@ -113,7 +111,7 @@ public static partial class Insights
             .OrderByDescending(b => b.Roles).ThenByDescending(b => b.Median).ToList();
 
     public static IReadOnlyList<MonthlySalary> SalaryByMonth(IReadOnlyList<RoleView> roles) =>
-        roles.Select(r => (Month: new DateOnly(r.Cluster.FirstSeenAt.Year, r.Cluster.FirstSeenAt.Month, 1), Mid: RoleMidpoint(r)))
+        roles.Select(r => (Month: new DateOnly(r.Cluster.FirstAdvertisedAt.Year, r.Cluster.FirstAdvertisedAt.Month, 1), Mid: RoleMidpoint(r)))
             .Where(x => x.Mid is not null)
             .GroupBy(x => x.Month)
             .OrderBy(g => g.Key)
@@ -148,9 +146,9 @@ public static partial class Insights
     {
         var events = new List<TimelineEvent>();
         var lastPostBy = new Dictionary<string, DateTimeOffset>();
-        foreach (var l in cluster.Listings.DistinctBy(l => l.SourceKey).OrderBy(PostedOn).ThenBy(l => l.SourceKey, StringComparer.Ordinal))
+        foreach (var l in cluster.Listings.DistinctBy(l => l.SourceKey).OrderBy(l => l.AdvertisedFrom).ThenBy(l => l.SourceKey, StringComparer.Ordinal))
         {
-            var at = PostedOn(l);
+            var at = l.AdvertisedFrom;
             var key = Text.PosterKey(l.Company);
             var who = l.Company.Length > 0 ? l.Company : "Unnamed advertiser";
             if (events.Count == 0)

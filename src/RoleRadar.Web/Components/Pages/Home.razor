@@ -113,7 +113,7 @@
                             <div class="role-meta">
                                 <span title="@string.Join(", ", r.Cluster.Locations)"><Icon Name="pin" />@UiFormat.Places(r.Cluster)</span>
                                 <span><Icon Name="pound" />@SalaryText(r)</span>
-                                <span><Icon Name="clock" />First seen @UiFormat.Ago(r.Cluster.FirstSeenAt, _now)</span>
+                                <span><Icon Name="clock" />First advertised @UiFormat.Ago(r.Cluster.FirstAdvertisedAt, _now)</span>
                             </div>
                             @if (r.Cluster.Listings.Count > 1 || r.VisaSponsor || r.Signal.Flags.Any(IsWarning))
                             {
@@ -297,9 +297,9 @@
         if (Enum.TryParse<Verdict>(_verdict, out var v)) roles = roles.Where(r => r.Signal.Verdict == v);
         return _sort switch
         {
-            "newest" => roles.OrderByDescending(r => r.Cluster.FirstSeenAt),
+            "newest" => roles.OrderByDescending(r => r.Cluster.FirstAdvertisedAt),
             "posters" => roles.OrderByDescending(r => r.Cluster.Listings.Count),
-            _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstSeenAt),
+            _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstAdvertisedAt),
         };
     }
 

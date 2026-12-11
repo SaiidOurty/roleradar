@@ -59,17 +59,17 @@ public static class SignalScorer
                     : $"Re-posted {reposts} times as new adverts, a common ghost-job pattern."));
         }
 
-        var ageDays = (now - cluster.FirstSeenAt).TotalDays;
+        var ageDays = (now - cluster.FirstAdvertisedAt).TotalDays;
         if (ageDays > StaleAfterDays)
         {
             score -= 20;
             flags.Add(new("long-running", FlagSeverity.Warning,
-                $"First seen {(int)ageDays} days ago and still advertised."));
+                $"First advertised {(int)ageDays} days ago and still advertised."));
         }
         else if (ageDays <= FreshWithinDays)
         {
             score += 5;
-            flags.Add(new("fresh", FlagSeverity.Positive, "First seen in the last week."));
+            flags.Add(new("fresh", FlagSeverity.Positive, "First advertised in the last week."));
         }
 
         if (cluster.DisclosedSalary is null)

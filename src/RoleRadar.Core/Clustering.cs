@@ -54,7 +54,8 @@ public sealed class RoleCluster
         Listings.Select(l => l.Location).Prepend(Representative.Location)
                 .Select(UkPlace.Name).OfType<string>()
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-    public DateTimeOffset FirstSeenAt => Listings.Min(l => l.FirstSeenAt);
+    /// <summary>When the role was first advertised, by any advertiser (see <see cref="JobListing.AdvertisedFrom"/>).</summary>
+    public DateTimeOffset FirstAdvertisedAt => Listings.Min(l => l.AdvertisedFrom);
     public DateTimeOffset LastSeenAt => Listings.Max(l => l.LastSeenAt);
 
     public (decimal Min, decimal Max)? DisclosedSalary
@@ -84,7 +85,7 @@ public sealed class RoleCluster
                 {
                     var reposts = 0;
                     DateTimeOffset? previous = null;
-                    foreach (var posted in g.DistinctBy(l => l.SourceKey).Select(PostedOn).Order())
+                    foreach (var posted in g.DistinctBy(l => l.SourceKey).Select(l => l.AdvertisedFrom).Order())
                     {
                         if (previous is { } p && posted - p >= RepostGap) reposts++;
                         previous = posted;
@@ -92,8 +93,6 @@ public sealed class RoleCluster
                     return reposts;
                 });
 
-    private static DateTimeOffset PostedOn(JobListing l) =>
-        l.PostedAt is { } posted && posted < l.FirstSeenAt ? posted : l.FirstSeenAt;
 }
 
 public sealed record ClusterOptions

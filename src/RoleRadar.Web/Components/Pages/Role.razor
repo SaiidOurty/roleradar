@@ -27,7 +27,7 @@ else
                 <span class="chip chip--white"><Icon Name="pin" Size="16" />@(c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(4)) + (c.Locations.Count > 4 ? $" +{c.Locations.Count - 4}" : "") : UiFormat.Places(c))</span>
                 <a class="chip chip--white" href="/insights?category=@c.Category">@CategoryNav.NameOf(c.Category)</a>
                 <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
-                <span class="chip chip--white"><Icon Name="clock" Size="16" />First seen @UiFormat.Ago(c.FirstSeenAt, _now)</span>
+                <span class="chip chip--white"><Icon Name="clock" Size="16" />First advertised @UiFormat.Ago(c.FirstAdvertisedAt, _now)</span>
                 <span class="chip chip--white">@(Snapshots.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
                 @if (_role.VisaSponsor)
                 {
@@ -148,10 +148,10 @@ else
             <div class="table-wrap">
                 <table>
                     <thead>
-                        <tr><th>Advertiser</th><th>Type</th><th>Title as advertised</th><th>Location</th><th>Salary</th><th>First seen</th><th>Last seen</th><th>Source</th></tr>
+                        <tr><th>Advertiser</th><th>Type</th><th>Title as advertised</th><th>Location</th><th>Salary</th><th>Posted</th><th>Last seen</th><th>Source</th></tr>
                     </thead>
                     <tbody>
-                        @foreach (var l in c.Listings.OrderBy(l => l.FirstSeenAt))
+                        @foreach (var l in c.Listings.OrderBy(l => l.AdvertisedFrom))
                         {
                             <tr>
                                 <td>
@@ -163,7 +163,7 @@ else
                                 <td>@l.Title</td>
                                 <td>@(l.Location.Length > 0 ? l.Location : "Not stated")</td>
                                 <td>@(l.SalaryRange is { } s ? $"{UiFormat.Money(s.Min)} to {UiFormat.Money(s.Max)}" : "Not stated")</td>
-                                <td>@l.FirstSeenAt.ToString("d MMM yyyy")</td>
+                                <td>@l.AdvertisedFrom.ToString("d MMM yyyy")</td>
                                 <td>@l.LastSeenAt.ToString("d MMM yyyy")</td>
                                 <td>
                                     @if (!string.IsNullOrEmpty(l.Url))

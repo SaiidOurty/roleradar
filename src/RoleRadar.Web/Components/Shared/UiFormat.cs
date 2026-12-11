@@ -14,11 +14,32 @@ public static class UiFormat
         ? d.Min == d.Max ? Money(d.Min) : $"{Money(d.Min)}–{Money(d.Max)}"
         : r.EstimatedSalary is { } e ? $"~{Money(e.P25)}–{Money(e.P75)}" : "Not stated";
 
+    /// <summary>
+    /// How long ago, in calendar days in UK time: an advert seen yesterday evening is "yesterday" this morning,
+    /// not "today" because fewer than 24 hours have passed.
+    /// </summary>
     public static string Ago(DateTimeOffset when, DateTimeOffset now)
     {
-        var days = (int)Math.Floor((now - when).TotalDays);
-        return days switch { <= 0 => "today", 1 => "yesterday", < 60 => $"{days} days ago", _ => $"{days / 30} months ago" };
+        var days = UkDate(now).DayNumber - UkDate(when).DayNumber;
+        return days switch
+        {
+            <= 0 => "today",
+            1 => "yesterday",
+            < 14 => $"{days} days ago",
+            < 60 => $"{days / 7} weeks ago",
+            _ => $"{days / 30} months ago",
+        };
     }
+
+    private static readonly TimeZoneInfo Uk = FindUk();
+
+    private static TimeZoneInfo FindUk()
+    {
+        try { return TimeZoneInfo.FindSystemTimeZoneById("Europe/London"); }
+        catch (TimeZoneNotFoundException) { return TimeZoneInfo.Utc; }   // no tz database: UTC is at most an hour out
+    }
+
+    private static DateOnly UkDate(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, Uk).DateTime);
 
     public static string VerdictLabel(Verdict v) => v switch
     {

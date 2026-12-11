@@ -38,6 +38,12 @@ public sealed class JobListing
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset FirstSeenAt { get; set; }
     public DateTimeOffset LastSeenAt { get; set; }
+
+    /// <summary>
+    /// When this advert went up: the job board's posting date when it is earlier than Role Radar's first sighting
+    /// (an advert can run for weeks before a search finds it), otherwise that sighting.
+    /// </summary>
+    public DateTimeOffset AdvertisedFrom => PostedAt is { } posted && posted < FirstSeenAt ? posted : FirstSeenAt;
     public int TimesSeen { get; set; } = 1;
 
     public bool HasDisclosedSalary =>

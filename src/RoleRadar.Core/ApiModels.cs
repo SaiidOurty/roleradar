@@ -32,7 +32,7 @@ public sealed record RoleSummary(
             : r.EstimatedSalary is { } e ? new SalaryBand(e.P25, e.P75, true)
             : null;
         return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
-            c.Posters, c.AgencyPosterCount, c.RepostCount, salary, c.FirstSeenAt, c.LastSeenAt,
+            c.Posters, c.AgencyPosterCount, c.RepostCount, salary, c.FirstAdvertisedAt, c.LastSeenAt,
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor);
     }
 }

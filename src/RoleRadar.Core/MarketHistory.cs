@@ -61,7 +61,7 @@ public static class MarketHistory
             Backfilled = backfilled,
             LiveAdverts = stats.TotalListings,
             LiveRoles = roles.Count,
-            NewRoles = roles.Count(r => r.Cluster.FirstSeenAt >= dayStart),
+            NewRoles = roles.Count(r => r.Cluster.FirstAdvertisedAt >= dayStart),
             RepostedRoles = stats.RepostedRoles,
             MultiAgencyRoles = stats.MultiAgencyRoles,
             DuplicateShare = Math.Round(stats.DuplicateShare, 4),
