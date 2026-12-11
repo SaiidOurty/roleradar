@@ -1,0 +1,53 @@
+# Production compose for Coolify (its docker_compose_location points here). Local runs use docker-compose.yml.
+#
+# Temporary step in moving the database to a standalone Coolify PostgreSQL, which Coolify can back up:
+# the bundled "db" also joins Coolify's shared network so its data can be copied to the new database.
+# The next change removes "db" from this file and points "web" at the standalone database.
+
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__RoleRadar: "Host=db;Port=5432;Database=roleradar;Username=roleradar;Password=${SERVICE_PASSWORD_POSTGRES}"
+      Reed__ApiKey: ${REED_API_KEY:-}
+      Adzuna__AppId: ${ADZUNA_APP_ID:-}
+      Adzuna__AppKey: ${ADZUNA_APP_KEY:-}
+      CompaniesHouse__ApiKey: ${COMPANIES_HOUSE_API_KEY:-}
+      Claude__ApiKey: ${ANTHROPIC_API_KEY:-}
+      RoleRadar__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
+      # Coolify sets SERVICE_URL_WEB to the public address; RSS links use it rather than the request Host header.
+      RoleRadar__PublicUrl: ${SERVICE_URL_WEB:-}
+    expose:
+      - "8080"
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: roleradar
+      POSTGRES_USER: roleradar
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      # The app network Coolify creates (named after the app) keeps "web" able to reach "db"; coolify is the shared one.
+      - iubl3mgg6zn1bptx1ddee08l
+      - coolify
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roleradar -d roleradar"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+
+networks:
+  iubl3mgg6zn1bptx1ddee08l:
+    external: true
+  coolify:
+    external: true
