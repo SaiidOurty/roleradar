@@ -56,13 +56,6 @@ public static class UiFormat
 
     private static DateOnly UkDate(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, Uk).DateTime);
 
-    public static string VerdictLabel(Verdict v) => v switch
-    {
-        Verdict.LikelyReal => "Likely real",
-        Verdict.MixedSignals => "Mixed signals",
-        _ => "Treat with caution",
-    };
-
     public static string VerdictClass(Verdict v) => v switch
     {
         Verdict.LikelyReal => "good",
@@ -83,6 +76,12 @@ public static class UiFormat
         max <= 0 ? "0%" : $"{Math.Round(value / max * 100, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";
 
     public static string Percent(double share) => $"{Math.Round(share * 100):0}%";
+
+    /// <summary>The word for a count: "role" for one, "roles" otherwise (or the given plural, e.g. "has"/"have").</summary>
+    public static string Plural(int count, string one, string? many = null) => count == 1 ? one : many ?? one + "s";
+
+    /// <summary>A count with its word: "1 role", "3 roles".</summary>
+    public static string Count(int count, string one, string? many = null) => $"{count} {Plural(count, one, many)}";
 
     /// <summary>"Leeds" or "Leeds +2" when the same role is listed under several towns.</summary>
     public static string Places(RoleCluster c) =>

@@ -49,7 +49,7 @@ public class CompanyMatchTests
 
     private static IReadOnlyList<SignalFlag> FlagsFor(CompanyRecord record, PosterType poster = PosterType.DirectEmployer)
     {
-        var role = new RoleCluster { Key = "k", Listings = [Listing(company: "Widget Co Ltd", poster: poster)] };
+        var role = Cluster(Listing(company: "Widget Co Ltd", poster: poster));
         return CompanyChecks.Flags(role, name => Text.PosterKey(name) == record.PosterKey ? record : null, Now).Select(f => f.Flag).ToList();
     }
 
@@ -91,7 +91,7 @@ public class CompanyMatchTests
     [Fact]
     public void Company_flags_change_the_score()
     {
-        var role = new RoleCluster { Key = "k", Listings = [Listing(company: "Widget Co Ltd", poster: PosterType.DirectEmployer)] };
+        var role = Cluster(Listing(company: "Widget Co Ltd", poster: PosterType.DirectEmployer));
         var record = Record("liquidation");
         var without = SignalScorer.Score(role, Now).Score;
         var with = SignalScorer.Score(role, Now, name => Text.PosterKey(name) == record.PosterKey ? record : null).Score;
@@ -120,15 +120,8 @@ public class CompanyMatchTests
 
 public sealed class CompanyCheckServiceTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
-    private readonly RoleRadarDbContext _db;
-
-    public CompanyCheckServiceTests()
-    {
-        _connection.Open();
-        _db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>().UseSqlite(_connection).Options);
-        _db.Database.EnsureCreated();
-    }
+    private readonly TestDb _store = new();
+    private RoleRadarDbContext _db => _store.Context;
 
     private sealed class FakeRegister(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
@@ -195,9 +188,5 @@ public sealed class CompanyCheckServiceTests : IDisposable
         Assert.Empty(register.Paths);
     }
 
-    public void Dispose()
-    {
-        _db.Dispose();
-        _connection.Dispose();
-    }
+    public void Dispose() => _store.Dispose();
 }

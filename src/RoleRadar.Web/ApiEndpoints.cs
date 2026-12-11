@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Ingestion;
 
@@ -18,12 +20,12 @@ public static class ApiEndpoints
                 UnknownCategory(category) ? BadCategory() : Results.Ok((await s.GetAsync(ct)).StatsFor(Categories.Find(category)?.Key)))
             .WithSummary("Market numbers, for all of UK tech or one category: adverts, distinct roles, duplicate, agency and hidden-salary shares.");
 
-        api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, string? category, bool? sponsor, string? mode, bool? contract, string? ir35, string? verdict, CancellationToken ct) =>
+        api.MapGet("/roles", async (MarketSnapshotService s, [AsParameters] RoleFilter filter, CancellationToken ct) =>
             {
-                var (query, error) = ParseQuery(minScore, q, category, sponsor, mode, contract, ir35, verdict);
+                var (query, error) = filter.Parse();
                 if (error is not null) return error;
                 var snapshot = await s.GetAsync(ct);
-                return Results.Ok(query!.Apply(snapshot.Roles.Where(r => s.IsLive(r.Cluster))).Select(RoleSummary.From).ToList());
+                return Results.Ok(query!.Apply(snapshot.LiveRoles).Select(RoleSummary.From).ToList());
             })
             .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100), a title search (q), sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false, ir35=outside|inside and verdict=likelyreal|mixedsignals|treatwithcaution.");
 
@@ -32,57 +34,76 @@ public static class ApiEndpoints
             .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts.");
 
         // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
-        app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, Microsoft.Extensions.Options.IOptions<RoleRadarOptions> options, int? minScore, string? q, string? category, bool? sponsor, string? mode, bool? contract, string? ir35, string? verdict, CancellationToken ct) =>
+        app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, IOptions<RoleRadarOptions> options,
+                [AsParameters] RoleFilter filter, CancellationToken ct) =>
             {
-                var (query, error) = ParseQuery(minScore, q, category, sponsor, mode, contract, ir35, verdict);
+                var (query, error) = filter.Parse();
                 if (error is not null) return error;
                 var snapshot = await s.GetAsync(ct);
-                var root = Uri.TryCreate(options.Value.PublicUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var configured) && configured.Scheme == Uri.UriSchemeHttps
-                    ? configured
-                    : new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/");
-                var feed = RssFeed.Build(snapshot.Roles.Where(r => s.IsLive(r.Cluster)), root, query!, clock.GetUtcNow());
+                var feed = RssFeed.Build(snapshot.LiveRoles, SiteRoot(options.Value, http.Request), query!, clock.GetUtcNow());
                 return Results.Text(feed.Declaration + Environment.NewLine + feed.ToString(), "application/rss+xml; charset=utf-8");
             })
             .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();
     }
 
     /// <summary>
-    /// Turns the shared filter parameters into a <see cref="RoleQuery"/>, or a 400 naming the bad one.
+    /// The site's address for links in the feed: the configured public https address, or failing that the request's own,
+    /// which a client controls through the Host header.
+    /// </summary>
+    internal static Uri SiteRoot(RoleRadarOptions options, HttpRequest request) =>
+        Uri.TryCreate(options.PublicUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var configured) && configured.Scheme == Uri.UriSchemeHttps
+            ? configured
+            : new Uri($"{request.Scheme}://{request.Host}{request.PathBase}/");
+
+    internal static bool UnknownCategory(string? category) =>
+        !string.IsNullOrEmpty(category) && !string.Equals(category, Categories.AllKey, StringComparison.OrdinalIgnoreCase) && Categories.Find(category) is null;
+
+    internal static IResult BadCategory() => Results.Problem("Unknown category. GET /api/categories lists the keys.", statusCode: 400);
+}
+
+/// <summary>The role filters /api/roles and /feed.xml share, read from the query string.</summary>
+public sealed class RoleFilter
+{
+    [FromQuery(Name = "minScore")] public int? MinScore { get; init; }
+    [FromQuery(Name = "q")] public string? Q { get; init; }
+    [FromQuery(Name = "category")] public string? Category { get; init; }
+    [FromQuery(Name = "sponsor")] public bool? Sponsor { get; init; }
+    [FromQuery(Name = "mode")] public string? Mode { get; init; }
+    [FromQuery(Name = "contract")] public bool? Contract { get; init; }
+    [FromQuery(Name = "ir35")] public string? Ir35 { get; init; }
+    [FromQuery(Name = "verdict")] public string? Verdict { get; init; }
+
+    /// <summary>
+    /// The filters as a <see cref="RoleQuery"/>, or a 400 naming the bad one.
     /// Unknown values are refused rather than silently meaning "everything".
     /// </summary>
-    internal static (RoleQuery? Query, IResult? Error) ParseQuery(int? minScore, string? q, string? category, bool? sponsor,
-        string? mode, bool? contract, string? ir35, string? verdict)
+    public (RoleQuery? Query, IResult? Error) Parse()
     {
-        if (UnknownCategory(category)) return (null, BadCategory());
+        if (ApiEndpoints.UnknownCategory(Category)) return (null, ApiEndpoints.BadCategory());
 
         WorkMode? workMode = null;
-        if (!string.IsNullOrWhiteSpace(mode))
+        if (!string.IsNullOrWhiteSpace(Mode))
         {
-            if (!TryNamedEnum<WorkMode>(mode, out var m) || m == WorkMode.Unknown)
+            if (!TryNamedEnum<WorkMode>(Mode, out var m) || m == WorkMode.Unknown)
                 return (null, Results.Problem("mode must be remote, hybrid or office.", statusCode: 400));
             workMode = m;
         }
 
-        Ir35? ir35Status = ir35?.ToLowerInvariant() switch { null or "" => null, "outside" => Ir35.Outside, "inside" => Ir35.Inside, _ => Ir35.Unknown };
-        if (ir35Status == Ir35.Unknown) return (null, Results.Problem("ir35 must be outside or inside.", statusCode: 400));
+        Core.Ir35? ir35 = Ir35?.ToLowerInvariant() switch { null or "" => null, "outside" => Core.Ir35.Outside, "inside" => Core.Ir35.Inside, _ => Core.Ir35.Unknown };
+        if (ir35 == Core.Ir35.Unknown) return (null, Results.Problem("ir35 must be outside or inside.", statusCode: 400));
 
-        Verdict? verdictValue = null;
-        if (!string.IsNullOrWhiteSpace(verdict))
+        Core.Verdict? verdict = null;
+        if (!string.IsNullOrWhiteSpace(Verdict))
         {
-            if (!TryNamedEnum<Verdict>(verdict, out var v))
+            if (!TryNamedEnum<Core.Verdict>(Verdict, out var v))
                 return (null, Results.Problem("verdict must be likelyreal, mixedsignals or treatwithcaution.", statusCode: 400));
-            verdictValue = v;
+            verdict = v;
         }
 
-        return (new RoleQuery(minScore, q, Categories.Find(category)?.Key, sponsor == true, workMode, contract, ir35Status, verdictValue), null);
+        return (new RoleQuery(MinScore, Q, Categories.Find(Category)?.Key, Sponsor == true, workMode, Contract, ir35, verdict), null);
     }
 
     // Enum.TryParse also accepts numbers ("2"), which would make "mode=2" a valid filter: names only.
     private static bool TryNamedEnum<T>(string value, out T parsed) where T : struct, Enum =>
         Enum.TryParse(value, ignoreCase: true, out parsed) && !int.TryParse(value, out _);
-
-    private static bool UnknownCategory(string? category) =>
-        !string.IsNullOrEmpty(category) && !string.Equals(category, "all", StringComparison.OrdinalIgnoreCase) && Categories.Find(category) is null;
-
-    private static IResult BadCategory() => Results.Problem("Unknown category. GET /api/categories lists the keys.", statusCode: 400);
 }

@@ -40,8 +40,6 @@ public sealed record WorkArrangement(WorkMode Mode, int? OfficeDays, bool Contra
 /// </summary>
 public static partial class WorkArrangements
 {
-    private const decimal DayRateCeiling = 2_000m;
-
     public static WorkArrangement Read(JobListing listing)
     {
         var text = $"{listing.Title} . {listing.Location} . {listing.Description}".ToLowerInvariant();
@@ -58,7 +56,7 @@ public static partial class WorkArrangements
         var ir35 = Ir35Undecided().IsMatch(text) ? Ir35.Unknown
             : OutsideIr35().IsMatch(text) ? Ir35.Outside : InsideIr35().IsMatch(text) ? Ir35.Inside : Ir35.Unknown;
         var contract = OutsideIr35().IsMatch(text) || InsideIr35().IsMatch(text) || Contract().IsMatch(text) && !Permanent().IsMatch(text)
-                       || listing is { HasDisclosedSalary: true, SalaryMax: > 0 and <= DayRateCeiling };
+                       || listing is { HasDisclosedSalary: true, SalaryMax: > 0 and <= Pay.DayRateCeiling };
 
         return new(mode, mode == WorkMode.Hybrid ? days : null, contract, ir35);
     }

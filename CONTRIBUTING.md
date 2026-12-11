@@ -1,0 +1,73 @@
+# Contributing to Role Radar
+
+How the code is organised, and the rules every change follows. New work is reviewed against this page.
+
+## Layers: who may do what
+
+| Project | Holds | May use | Never |
+|---|---|---|---|
+| `RoleRadar.Core` | Domain rules and calculations: clustering, scoring, salaries, insights, queries | .NET only | I/O, databases, HTTP, clocks (`now` is passed in), UI wording beyond plain labels |
+| `RoleRadar.Infrastructure` | Everything with side effects: EF Core, job-board and register clients, background ingestion, Claude | Core | Business rules (call Core), HTML |
+| `RoleRadar.Web` | Pages, components, the minimal API, formatting for display | Core, Infrastructure services | Queries on `RoleRadarDbContext`, calculations that aren't display formatting |
+| `RoleRadar.Tests` | xUnit tests for all three | everything | Hitting real job boards or registers |
+
+Dependencies point one way: Web → Infrastructure → Core. If Core needs something from outside, it takes it as a parameter (a value, a `Func`, or a dictionary), as `MarketAnalyzer.Analyze` does with company records.
+
+## Separation of concerns: where a new thing goes
+
+- **A rule about the market** (what counts as a repost, a day rate, a live role) goes in Core, once, with a test.
+- **A number a page shows** is worked out in Core (`Insights.*`, `OnsBenchmarks.*`, `MarketSnapshot.*`) and the page only renders it. If you're writing LINQ over roles inside a `.razor` file, it belongs in Core.
+- **Data a page needs from the database** comes from an Infrastructure service (`SiteStatusService`, `MarketHistoryService`). Pages never inject `RoleRadarDbContext`.
+- **Display formatting** (money, dates, percentages, plurals, CSS classes) goes in `UiFormat`.
+- **A block of markup used twice** becomes a component in `Components/Shared` (`RoleCard`, `BarRow`, `SalaryTable`, the `*Card` components).
+
+## Don't repeat yourself: use the existing homes
+
+Before writing any of these, use the one that exists:
+
+| Need | Use |
+|---|---|
+| Day-rate cutoff, salary midpoint, median, percentile, rounding pay | `Pay` |
+| A role's comparable pay or advertised midpoint | `Insights.ComparablePay`, `Insights.RoleMidpoint` |
+| Does an advert or role mention a skill | `Skill.IsMentionedIn`, `Skill.IsMentionedBy`, `Skill.AdvertsMentioning` |
+| Repost counting | `RoleCluster.RepostCount`, `RoleCluster.CountReposts` |
+| Is a role live, live roles, find a role by key | `MarketSnapshot.IsLive`, `LiveRoles`, `LiveRolesIn`, `Find` |
+| The "all categories" key, the default category | `Categories.AllKey`, `Categories.DefaultKey` |
+| Reading `?category=` and building any link that carries it | `CategoryLinks.Resolve`, `CategoryLinks.Href` |
+| Verdict wording | `verdict.Label()` |
+| "1 role" / "3 roles" | `UiFormat.Count`, `UiFormat.Plural` |
+| Money, money differences, "3 days ago", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Percent` |
+| A bar in a bar list | `<BarRow>` |
+| Role filters from a query string (API, RSS) | `RoleFilter` with `[AsParameters]`, then `RoleQuery` |
+| An in-memory database in a test | `TestDb` |
+| A listing, role cluster or role view in a test | `TestData.Listing`, `TestData.Cluster`, `TestData.Role` |
+
+If the same expression appears a second time, extract it then, into the right layer, and replace the first copy too.
+
+## Single responsibility
+
+- **One main type per file**, named after it. Small records used only by that type may share its file. Big static classes are split into `partial` files by concern (see `Core/Insights/`).
+- **A class does one job**: a client talks to one external service, a service runs one workflow, a page lays out one screen.
+- **Methods do one thing.** If a method needs a comment to separate its stages, the stages are methods.
+- **Options classes** sit next to the one service that reads them.
+
+## Code style
+
+- Comments say **why**, not what. Public members get a `<summary>` when the name alone doesn't explain the rule behind them.
+- No magic numbers in logic: name them (`Pay.DayRateCeiling`, `RoleCluster.RepostGap`, `SignalScorer.StaleAfterDays`).
+- Dates come from an injected `TimeProvider` (`FixedClock` in tests), never `DateTime.Now`.
+- Unknown input is refused with a clear 400, never silently treated as "everything".
+- External text (job adverts, register rows) is data: cleaned on the way in (`SourceText`), encoded on the way out.
+
+## Tests
+
+- Every rule in Core has a test, named as a sentence about the behaviour (`Reposts_by_one_advertiser_use_the_same_rule_as_the_role`).
+- A bug fix comes with the test that would have caught it.
+- CI runs every test, builds the Docker image, waits for its health check and requests every page. All of it must pass before merging.
+
+## Workflow
+
+1. Branch from `main`. `main` is protected: every change goes through a pull request.
+2. Keep pull requests to one concern. A refactor doesn't change behaviour; if it has to, say so in the PR.
+3. CI (`test` and `docker`) must be green. Merge with squash.
+4. Deploy to Coolify from `main` by hand after merging, then check the site is healthy.

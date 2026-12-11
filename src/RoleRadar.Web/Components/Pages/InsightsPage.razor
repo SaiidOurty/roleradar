@@ -5,7 +5,7 @@
 
 <PageTitle>Market insights · Role Radar</PageTitle>
 
-<PageHero Title="@($"The UK {(_category is null ? "tech" : CategoryNav.NameOf(_category))} market right now")" Pose="PingPose.Scan" Tint="lagoon"
+<PageHero Title="@($"The UK {(_category is null ? "tech" : CategoryLinks.NameOf(_category))} market right now")" Pose="PingPose.Scan" Tint="lagoon"
           Lead="Counted per role, not per advert, so a job advertised by six agencies counts once. Skills come from titles and the short snippets job boards share, so real demand is higher than shown." />
 
 <div class="wrap section--tight">
@@ -30,11 +30,11 @@ else
                         @foreach (var c in _byCategory)
                         {
                             <tr>
-                                <td><a href="/insights?category=@c.Key">@c.Name</a></td>
+                                <td><a href="@CategoryLinks.Href("/insights", c.Category.Key)">@c.Category.Name</a></td>
                                 <td class="num">@c.Roles</td>
-                                <td class="num">@(c.Median is { } m ? UiFormat.Money(m) : "–")</td>
-                                <td class="num">@UiFormat.Percent(c.HiddenSalary)</td>
-                                @if (_hasSponsors) { <td class="num">@UiFormat.Percent(c.Sponsored)</td> }
+                                <td class="num">@(c.MedianSalary is { } m ? UiFormat.Money(m) : "–")</td>
+                                <td class="num">@UiFormat.Percent(c.HiddenSalaryShare)</td>
+                                @if (_hasSponsors) { <td class="num">@UiFormat.Percent(c.SponsoredShare)</td> }
                             </tr>
                         }
                     </tbody>
@@ -50,11 +50,7 @@ else
         <ul class="bars">
             @foreach (var s in _skills)
             {
-                <li>
-                    <span class="bar-label">@s.Skill</span>
-                    <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth(s.Share, _skills[0].Share)"></span></span>
-                    <span class="bar-value">@UiFormat.Percent(s.Share) <span class="muted">(@s.Roles)</span></span>
-                </li>
+                <BarRow Label="@s.Skill" Value="s.Share" Max="_skills[0].Share">@UiFormat.Percent(s.Share) <span class="muted">(@s.Roles)</span></BarRow>
             }
         </ul>
     </section>
@@ -63,17 +59,17 @@ else
 
     @if (_hasSponsors && _live.Count > 0)
     {
-        var sponsored = _live.Count(r => r.VisaSponsor);
+        var sponsored = Insights.Share(_live, r => r.VisaSponsor);
         <section class="card">
             <h2>Visa sponsors</h2>
             <p>
-                <strong>@sponsored of @_live.Count live roles (@UiFormat.Percent((double)sponsored / _live.Count))</strong>
+                <strong>@_live.Count(r => r.VisaSponsor) of @_live.Count live roles (@UiFormat.Percent(sponsored))</strong>
                 are advertised by the employer itself, and that employer is an A-rated Skilled Worker sponsor on the Home Office register.
             </p>
             <p class="muted small">
                 A licence means the employer <em>can</em> sponsor, not that this role will: ask before applying. Adverts from agencies,
                 job boards and registered recruiters never count, because their licence covers their own staff, not the jobs they list.
-                <a href="/?category=@(_category ?? CategoryNav.AllKey)#roles">Filter roles to visa sponsors</a> on the home page.
+                <a href="@CategoryLinks.Href("/", _category, "roles")">Filter roles to visa sponsors</a> on the home page.
             </p>
             @if (_topSponsors.Count > 0)
             {
@@ -81,50 +77,37 @@ else
                 <ul class="bars">
                     @foreach (var s in _topSponsors)
                     {
-                        <li>
-                            <span class="bar-label">@s.Name</span>
-                            <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth(s.Roles, _topSponsors[0].Roles)"></span></span>
-                            <span class="bar-value">@s.Roles @(s.Roles == 1 ? "role" : "roles")</span>
-                        </li>
+                        <BarRow Label="@s.Name" Value="s.Roles" Max="_topSponsors[0].Roles">@UiFormat.Count(s.Roles, "role")</BarRow>
                     }
                 </ul>
             }
         </section>
     }
 
-    @if (_live.Count > 0)
+    @if (_workPatterns is { Roles: > 0 } w)
     {
-        var stated = _live.Count(r => r.Cluster.Arrangement.Mode != WorkMode.Unknown);
-        var contracts = _live.Where(r => r.Cluster.Arrangement.Contract).ToList();
         <section class="card">
             <h2>How roles are worked</h2>
             <p class="muted small">
-                From what the adverts say. @UiFormat.Percent((double)stated / _live.Count) of live roles state a working pattern;
+                From what the adverts say. @UiFormat.Percent((double)w.Stated / w.Roles) of live roles state a working pattern;
                 the rest are left out of the shares below rather than guessed.
             </p>
-            @if (stated > 0)
+            @if (w.Stated > 0)
             {
                 <ul class="bars">
-                    @foreach (var (mode, label) in new[] { (WorkMode.Remote, "Remote"), (WorkMode.Hybrid, "Hybrid"), (WorkMode.Office, "Office-based") })
+                    @foreach (var (mode, n) in w.Modes)
                     {
-                        var n = _live.Count(r => r.Cluster.Arrangement.Mode == mode);
-                        <li>
-                            <span class="bar-label">@label</span>
-                            <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth(n, stated)"></span></span>
-                            <span class="bar-value">@UiFormat.Percent((double)n / stated) <span class="muted">(@n)</span></span>
-                        </li>
+                        <BarRow Label="@ModeLabel(mode)" Value="n" Max="w.Stated">@UiFormat.Percent((double)n / w.Stated) <span class="muted">(@n)</span></BarRow>
                     }
                 </ul>
-                @if (_officeDays is { } days)
+                @if (w.MedianOfficeDays is { } days)
                 {
-                    <p>Hybrid roles that say how often ask for <strong>@days @(days == 1 ? "day" : "days") a week</strong> in the office (median).</p>
+                    <p>Hybrid roles that say how often ask for <strong>@UiFormat.Count(days, "day") a week</strong> in the office (median).</p>
                 }
             }
             <p>
-                <strong>@contracts.Count contract @(contracts.Count == 1 ? "role" : "roles")</strong> (@UiFormat.Percent((double)contracts.Count / _live.Count) of live roles):
-                @contracts.Count(r => r.Cluster.Arrangement.Ir35 == Ir35.Outside) outside IR35,
-                @contracts.Count(r => r.Cluster.Arrangement.Ir35 == Ir35.Inside) inside,
-                @contracts.Count(r => r.Cluster.Arrangement.Ir35 == Ir35.Unknown) not stated.
+                <strong>@w.Contracts contract @UiFormat.Plural(w.Contracts, "role")</strong> (@UiFormat.Percent((double)w.Contracts / w.Roles) of live roles):
+                @w.OutsideIr35 outside IR35, @w.InsideIr35 inside, @w.Ir35NotStated not stated.
             </p>
             @if (_byMode!.Count > 0)
             {
@@ -156,14 +139,11 @@ else
         @if (_byMonth!.Count == 0) { <p class="muted">Not enough salaried roles yet.</p> }
         else
         {
+            var highest = (double)_byMonth.Max(x => x.Median);
             <ul class="bars">
                 @foreach (var m in _byMonth)
                 {
-                    <li>
-                        <span class="bar-label">@m.Month.ToString("MMM yyyy")</span>
-                        <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth((double)m.Median, (double)_byMonth.Max(x => x.Median))"></span></span>
-                        <span class="bar-value">@UiFormat.Money(m.Median) <span class="muted">(@m.Roles roles)</span></span>
-                    </li>
+                    <BarRow Label="@m.Month.ToString("MMM yyyy")" Value="(double)m.Median" Max="highest">@UiFormat.Money(m.Median) <span class="muted">(@m.Roles roles)</span></BarRow>
                 }
             </ul>
         }
@@ -173,66 +153,48 @@ else
 </div>
 
 @code {
+    [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
+
+    /// <summary>The category shown; null for all tech.</summary>
+    private string? _category;
+    private DateTimeOffset _now;
+    private bool _hasSponsors;
+
     private IReadOnlyList<RoleView>? _live;
+    private IReadOnlyList<CategorySummary>? _byCategory;
     private IReadOnlyList<SkillCount>? _skills;
     private IReadOnlyList<SkillPremium>? _premiums;
-    private IReadOnlyList<OnsComparison>? _ons;
+    private IReadOnlyList<SponsorCount> _topSponsors = [];
+    private WorkPatternSummary? _workPatterns;
     private IReadOnlyList<RepostedRole>? _reposted;
     private IReadOnlyList<AdvertiserReport>? _reposters;
-    private DateTimeOffset _now;
     private IReadOnlyList<SalaryBucket>? _bySeniority, _byPlace, _byMode;
-    private int? _officeDays;
+    private IReadOnlyList<OnsComparison>? _ons;
     private IReadOnlyList<MonthlySalary>? _byMonth;
-    private List<(string Key, string Name, int Roles, decimal? Median, double HiddenSalary, double Sponsored)>? _byCategory;
-    private bool _hasSponsors;
-    private List<(string Name, int Roles)> _topSponsors = [];
 
-    [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
-    private string? _category;
+    private static string ModeLabel(WorkMode mode) => mode == WorkMode.Office ? "Office-based" : mode.ToString();
 
     protected override async Task OnInitializedAsync()
     {
-        _category = CategoryNav.Resolve(CategoryQuery);
+        _now = Clock.GetUtcNow();
+        _category = CategoryLinks.Resolve(CategoryQuery);
         var snapshot = await Snapshots.GetAsync();
         var roles = snapshot.RolesIn(_category).ToList();
-        _live = roles.Where(r => Snapshots.IsLive(r.Cluster)).ToList();
-        var skillSet = Categories.Find(_category)?.Skills ?? Categories.AllSkills;
-        _skills = Insights.Skills(_live, skillSet).Take(25).ToList();
-        _premiums = Insights.SkillPremiums(_live, skillSet).Take(20).ToList();
-        _reposted = Insights.MostReposted(_live);
-        _reposters = Insights.TopReposters(roles);
-        _now = Clock.GetUtcNow();
-        _bySeniority = Insights.SalaryBySeniority(_live);
-        _ons = OnsBenchmarks.Compare(_live);
-        _byPlace = Insights.SalaryByPlace(_live);
-        _byMode = Insights.SalaryByWorkMode(_live);
-        var days = _live.Select(r => r.Cluster.Arrangement.OfficeDays).OfType<int>().Order().ToList();
-        _officeDays = days.Count == 0 ? null : days[days.Count / 2];
-        _byMonth = Insights.SalaryByMonth(roles);
-
+        var live = _live = snapshot.LiveRolesIn(_category).ToList();
+        var skills = Categories.Find(_category)?.Skills ?? Categories.AllSkills;
         _hasSponsors = snapshot.Sponsors is not null;
-        _topSponsors = _live.Where(r => r.VisaSponsor)
-            .SelectMany(r => r.Cluster.Listings
-                .Where(l => snapshot.EmployerSponsor(l) is { CanSponsor: true })
-                .Select(l => (Key: VisaSponsors.Key(l.Company), l.Company, Role: r.Cluster.Key)))
-            .GroupBy(x => x.Key)
-            .Select(g => (Name: g.First().Company, Roles: g.Select(x => x.Role).Distinct().Count()))
-            .OrderByDescending(x => x.Roles).ThenBy(x => x.Name).Take(12).ToList();
 
-        if (_category is null)
-        {
-            _byCategory = Categories.All
-                .Select(c =>
-                {
-                    var live = _live.Where(r => r.Cluster.Category == c.Key).ToList();
-                    var hidden = live.Count == 0 ? 0 : (double)live.Count(r => r.Cluster.DisclosedSalary is null) / live.Count;
-                    var sponsored = live.Count == 0 ? 0 : (double)live.Count(r => r.VisaSponsor) / live.Count;
-                    return (c.Key, c.Name, live.Count, Insights.MedianSalary(live), hidden, sponsored);
-                })
-                .Where(c => c.Item3 > 0)
-                .OrderByDescending(c => c.Item3)
-                .ToList();
-        }
+        _byCategory = _category is null ? Insights.ByCategory(live) : null;
+        _skills = Insights.Skills(live, skills).Take(25).ToList();
+        _premiums = Insights.SkillPremiums(live, skills).Take(20).ToList();
+        _topSponsors = Insights.TopSponsors(live, snapshot.EmployerSponsor);
+        _workPatterns = Insights.WorkPatterns(live);
+        _reposted = Insights.MostReposted(live);
+        _reposters = Insights.TopReposters(roles);
+        _bySeniority = Insights.SalaryBySeniority(live);
+        _byPlace = Insights.SalaryByPlace(live);
+        _byMode = Insights.SalaryByWorkMode(live);
+        _ons = OnsBenchmarks.Compare(live);
+        _byMonth = Insights.SalaryByMonth(roles);
     }
-
 }

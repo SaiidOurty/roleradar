@@ -41,11 +41,14 @@ public class WebTests
     [Fact]
     public void Api_parameters_become_the_shared_role_query()
     {
-        var (query, error) = ApiEndpoints.ParseQuery(70, "react", "javascript", true, "Remote", true, "outside", "LikelyReal");
+        var (query, error) = new RoleFilter
+        {
+            MinScore = 70, Q = "react", Category = "javascript", Sponsor = true, Mode = "Remote", Contract = true, Ir35 = "outside", Verdict = "LikelyReal",
+        }.Parse();
 
         Assert.Null(error);
         Assert.Equal(new RoleQuery(70, "react", "javascript", true, WorkMode.Remote, true, Ir35.Outside, Verdict.LikelyReal), query);
-        Assert.Equal(new RoleQuery(), ApiEndpoints.ParseQuery(null, null, "all", null, null, null, null, null).Query);
+        Assert.Equal(new RoleQuery(), new RoleFilter { Category = "all" }.Parse().Query);
     }
 
     [Theory]
@@ -57,9 +60,40 @@ public class WebTests
     [InlineData(null, null, null, "great")]
     public void Bad_api_parameters_are_a_400(string? category, string? mode, string? ir35, string? verdict)
     {
-        var (query, error) = ApiEndpoints.ParseQuery(null, null, category, null, mode, null, ir35, verdict);
+        var (query, error) = new RoleFilter { Category = category, Mode = mode, Ir35 = ir35, Verdict = verdict }.Parse();
 
         Assert.Null(query);
         Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsAssignableFrom<IStatusCodeHttpResult>(error).StatusCode);
     }
+
+    [Theory]
+    [InlineData("dotnet", null, "/insights")]                         // the default category needs no query value
+    [InlineData(null, null, "/insights?category=all")]
+    [InlineData("python", "ons", "/insights?category=python#ons")]
+    public void Category_links_spell_the_category_one_way(string? category, string? fragment, string href) =>
+        Assert.Equal(href, CategoryLinks.Href("/insights", category, fragment));
+
+    [Fact]
+    public void Category_links_keep_other_query_values_and_drop_empty_ones()
+    {
+        Assert.Equal("/advertisers?category=all&sort=reposts", CategoryLinks.Href("/advertisers", null, null, ("sort", "reposts")));
+        Assert.Equal("/advertisers", CategoryLinks.Href("/advertisers", "dotnet", null, ("sort", null)));
+    }
+
+    [Theory]
+    [InlineData("all", null)]
+    [InlineData("python", "python")]
+    [InlineData(null, "dotnet")]
+    [InlineData("nonsense", "dotnet")]
+    public void A_category_query_value_resolves_to_a_key_or_all(string? query, string? key) =>
+        Assert.Equal(key, CategoryLinks.Resolve(query));
+
+    [Theory]
+    [InlineData(0, "0 roles")]
+    [InlineData(1, "1 role")]
+    [InlineData(3, "3 roles")]
+    public void Counts_have_the_right_word(int count, string text) => Assert.Equal(text, UiFormat.Count(count, "role"));
+
+    [Fact]
+    public void Irregular_plurals_can_be_given() => Assert.Equal("have", UiFormat.Plural(2, "has", "have"));
 }

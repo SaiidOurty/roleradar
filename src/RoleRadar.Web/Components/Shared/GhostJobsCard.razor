@@ -31,14 +31,10 @@
         <ul class="bars">
             @foreach (var a in Reposters)
             {
-                <li>
-                    <span class="bar-label">@a.Name</span>
-                    <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth(a.RepostedRoles, Reposters[0].RepostedRoles)"></span></span>
-                    <span class="bar-value">@a.RepostedRoles of @a.Roles @(a.Roles == 1 ? "role" : "roles") <span class="muted">(@UiFormat.Percent(a.RepostRate))</span></span>
-                </li>
+                <BarRow Label="@a.Name" Value="a.RepostedRoles" Max="Reposters[0].RepostedRoles">@a.RepostedRoles of @UiFormat.Count(a.Roles, "role") <span class="muted">(@UiFormat.Percent(a.RepostRate))</span></BarRow>
             }
         </ul>
-        <p class="muted small">Counted across every role tracked in the last @HistoryDays days, live or not. <a href="/advertisers?sort=reposts@(Category is null ? "&category=" + CategoryNav.AllKey : Category != Categories.DefaultKey ? "&category=" + Category : "")">All advertisers by re-post rate</a>.</p>
+        <p class="muted small">Counted across every role tracked in the last @HistoryDays days, live or not. <a href="@CategoryLinks.Href("/advertisers", Category, null, ("sort", "reposts"))">All advertisers by re-post rate</a>.</p>
     }
 </section>
 

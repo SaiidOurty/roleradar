@@ -1,0 +1,19 @@
+@* One row of a bar list (<ul class="bars">): a label, a bar sized against the list's largest value, and the figure. *@
+
+<li>
+    <span class="bar-label">@Label</span>
+    <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth(Value, Max)"></span></span>
+    <span class="bar-value">@ChildContent</span>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    [Parameter, EditorRequired] public double Value { get; set; }
+
+    /// <summary>The largest value in the list: its bar is full width.</summary>
+    [Parameter, EditorRequired] public double Max { get; set; }
+
+    /// <summary>The figure shown after the bar.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

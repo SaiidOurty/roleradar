@@ -3,7 +3,15 @@ using System.Text.RegularExpressions;
 namespace RoleRadar.Core;
 
 /// <summary>A skill recognised in advert titles and snippets.</summary>
-public sealed record Skill(string Name, Regex Pattern);
+public sealed record Skill(string Name, Regex Pattern)
+{
+    public bool IsMentionedIn(JobListing listing) => Pattern.IsMatch(listing.Title) || Pattern.IsMatch(listing.Description);
+
+    /// <summary>How many of the role's adverts mention the skill.</summary>
+    public int AdvertsMentioning(RoleCluster role) => role.Listings.Count(IsMentionedIn);
+
+    public bool IsMentionedBy(RoleCluster role) => role.Listings.Any(IsMentionedIn);
+}
 
 /// <summary>
 /// One area of the tech job market. Role families (security, data, DevOps...) are defined by the
@@ -22,6 +30,9 @@ public sealed record JobCategory(
 public static class Categories
 {
     public const string DefaultKey = "dotnet";
+
+    /// <summary>Stands for every category together, in links, the API and market history.</summary>
+    public const string AllKey = "all";
     public const string GeneralKey = "software";
 
     private static Skill S(string name, string pattern) =>

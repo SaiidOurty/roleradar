@@ -18,19 +18,16 @@ public sealed class MutableClock(DateTimeOffset now) : TimeProvider
 
 public sealed class SnapshotServiceTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
+    private readonly TestDb _store = new();
     private readonly ServiceProvider _services;
     private readonly MutableClock _clock = new(Now);
     private readonly MarketSnapshotService _snapshots;
 
     public SnapshotServiceTests()
     {
-        _connection.Open();
         _services = new ServiceCollection()
-            .AddDbContext<RoleRadarDbContext>(o => o.UseSqlite(_connection))
+            .AddDbContext<RoleRadarDbContext>(o => o.UseSqlite(_store.Connection))
             .BuildServiceProvider();
-        using (var scope = _services.CreateScope())
-            scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>().Database.EnsureCreated();
         _snapshots = new MarketSnapshotService(_services.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(new RoleRadarOptions()), _clock, NullLogger<MarketSnapshotService>.Instance);
     }
@@ -90,6 +87,6 @@ public sealed class SnapshotServiceTests : IDisposable
     public void Dispose()
     {
         _services.Dispose();
-        _connection.Dispose();
+        _store.Dispose();
     }
 }

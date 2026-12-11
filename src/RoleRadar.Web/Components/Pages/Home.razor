@@ -58,7 +58,7 @@
             }
 
             <div class="section-head">
-                <h2 id="roles-title">@CategoryNav.NameOf(_category) roles on the radar</h2>
+                <h2 id="roles-title">@CategoryLinks.NameOf(_category) roles on the radar</h2>
                 <div class="chips">
                     <span class="chip">@UiFormat.Percent(Stats.AgencyShare) posted by agencies</span>
                     <span class="chip chip--warn">@Stats.RepostedRoles re-posted as new</span>
@@ -104,7 +104,7 @@
             </div>
 
             <p class="result-count" aria-live="polite">
-                <span>@_visible.Count @(_visible.Count == 1 ? "role" : "roles")</span>
+                <span>@UiFormat.Count(_visible.Count, "role")</span>
                 <a class="rss" href="@FeedUrl" data-enhance-nav="false" title="Get new roles matching this search in any RSS reader"><Icon Name="rss" Size="16" />RSS for this search</a>
             </p>
 
@@ -229,17 +229,17 @@
     {
         var snapshot = await Snapshots.GetAsync();
         _now = Clock.GetUtcNow();
-        _isDemo = snapshot.Roles.Any(r => r.Cluster.Listings.Any(l => l.Source == JobSource.Demo));
+        _isDemo = snapshot.IsDemo;
         _snapshot = snapshot;
     }
 
     // Runs after OnInitializedAsync and again whenever a category link changes the query string.
     protected override void OnParametersSet()
     {
-        _category = CategoryNav.Resolve(CategoryQuery);
+        _category = CategoryLinks.Resolve(CategoryQuery);
         if (_snapshot is null) return;
         // A live role that shows several kinds of score change makes the best worked example.
-        _example = _snapshot.RolesIn(_category).Where(r => Snapshots.IsLive(r.Cluster))
+        _example = _snapshot.LiveRolesIn(_category)
             .OrderByDescending(r => r.Signal.Flags.Select(f => f.Severity).Distinct().Count())
             .ThenByDescending(r => r.Signal.Flags.Count)
             .FirstOrDefault();
@@ -285,12 +285,12 @@
         Ir35: _terms == "outside" ? Ir35.Outside : null,
         Verdict: Enum.TryParse<Verdict>(_verdict, out var verdict) ? verdict : null);
 
-    private string FeedUrl => "/feed.xml?" + (CurrentQuery with { Category = _category ?? CategoryNav.AllKey }).ToQueryString();
+    private string FeedUrl => "/feed.xml?" + (CurrentQuery with { Category = _category ?? Categories.AllKey }).ToQueryString();
 
     private IEnumerable<RoleView> Filter()
     {
         var roles = CurrentQuery.Apply(_snapshot!.Roles);
-        if (_liveOnly) roles = roles.Where(r => Snapshots.IsLive(r.Cluster));
+        if (_liveOnly) roles = roles.Where(r => _snapshot!.IsLive(r.Cluster));
         if (_hideApplied) roles = roles.Where(r => !_applied.ContainsKey(r.Cluster.Key));
         return _sort switch
         {

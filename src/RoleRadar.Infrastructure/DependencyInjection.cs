@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<CompanyCheckService>();
         services.AddScoped<VisaSponsorService>();
         services.AddScoped<RoleEnricher>();
+        services.AddScoped<SiteStatusService>();
         services.AddSingleton<MarketSnapshotService>();
         if (runIngestionWorker) services.AddHostedService<IngestionWorker>();
         return services;

@@ -18,7 +18,7 @@ public static class RssFeed
         if (query.Mode is { } mode && mode != WorkMode.Unknown) title += mode == WorkMode.Office ? ", office-based" : $", {mode.ToString().ToLowerInvariant()}";
         if (query.Contract is { } contract) title += contract ? ", contract" : ", permanent";
         if (query.Ir35 is { } status) title += status == Ir35.Outside ? " outside IR35" : " inside IR35";
-        if (query.Verdict is { } verdict) title += verdict switch { Verdict.LikelyReal => ", likely real", Verdict.MixedSignals => ", mixed signals", _ => ", treat with caution" };
+        if (query.Verdict is { } verdict) title += ", " + verdict.Label().ToLowerInvariant();
 
         var items = query.Apply(roles)
             .OrderByDescending(r => r.Cluster.FirstAdvertisedAt)

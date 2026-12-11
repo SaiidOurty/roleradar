@@ -83,18 +83,18 @@ public sealed class RoleCluster
     /// two cities) are duplicates, not reposts. Dates are only compared within one job board:
     /// an aggregator picks adverts up days after the original board, which is not a repost.
     /// </summary>
-    public int RepostCount => _repostCount ??=
-        Listings.GroupBy(l => (Text.PosterKey(l.Company), l.Source))
+    public int RepostCount => _repostCount ??= CountReposts(Listings);
+
+    /// <summary>
+    /// Reposts among some adverts, by the rule <see cref="RepostCount"/> describes. The one place that rule lives:
+    /// advertiser report cards count one advertiser's reposts with it too.
+    /// </summary>
+    public static int CountReposts(IEnumerable<JobListing> listings) =>
+        listings.GroupBy(l => (Text.PosterKey(l.Company), l.Source))
                 .Sum(g =>
                 {
-                    var reposts = 0;
-                    DateTimeOffset? previous = null;
-                    foreach (var posted in g.DistinctBy(l => l.SourceKey).Select(l => l.AdvertisedFrom).Order())
-                    {
-                        if (previous is { } p && posted - p >= RepostGap) reposts++;
-                        previous = posted;
-                    }
-                    return reposts;
+                    var posted = g.DistinctBy(l => l.SourceKey).Select(l => l.AdvertisedFrom).Order().ToList();
+                    return posted.Zip(posted.Skip(1)).Count(p => p.Second - p.First >= RepostGap);
                 });
 
 }

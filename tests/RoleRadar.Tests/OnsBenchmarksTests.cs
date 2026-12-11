@@ -9,8 +9,7 @@ public class OnsBenchmarksTests
         new() { Key = "k", Listings = [Listing(title: title)], Category = category };
 
     private static RoleView Role(string title, decimal min, decimal max, string category = "dotnet") =>
-        new(new RoleCluster { Key = Guid.NewGuid().ToString(), Listings = [Listing(title: title, min: min, max: max)], Category = category },
-            new RoleSignal(70, Verdict.LikelyReal, []), null);
+        TestData.Role(new RoleCluster { Key = Guid.NewGuid().ToString(), Listings = [Listing(title: title, min: min, max: max)], Category = category });
 
     [Theory]
     [InlineData("Senior .NET Developer", "dotnet", "2134")]
