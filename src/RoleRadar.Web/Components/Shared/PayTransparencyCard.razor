@@ -30,11 +30,14 @@
         @if (BySkill.Count > 0)
         {
             <h3>By skill</h3>
-            <p class="muted small">Skills with at least @Insights.PayStatedMinimumAdverts live adverts, most open first.</p>
+            <p class="muted small">
+                Skills mentioned by at least @Insights.PayStatedMinimumAdvertisers advertisers, most open first. Each advertiser counts once,
+                so one firm posting hundreds of adverts can't decide a skill's figure.
+            </p>
             <ul class="bars">
                 @foreach (var s in BySkill)
                 {
-                    <BarRow Label="@s.Label" Value="s.Share" Max="1">@UiFormat.Percent(s.Share) <span class="muted">of @s.Adverts</span></BarRow>
+                    <BarRow Label="@s.Label" Value="s.Share" Max="1">@UiFormat.Percent(s.Share) <span class="muted">(@UiFormat.Count(s.Advertisers, "advertiser"))</span></BarRow>
                 }
             </ul>
         }

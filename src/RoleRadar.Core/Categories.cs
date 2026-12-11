@@ -105,7 +105,7 @@ public static class Categories
             ["power bi", "etl", "data pipeline", "data pipelines", "databricks", "snowflake", "dbt", "airflow", "data warehouse", "data warehousing", "tableau", "spark", "pyspark", "data modelling"],
             [Sql, Python, S("Power BI", @"power ?bi\b"), S("Tableau", @"\btableau\b"), S("Spark", @"\bspark\b|\bpyspark\b"),
              S("Databricks", @"\bdatabricks\b"), S("Snowflake", @"\bsnowflake\b"), S("dbt", @"\bdbt\b"), S("Airflow", @"\bairflow\b"),
-             S("Azure Data Factory / Fabric", @"data factory|\badf\b|microsoft fabric|synapse"), S("Excel", @"\bexcel\b"), S("R", @"\bR\b|\brstudio\b"),
+             S("Azure Data Factory / Fabric", @"data factory|\badf\b|microsoft fabric|synapse"), S("Excel", @"\bexcel\b"), S("R", @"(?-i:\bR\b)(?!\s*&)|\brstudio\b"),
              S("Kafka / streaming", @"\bkafka\b|\bstreaming\b|\bkinesis\b"), Azure, Aws, Gcp]),
 
         new("cloud", "Cloud & DevOps", true,

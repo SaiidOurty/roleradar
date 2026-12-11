@@ -51,16 +51,37 @@ public class PayTransparencyTests
     }
 
     [Fact]
-    public void Skills_with_too_few_adverts_are_left_out()
+    public void Each_advertiser_counts_once_per_skill()
     {
-        var skills = Categories.AllSkills;
-        var roles = Enumerable.Range(0, 10).Select(i => Role(Listing(externalId: $"n-{i}", description: "C# and .NET on Azure"))).ToList();
+        // One bulk agency with 50 adverts stating pay, four advertisers that hide it.
+        var bulk = Enumerable.Range(0, 50).Select(i => Role(Listing(company: "Bulk Recruitment", externalId: $"bulk-{i}", description: "C# and .NET on Azure")));
+        var others = Enumerable.Range(0, 4).Select(i =>
+            Role(Listing(company: $"Hidden {i} Recruitment", externalId: $"hidden-{i}", description: "C# and .NET on Azure", min: null, max: null)));
 
-        var rows = Insights.PayStatedBySkill(roles, skills);
+        var csharp = Insights.PayStatedBySkill([.. bulk, .. others], Categories.AllSkills).Single(r => r.Label == "C#");
 
-        Assert.Contains(rows, r => r.Label == "C#" && r.Adverts == 10 && r.Share == 1);
-        Assert.Empty(Insights.PayStatedBySkill(roles.Take(9).ToList(), skills));
+        Assert.Equal(5, csharp.Advertisers);
+        Assert.Equal(54, csharp.Adverts);
+        Assert.Equal(0.2, csharp.Share, 3);
     }
+
+    [Fact]
+    public void Skills_from_too_few_advertisers_are_left_out()
+    {
+        var roles = Enumerable.Range(0, 20).Select(i =>
+            Role(Listing(company: $"Firm {i % 4}", externalId: $"f-{i}", description: "C# and .NET on Azure"))).ToList();
+
+        Assert.DoesNotContain(Insights.PayStatedBySkill(roles, Categories.AllSkills), r => r.Label == "C#");
+    }
+
+    [Theory]
+    [InlineData("Data scientist using R and Python", true)]
+    [InlineData("Statistical modelling in RStudio", true)]
+    [InlineData("Join our R&D team building .NET tools", false)]
+    [InlineData("Our R & D lab", false)]
+    [InlineData("Work for a great company", false)]
+    public void The_r_skill_means_the_language_not_r_and_d(string text, bool mentioned) =>
+        Assert.Equal(mentioned, Categories.AllSkills.Single(s => s.Name == "R").IsMentionedIn(Listing(title: "Analyst", description: text)));
 
     [Fact]
     public void Weeks_use_their_latest_recorded_day_and_skip_empty_days()
