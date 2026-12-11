@@ -1,4 +1,5 @@
 using RoleRadar.Core;
+using RoleRadar.Web.Api.Contracts;
 using static RoleRadar.Tests.TestData;
 
 namespace RoleRadar.Tests;

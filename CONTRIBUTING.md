@@ -8,7 +8,7 @@ How the code is organised, and the rules every change follows. New work is revie
 |---|---|---|---|
 | `RoleRadar.Core` | Domain rules and calculations: clustering, scoring, salaries, insights, queries | .NET only | I/O, databases, HTTP, clocks (`now` is passed in), UI wording beyond plain labels |
 | `RoleRadar.Infrastructure` | Everything with side effects: EF Core, job-board and register clients, background ingestion, Claude | Core | Business rules (call Core), HTML |
-| `RoleRadar.Web` | Pages, components, the minimal API, formatting for display | Core, Infrastructure services | Queries on `RoleRadarDbContext`, calculations that aren't display formatting |
+| `RoleRadar.Web` | Pages, components, the minimal API and its contracts (`Api/Contracts`), formatting for display | Core, Infrastructure services | Queries on `RoleRadarDbContext`, calculations that aren't display formatting |
 | `RoleRadar.Tests` | xUnit tests for all three | everything | Hitting real job boards or registers |
 
 Dependencies point one way: Web → Infrastructure → Core. If Core needs something from outside, it takes it as a parameter (a value, a `Func`, or a dictionary), as `MarketAnalyzer.Analyze` does with company records.
@@ -50,6 +50,7 @@ Before writing any of these, use the one that exists:
 | Copying text to the visitor's clipboard | `ClipboardCopy.CopyAsync` |
 | Follow-up reminders on applications | `Applications.FollowUp`, `Applications.FollowUpDue` |
 | Role filters from a query string (API, RSS) | `RoleFilter` with `[AsParameters]`, then `RoleQuery` |
+| Anything the public API returns | A contract in `Web/Api/Contracts` with a `From(...)` mapper; never an entity or Core model as it is. `ApiContractTests` locks the field names |
 | An in-memory database in a test | `TestDb` |
 | A listing, role cluster or role view in a test | `TestData.Listing`, `TestData.Cluster`, `TestData.Role` |
 
