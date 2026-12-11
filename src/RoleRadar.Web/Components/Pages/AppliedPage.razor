@@ -47,7 +47,7 @@ else
         @if (_csvFailed) { <p class="warn-text small" role="status">Your browser blocked the download. Try again, or allow downloads from this site.</p> }
         <div class="table-wrap">
             <table class="report">
-                <thead><tr><th>Role</th><th>Applied</th><th>Through</th><th>Now</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                <thead><tr><th>Role</th><th>Applied</th><th>Through</th><th>Now</th><th>Follow up</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                     @foreach (var row in _rows)
                     {
@@ -66,6 +66,7 @@ else
                             <td>@row.Applied.AppliedAt.ToString("d MMM yyyy")</td>
                             <td>@row.Via</td>
                             <td><span class="@StatusClass(row.Status)">@row.StatusText(_now)</span></td>
+                            <td><span class="@(row.FollowUpDue(_now) ? "chip chip--warn" : "muted")">@row.FollowUpText(_now)</span></td>
                             <td><button type="button" class="btn btn--small btn--ghost" @onclick="() => RemoveAsync(row.Applied)">Remove</button></td>
                         </tr>
                     }
@@ -105,7 +106,7 @@ else
         var snapshot = await Snapshots.GetAsync();
         _rows = Applied.Items
             .Select(a => AppliedRow.For(a, snapshot))
-            .OrderByDescending(r => r.Match?.NewAdverts.Count > 0).ThenByDescending(r => r.Applied.AppliedAt)
+            .OrderByDescending(r => r.Match?.NewAdverts.Count > 0).ThenByDescending(r => r.FollowUpDue(_now)).ThenByDescending(r => r.Applied.AppliedAt)
             .ToList();
     }
 

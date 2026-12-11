@@ -27,6 +27,12 @@ public sealed record AppliedRow(AppliedRole Applied, RoleView? Role, AppliedMatc
 
     public string Via => Applied.Via ?? "Not noted";
 
+    public bool FollowUpDue(DateTimeOffset now) => Applications.FollowUpDue(Applied, UiFormat.UkDate(now));
+
+    /// <summary>"Due 18 Dec" once the day has come, "18 Dec" before it, empty with no reminder.</summary>
+    public string FollowUpText(DateTimeOffset now) => Applied.FollowUpOn is not { } on ? ""
+        : FollowUpDue(now) ? $"Due {on:d MMM}" : on.ToString("d MMM");
+
     public string StatusText(DateTimeOffset now) => Status switch
     {
         AppliedStatus.NoLongerTracked => "No longer tracked",
@@ -45,7 +51,8 @@ public sealed record AppliedRow(AppliedRole Applied, RoleView? Role, AppliedMatc
                 r.Applied.AppliedAt.ToString("yyyy-MM-dd"),
                 r.Via,
                 r.StatusText(now),
+                r.Applied.FollowUpOn?.ToString("yyyy-MM-dd") ?? "",
                 r.Role is { } linked ? new Uri(siteRoot, $"roles/{Uri.EscapeDataString(linked.Cluster.Key)}").AbsoluteUri : "",
             ])
-            .Prepend(["Role", "Location", "Applied", "Through", "Status", "Link"]));
+            .Prepend(["Role", "Location", "Applied", "Through", "Status", "Follow up", "Link"]));
 }

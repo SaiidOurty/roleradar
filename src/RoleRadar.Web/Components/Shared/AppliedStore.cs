@@ -19,6 +19,12 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
     /// <summary>False when the browser refused to store data (blocked storage or private browsing).</summary>
     public bool CanSave { get; private set; } = true;
 
+    /// <summary>
+    /// False when the browser wouldn't promise to keep the list when it runs low on space; null until asked.
+    /// Asked once, the first time a list with something in it is saved.
+    /// </summary>
+    public bool? Persisted { get; private set; }
+
     /// <summary>Re-reads the browser's copy, so a change made in another tab shows up.</summary>
     public async Task LoadAsync()
     {
@@ -43,6 +49,8 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
         _items.Add(Applications.Record(role, via, at));
         return SaveAsync();
     }
+
+    public Task FollowUpAsync(AppliedRole applied, DateOnly? on) => ReplaceAsync(applied, Applications.FollowUp(applied, on));
 
     public Task AcknowledgeAsync(AppliedRole applied, RoleCluster role) => ReplaceAsync(applied, Applications.Acknowledge(applied, role));
 
@@ -81,7 +89,9 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
     {
         try
         {
-            CanSave = await (await ModuleAsync()).InvokeAsync<bool>("save", JsonSerializer.Serialize(_items, Json));
+            var module = await ModuleAsync();
+            CanSave = await module.InvokeAsync<bool>("save", JsonSerializer.Serialize(_items, Json));
+            if (CanSave && Persisted is null && _items.Count > 0) Persisted = await module.InvokeAsync<bool>("persist");
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
         {

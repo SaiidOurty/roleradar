@@ -1,0 +1,40 @@
+@inject ClipboardCopy Clipboard
+@* What to tell another agency that calls about a role you've already been put forward for. In the UK the first agency
+   to submit a CV usually "owns" the candidate, so a second submission can start a dispute or get both rejected. *@
+
+<div class="represented">
+    <p>
+        @if (Applied.Via is { } via && !IsDirect(via))
+        {
+            <span>You're represented by <strong>@via</strong> for this role, since @Applied.AppliedAt.ToString("d MMMM yyyy").</span>
+        }
+        else
+        {
+            <span>You applied for this role on @Applied.AppliedAt.ToString("d MMMM yyyy").</span>
+        }
+        If another agency gets in touch about it, you can send them this:
+    </p>
+    <textarea readonly rows="4" aria-label="Message for other agencies">@Message(Applied)</textarea>
+    <button type="button" class="btn btn--small btn--ghost" @onclick="CopyAsync">@(_copied switch { true => "Copied", false => "Couldn't copy: select the text instead", _ => "Copy message" })</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AppliedRole Applied { get; set; } = default!;
+
+    private bool? _copied;
+
+    private static bool IsDirect(string via) => via.Contains("directly", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A short, polite reply that says who put you forward and when, and asks them not to send your CV.</summary>
+    public static string Message(AppliedRole applied)
+    {
+        var when = applied.AppliedAt.ToString("d MMMM yyyy");
+        var already = applied.Via is { } via && !IsDirect(via)
+            ? $"I've already been put forward for it by {via} on {when}"
+            : $"I've already applied for it directly on {when}";
+        return $"Thanks for getting in touch about the {applied.Title} role. {already}, so please don't submit my CV for it. " +
+               "I'm happy to hear about other roles.";
+    }
+
+    private async Task CopyAsync() => _copied = await Clipboard.CopyAsync(Message(Applied));
+}

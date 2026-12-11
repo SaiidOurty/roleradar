@@ -15,6 +15,7 @@ builder.Services.AddRoleRadar(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.FileDownload>();
+builder.Services.AddScoped<RoleRadar.Web.Components.Shared.ClipboardCopy>();
 builder.Services.AddOpenApi();
 // Keys live in the database so antiforgery tokens and Blazor circuits survive redeploys.
 builder.Services.AddDataProtection()

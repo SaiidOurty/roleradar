@@ -3,9 +3,10 @@ namespace RoleRadar.Core;
 /// <summary>
 /// A role the user marked as applied. Kept only in their own browser, never on the server.
 /// <paramref name="Adverts"/> holds the source keys of every advert the role had when they applied,
-/// so adverts that join it later can be told apart.
+/// so adverts that join it later can be told apart. <paramref name="FollowUpOn"/> is the day to chase it, if any.
 /// </summary>
-public sealed record AppliedRole(string Key, string Title, IReadOnlyList<string> Adverts, string? Via, DateTimeOffset AppliedAt);
+public sealed record AppliedRole(string Key, string Title, IReadOnlyList<string> Adverts, string? Via, DateTimeOffset AppliedAt,
+    DateOnly? FollowUpOn = null);
 
 /// <summary>An application matched to a role, with the adverts for that role that appeared after it.</summary>
 public sealed record AppliedMatch(AppliedRole Applied, IReadOnlyList<JobListing> NewAdverts)
@@ -20,9 +21,22 @@ public sealed record AppliedMerge(IReadOnlyList<AppliedRole> Applications, int A
 
 public static class Applications
 {
-    /// <summary>Recording an application: the role's key and title, every advert it has now, and who it went through.</summary>
+/// <summary>Days after applying that a follow-up is first suggested; the visitor can change or clear it.</summary>
+    public const int FollowUpAfterDays = 7;
+
+    /// <summary>
+    /// Recording an application: the role's key and title, every advert it has now, who it went through, and a
+    /// reminder to follow up a week later.
+    /// </summary>
     public static AppliedRole Record(RoleCluster role, string? via, DateTimeOffset at) =>
-        new(role.Key, role.Title, AdvertKeys(role), string.IsNullOrWhiteSpace(via) ? null : via.Trim(), at);
+        new(role.Key, role.Title, AdvertKeys(role), string.IsNullOrWhiteSpace(via) ? null : via.Trim(), at,
+            DateOnly.FromDateTime(at.UtcDateTime).AddDays(FollowUpAfterDays));
+
+    /// <summary>The application with a new follow-up day, or none.</summary>
+    public static AppliedRole FollowUp(AppliedRole applied, DateOnly? on) => applied with { FollowUpOn = on };
+
+    /// <summary>The follow-up day has come.</summary>
+    public static bool FollowUpDue(AppliedRole applied, DateOnly today) => applied.FollowUpOn is { } on && on <= today;
 
     /// <summary>
     /// The application for this role, if there is one: same role key, or failing that any advert in common.
@@ -75,9 +89,10 @@ public static class Applications
             {
                 Adverts = current.Adverts.Union(incoming.Adverts, StringComparer.Ordinal).ToList(),
                 Via = current.Via ?? incoming.Via,
+                FollowUpOn = current.FollowUpOn ?? incoming.FollowUpOn,
                 AppliedAt = current.AppliedAt <= incoming.AppliedAt ? current.AppliedAt : incoming.AppliedAt,
             };
-            if (combined.Adverts.Count != current.Adverts.Count || combined.Via != current.Via || combined.AppliedAt != current.AppliedAt)
+            if (combined.Adverts.Count != current.Adverts.Count || combined.Via != current.Via || combined.FollowUpOn != current.FollowUpOn || combined.AppliedAt != current.AppliedAt)
             {
                 merged[i] = combined;
                 updated++;
