@@ -22,6 +22,20 @@ public static class UkPlace
         "county armagh", "county tyrone", "county londonderry", "county fermanagh", "borders", "scottish borders",
     };
 
+    // London's boroughs and its best-known business districts, written alone by some advertisers ("Islington").
+    // Names shared with towns elsewhere are left out or given in full ("Richmond upon Thames", not "Richmond").
+    private static readonly HashSet<string> LondonAreas = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "westminster", "islington", "camden", "hackney", "tower hamlets", "southwark", "lambeth", "kensington", "chelsea",
+        "kensington and chelsea", "hammersmith", "fulham", "hammersmith and fulham", "wandsworth", "greenwich", "lewisham",
+        "newham", "haringey", "ealing", "brent", "barnet", "croydon", "bromley", "hounslow", "hillingdon", "harrow", "enfield",
+        "waltham forest", "redbridge", "barking", "barking and dagenham", "havering", "bexley", "merton",
+        "kingston upon thames", "richmond upon thames", "canary wharf", "shoreditch", "farringdon", "holborn", "clerkenwell",
+        "soho", "mayfair", "paddington", "kings cross", "king's cross", "aldgate", "moorgate", "liverpool street", "marylebone",
+        "covent garden", "old street", "battersea", "vauxhall", "whitechapel", "st pauls", "st paul's", "london bridge",
+        "bloomsbury", "fitzrovia", "euston", "wapping", "docklands", "white city", "chiswick", "wimbledon", "the city",
+    };
+
     /// <summary>The town or city a location names, or null when it names none ("UK", "Remote").</summary>
     public static string? Name(string? location)
     {
@@ -48,7 +62,7 @@ public static class UkPlace
         if (p.EndsWith(" City", StringComparison.OrdinalIgnoreCase) && !p.Contains(" and ", StringComparison.OrdinalIgnoreCase)) p = p[..^" City".Length];
         // Every part of London ("Central London", "South West London", "The City") is London.
         if (p.Equals("London", StringComparison.OrdinalIgnoreCase) || p.EndsWith(" London", StringComparison.OrdinalIgnoreCase)
-            || p.Equals("The City", StringComparison.OrdinalIgnoreCase)) return "London";
+            || LondonAreas.Contains(p)) return "London";
         return p.Length == 0 ? "" : char.ToUpperInvariant(p[0]) + p[1..];
     }
 
