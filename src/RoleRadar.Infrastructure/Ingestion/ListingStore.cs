@@ -40,6 +40,7 @@ public sealed class ListingStore(RoleRadarDbContext db)
                 current.SalaryIsPredicted = l.SalaryIsPredicted;
                 current.ExpiresAt = l.ExpiresAt ?? current.ExpiresAt;
                 if (l.PosterType != PosterType.Unknown) current.PosterType = l.PosterType;
+                current.SearchCategory ??= l.SearchCategory;
                 updated++;
             }
             else

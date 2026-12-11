@@ -18,6 +18,12 @@ public sealed class JobListing
     public string Title { get; set; } = "";
     public string Company { get; set; } = "";
     public PosterType PosterType { get; set; }
+
+    /// <summary>
+    /// Category of the search that first found this advert: the fallback when its title is vague
+    /// ("Lead Software Engineer"). Null for adverts stored before categories, which all came from .NET searches.
+    /// </summary>
+    public string? SearchCategory { get; set; }
     public string Location { get; set; } = "";
     public decimal? SalaryMin { get; set; }
     public decimal? SalaryMax { get; set; }

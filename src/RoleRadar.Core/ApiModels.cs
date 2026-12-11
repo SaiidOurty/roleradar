@@ -7,6 +7,7 @@ public sealed record SalaryBand(decimal Min, decimal Max, bool Estimated);
 public sealed record RoleSummary(
     string Id,
     string Title,
+    string Category,
     string Location,
     IReadOnlyList<string> Locations,
     string Seniority,
@@ -27,16 +28,18 @@ public sealed record RoleSummary(
         var salary = c.DisclosedSalary is { } d ? new SalaryBand(d.Min, d.Max, false)
             : r.EstimatedSalary is { } e ? new SalaryBand(e.P25, e.P75, true)
             : null;
-        return new(c.Key, c.Title, c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
+        return new(c.Key, c.Title, c.Category, c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
             c.Posters, c.AgencyPosterCount, c.RepostCount, salary, c.FirstSeenAt, c.LastSeenAt,
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList());
     }
 }
 
 /// <summary>Filters shared by the API and the RSS feed.</summary>
-public sealed record RoleQuery(int? MinScore = null, string? Q = null)
+/// <param name="Category">A category key; null for every category.</param>
+public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null)
 {
     public IEnumerable<RoleView> Apply(IEnumerable<RoleView> roles) =>
         roles.Where(r => r.Signal.Score >= (MinScore ?? 0))
+             .Where(r => Category is null || r.Cluster.Category == Category)
              .Where(r => string.IsNullOrWhiteSpace(Q) || r.Cluster.Title.Contains(Q.Trim(), StringComparison.OrdinalIgnoreCase));
 }

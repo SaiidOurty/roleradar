@@ -1,0 +1,44 @@
+@* A row of pill links, one per category. Plain links, so it works on static and interactive pages alike. *@
+
+<nav class="cat-nav" aria-label="@Label">
+    <a href="@Href(AllKey)" aria-current="@(Current is null ? "page" : null)">All tech</a>
+    @foreach (var c in Categories.ForDisplay)
+    {
+        <a href="@Href(c.Key)" aria-current="@(Current == c.Key ? "page" : null)">@c.Name</a>
+    }
+</nav>
+
+@code {
+    public const string AllKey = "all";
+
+    /// <summary>The selected category key; null for all tech.</summary>
+    [Parameter] public string? Current { get; set; }
+
+    /// <summary>Page path the links point at, e.g. "/insights".</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "/";
+
+    /// <summary>Other query values to keep, e.g. "sort=reposts".</summary>
+    [Parameter] public string? Keep { get; set; }
+
+    /// <summary>Anchor to jump to, e.g. "roles".</summary>
+    [Parameter] public string? Fragment { get; set; }
+
+    [Parameter] public string Label { get; set; } = "Job category";
+
+    private string Href(string key)
+    {
+        var query = key == Categories.DefaultKey ? "" : $"category={key}";
+        if (!string.IsNullOrEmpty(Keep)) query = query.Length == 0 ? Keep : $"{query}&{Keep}";
+        return Path + (query.Length == 0 ? "" : "?" + query) + (Fragment is null ? "" : "#" + Fragment);
+    }
+
+    /// <summary>
+    /// Reads a ?category= value: missing or unknown means the default (.NET), "all" means every category (null).
+    /// </summary>
+    public static string? Resolve(string? query) =>
+        string.Equals(query, AllKey, StringComparison.OrdinalIgnoreCase) ? null
+        : Categories.Find(query)?.Key ?? Categories.DefaultKey;
+
+    /// <summary>Display name for a resolved key.</summary>
+    public static string NameOf(string? key) => Categories.Find(key)?.Name ?? "UK tech";
+}

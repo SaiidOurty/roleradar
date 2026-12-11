@@ -25,15 +25,22 @@ public class MarketHistoryTests
         {
             Listing(firstSeenDaysAgo: 0),                                   // new today
             Listing("WPF Developer", "Desk Tools", description: WpfAd, firstSeenDaysAgo: 10),
+            Listing("Python Developer", "Snake Co", description: "Django APIs for a travel platform.", firstSeenDaysAgo: 0),
         };
 
-        var day = MarketHistory.Measure(listings, Today, liveWindowDays: 3, Now, backfilled: false);
+        var rows = MarketHistory.Measure(listings, Today, liveWindowDays: 3, Now, backfilled: false);
+        var all = rows.Single(r => r.Category == MarketDay.AllCategories);
+        var dotnet = rows.Single(r => r.Category == "dotnet");
 
-        Assert.Equal(2, day.LiveAdverts);
-        Assert.Equal(2, day.LiveRoles);
-        Assert.Equal(1, day.NewRoles);
-        Assert.Equal(65_000, day.MedianSalary);
-        Assert.Equal(1, day.Skills["ASP.NET Core"]);
+        Assert.Equal(["all", "dotnet", "python"], rows.Select(r => r.Category).Order());
+        Assert.Equal(3, all.LiveAdverts);
+        Assert.Equal(3, all.LiveRoles);
+        Assert.Equal(2, all.NewRoles);
+        Assert.Equal(2, dotnet.LiveRoles);
+        Assert.Equal(1, dotnet.NewRoles);
+        Assert.Equal(65_000, dotnet.MedianSalary);
+        Assert.Equal(1, dotnet.Skills["ASP.NET Core"]);
+        Assert.Equal(1, rows.Single(r => r.Category == "python").Skills["Django"]);
     }
 
     [Fact]
@@ -43,8 +50,9 @@ public class MarketHistoryTests
         var gone = Listing("WPF Developer", "Desk Tools", description: WpfAd, firstSeenDaysAgo: 30);
         gone.LastSeenAt = Now.AddDays(-20);
 
-        var day = MarketHistory.Measure([later, gone], Today.AddDays(-5), liveWindowDays: 3, Now, backfilled: true);
+        var day = Assert.Single(MarketHistory.Measure([later, gone], Today.AddDays(-5), liveWindowDays: 3, Now, backfilled: true));
 
+        Assert.Equal(MarketDay.AllCategories, day.Category);
         Assert.Equal(0, day.LiveAdverts);
         Assert.True(day.Backfilled);
     }
@@ -96,13 +104,30 @@ public sealed class MarketHistoryServiceTests : IDisposable
         await Service(Now, new Board(JobSource.Reed)).RecordAsync();
         await Service(Now.AddHours(6), new Board(JobSource.Reed)).RecordAsync();
 
-        var days = await _db.MarketDays.AsNoTracking().OrderBy(d => d.Day).ToListAsync();
+        var rows = await _db.MarketDays.AsNoTracking().ToListAsync();
+        var days = rows.Where(d => d.Category == "dotnet").OrderBy(d => d.Day).ToList();
+        Assert.Equal(6, rows.Count);   // three days, each with an "all" and a ".NET" row
         Assert.Equal(3, days.Count);
         Assert.True(days[0].Backfilled);
         Assert.True(days[1].Backfilled);
         Assert.False(days[2].Backfilled);
         Assert.Equal(Now.AddHours(6), days[2].RecordedAt);
         Assert.Equal(1, days[2].Skills["ASP.NET Core"]);
+    }
+
+    [Fact]
+    public async Task A_day_with_any_recorded_row_is_not_rebuilt()
+    {
+        // Before categories, history held "all" rows of .NET-only data; they are relabelled ".NET".
+        _db.Listings.Add(Listing(firstSeenDaysAgo: 3));
+        _db.MarketDays.Add(new MarketDay { Day = DateOnly.FromDateTime(Now.UtcDateTime).AddDays(-1), Category = "dotnet", RecordedAt = Now });
+        await _db.SaveChangesAsync();
+
+        await Service(Now, new Board(JobSource.Reed)).RecordAsync();
+
+        var yesterday = DateOnly.FromDateTime(Now.UtcDateTime).AddDays(-1);
+        var rows = await _db.MarketDays.AsNoTracking().ToListAsync();
+        Assert.Equal(["dotnet"], rows.Where(r => r.Day == yesterday).Select(r => r.Category));
     }
 
     [Fact]
@@ -115,7 +140,7 @@ public sealed class MarketHistoryServiceTests : IDisposable
 
         await Service(Now, new Board(JobSource.Reed), new Board(JobSource.Adzuna, configured: false)).RecordAsync();
 
-        var today = Assert.Single(await _db.MarketDays.AsNoTracking().ToListAsync());
+        var today = Assert.Single(await _db.MarketDays.AsNoTracking().Where(d => d.Category == MarketDay.AllCategories).ToListAsync());
         Assert.Equal(1, today.LiveAdverts);
     }
 

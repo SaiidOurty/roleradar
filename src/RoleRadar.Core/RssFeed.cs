@@ -11,7 +11,8 @@ public static class RssFeed
     public static XDocument Build(IEnumerable<RoleView> roles, Uri siteRoot, RoleQuery query, DateTimeOffset now)
     {
         var self = new UriBuilder(new Uri(siteRoot, "feed.xml")) { Query = QueryString(query) }.Uri;
-        var title = string.IsNullOrWhiteSpace(query.Q) ? "Role Radar: new .NET roles" : $"Role Radar: new roles matching “{query.Q.Trim()}”";
+        var area = Categories.Find(query.Category)?.Name ?? "UK tech";
+        var title = string.IsNullOrWhiteSpace(query.Q) ? $"Role Radar: new {area} roles" : $"Role Radar: new {area} roles matching “{query.Q.Trim()}”";
         if (query.MinScore is > 0) title += $", score {query.MinScore}+";
 
         var items = query.Apply(roles)
@@ -38,7 +39,7 @@ public static class RssFeed
                 new XElement("channel",
                     new XElement("title", title),
                     new XElement("link", siteRoot.AbsoluteUri),
-                    new XElement("description", "De-duplicated UK .NET roles with a signal score for how likely each is to be real and open."),
+                    new XElement("description", $"De-duplicated UK {Categories.Find(query.Category)?.Name ?? "tech"} roles with a signal score for how likely each is to be real and open."),
                     new XElement("language", "en-gb"),
                     new XElement("lastBuildDate", now.ToString("r", CultureInfo.InvariantCulture)),
                     new XElement("ttl", 360),
@@ -49,6 +50,7 @@ public static class RssFeed
     private static string QueryString(RoleQuery q)
     {
         var parts = new List<string>();
+        if (q.Category is not null) parts.Add($"category={q.Category}");
         if (!string.IsNullOrWhiteSpace(q.Q)) parts.Add($"q={Uri.EscapeDataString(q.Q.Trim())}");
         if (q.MinScore is > 0) parts.Add($"minScore={q.MinScore}");
         return string.Join('&', parts);

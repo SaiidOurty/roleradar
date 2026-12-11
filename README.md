@@ -1,6 +1,6 @@
 # Role Radar
 
-**One real role, not six adverts.** Role Radar tracks UK .NET job adverts over time. It groups the same role advertised by several agencies, spots adverts re-posted to look new, estimates hidden salaries from similar adverts, and gives every role a transparent 0–100 signal score.
+**One real role, not six adverts.** Role Radar tracks UK tech job adverts over time, across 15 categories from .NET, Java and Python to data, AI, cyber security, DevOps and mobile. It groups the same role advertised by several agencies, spots adverts re-posted to look new, estimates hidden salaries from similar adverts, and gives every role a transparent 0–100 signal score.
 
 ![Dashboard](docs/dashboard.jpg)
 
@@ -14,6 +14,7 @@ Job hunting in UK tech means seeing the same vacancy again and again. Three agen
 
 ## Features
 
+- **Categories.** Each advert goes into one of 15 categories (`src/RoleRadar.Core/Categories.cs`): a job family in the title decides first (security, AI, data, cloud, QA, mobile), then a language, then the stack in the advert text, then the search that found it. Roles are grouped, scored and priced within their category.
 - **Duplicate detection.** Titles are normalised ("Snr C# Engineer" ≈ "Senior .NET Developer") and compared with Jaccard similarity. Advert text is compared with word 3-gram shingles. Matches are merged with union-find, and junior and senior roles are never merged.
 - **Agency-aware grouping.** Agencies post many different jobs under one generic title and template. Same-advertiser adverts only merge when the text is a near-identical copy, and each advertiser's repeated boilerplate is ignored when comparing against others.
 - **Repost detection.** The same advert published again by the same advertiser 7+ days later counts as a repost. Same-day copies in other towns are flagged as one job listed in several locations.
@@ -78,7 +79,6 @@ docker compose up --build   # http://localhost:8080
 | Adzuna keys | `Adzuna__AppId`, `Adzuna__AppKey` | Free at developer.adzuna.com |
 | Claude key | `Claude__ApiKey` | Optional, powers "Explain this role" |
 | Database | `ConnectionStrings__RoleRadar` | `Host=...` uses PostgreSQL, anything else uses SQLite |
-| Search terms | `RoleRadar__Queries__0..n` | Defaults: .NET, C#, Blazor developer |
 
 ## Deploy (Coolify)
 

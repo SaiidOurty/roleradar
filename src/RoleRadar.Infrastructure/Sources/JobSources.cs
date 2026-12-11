@@ -85,6 +85,7 @@ internal static class JobBoardPage
 public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options, ILogger<ReedJobSource> log) : IJobSource
 {
     private const int PageSize = 100;
+    private static readonly TimeSpan PauseBetweenCalls = TimeSpan.FromMilliseconds(250);
     public JobSource Source => JobSource.Reed;
     public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ApiKey);
 
@@ -105,6 +106,8 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
                 var url = $"https://www.reed.co.uk/api/1.0/search?keywords={Uri.EscapeDataString(keywords)}" +
                           (string.IsNullOrWhiteSpace(location) ? "" : $"&locationName={Uri.EscapeDataString(location)}") +
                           $"&{filter}=true&resultsToTake={PageSize}&resultsToSkip={skip}";
+                // A poll runs ~45 searches, each paged twice over: space the calls out rather than burst them.
+                await Task.Delay(PauseBetweenCalls, ct);
                 var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
                 var page = await JobBoardPage.FetchAsync(http, request, root => Parse(root, poster), log, "Reed", keywords, ct);

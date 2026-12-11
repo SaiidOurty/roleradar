@@ -10,7 +10,7 @@ public sealed class MarketDay
 
     public DateOnly Day { get; set; }
 
-    /// <summary>Job category this row measures; <see cref="AllCategories"/> until categories exist.</summary>
+    /// <summary>A <see cref="JobCategory"/> key, or <see cref="AllCategories"/> for the whole market.</summary>
     public string Category { get; set; } = AllCategories;
 
     public DateTimeOffset RecordedAt { get; set; }
@@ -38,10 +38,11 @@ public sealed class MarketDay
 public static class MarketHistory
 {
     /// <summary>
-    /// Measures the market at the end of <paramref name="day"/> (UTC): the adverts first seen by then
-    /// and still seen within <paramref name="liveWindowDays"/> of it, grouped into roles.
+    /// Measures the market at the end of <paramref name="day"/> (UTC): the adverts first seen by then and
+    /// still seen within <paramref name="liveWindowDays"/> of it, grouped into roles. Returns one row for
+    /// the whole market and one per category that has live roles.
     /// </summary>
-    public static MarketDay Measure(
+    public static IReadOnlyList<MarketDay> Measure(
         IReadOnlyList<JobListing> listings, DateOnly day, int liveWindowDays,
         DateTimeOffset recordedAt, bool backfilled, ClusterOptions? options = null)
     {
@@ -51,29 +52,39 @@ public static class MarketHistory
 
         var live = listings.Where(l => l.FirstSeenAt < dayEnd && l.LastSeenAt >= liveFrom).ToList();
         var snapshot = MarketAnalyzer.Analyze(live, dayEnd, options);
-        var roles = snapshot.Roles;
 
-        return new MarketDay
+        MarketDay Row(string category, MarketStats stats, IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills) => new()
         {
             Day = day,
+            Category = category,
             RecordedAt = recordedAt,
             Backfilled = backfilled,
-            LiveAdverts = live.Count,
+            LiveAdverts = stats.TotalListings,
             LiveRoles = roles.Count,
             NewRoles = roles.Count(r => r.Cluster.FirstSeenAt >= dayStart),
-            RepostedRoles = snapshot.Stats.RepostedRoles,
-            MultiAgencyRoles = snapshot.Stats.MultiAgencyRoles,
-            DuplicateShare = Math.Round(snapshot.Stats.DuplicateShare, 4),
-            AgencyShare = Math.Round(snapshot.Stats.AgencyShare, 4),
-            HiddenSalaryShare = Math.Round(snapshot.Stats.HiddenSalaryShare, 4),
+            RepostedRoles = stats.RepostedRoles,
+            MultiAgencyRoles = stats.MultiAgencyRoles,
+            DuplicateShare = Math.Round(stats.DuplicateShare, 4),
+            AgencyShare = Math.Round(stats.AgencyShare, 4),
+            HiddenSalaryShare = Math.Round(stats.HiddenSalaryShare, 4),
             MedianSalary = Insights.MedianSalary(roles),
-            Skills = Insights.Skills(roles).ToDictionary(s => s.Skill, s => s.Roles),
+            Skills = Insights.Skills(roles, skills).ToDictionary(s => s.Skill, s => s.Roles),
         };
+
+        var rows = new List<MarketDay> { Row(MarketDay.AllCategories, snapshot.Stats, snapshot.Roles, Categories.AllSkills) };
+        foreach (var category in Categories.All)
+        {
+            var roles = snapshot.RolesIn(category.Key).ToList();
+            if (roles.Count > 0) rows.Add(Row(category.Key, snapshot.StatsFor(category.Key), roles, category.Skills));
+        }
+        return rows;
     }
 
     /// <summary>
-    /// Days to rebuild: from the first day any stored advert was seen up to, but not including,
-    /// <paramref name="today"/>, skipping days already recorded. At most <paramref name="maxDays"/>.
+    /// Days to rebuild: those before <paramref name="today"/> with no row at all, from the first day any
+    /// stored advert was seen. At most
+    /// <paramref name="maxDays"/> back. A day that has any row is never rebuilt, so history recorded
+    /// on the day is never mixed with rebuilt rows.
     /// </summary>
     public static IReadOnlyList<DateOnly> DaysToBackfill(
         IReadOnlyList<JobListing> listings, DateOnly today, IReadOnlySet<DateOnly> recorded, int maxDays)

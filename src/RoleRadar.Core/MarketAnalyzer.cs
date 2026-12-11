@@ -11,28 +11,65 @@ public sealed record MarketStats(
     int RepostedRoles,
     int MultiAgencyRoles);
 
-public sealed record MarketSnapshot(DateTimeOffset GeneratedAt, MarketStats Stats, IReadOnlyList<RoleView> Roles);
+/// <param name="Stats">Across every category.</param>
+/// <param name="CategoryStats">Per category key; a category with no adverts is absent.</param>
+public sealed record MarketSnapshot(
+    DateTimeOffset GeneratedAt,
+    MarketStats Stats,
+    IReadOnlyList<RoleView> Roles,
+    IReadOnlyDictionary<string, MarketStats> CategoryStats)
+{
+    public MarketStats StatsFor(string? category) =>
+        category is null ? Stats : CategoryStats.GetValueOrDefault(category) ?? Empty;
 
-/// <summary>Runs clustering, scoring and salary estimation over a set of listings.</summary>
+    public IEnumerable<RoleView> RolesIn(string? category) =>
+        category is null ? Roles : Roles.Where(r => r.Cluster.Category == category);
+
+    private static readonly MarketStats Empty = new(0, 0, 0, 0, 0, 0, 0);
+}
+
+/// <summary>Runs classification, clustering, scoring and salary estimation over a set of listings.</summary>
 public static class MarketAnalyzer
 {
     public static MarketSnapshot Analyze(IReadOnlyList<JobListing> listings, DateTimeOffset now, ClusterOptions? options = null)
     {
         ReconcilePosterTypes(listings);
-        var clusters = DuplicateClusterer.Cluster(listings, options);
-        var salaryPool = SalaryEstimator.Prepare(listings);
 
-        var roles = clusters
-            .Select(c => new RoleView(
-                c,
-                SignalScorer.Score(c, now),
-                c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null))
+        // Each category is analysed on its own: a Python advert is never the same role as a .NET one,
+        // a salary is estimated from adverts in the same field, and clustering stays fast as volume grows.
+        var byCategory = listings
+            .Select(l => (Listing: l, Category: CategoryClassifier.Classify(l)))
+            .Where(x => x.Category is not null)
+            .GroupBy(x => x.Category!.Key, x => x.Listing)
+            .Select(g => (Key: g.Key, Listings: (IReadOnlyList<JobListing>)g.ToList()))
             .ToList();
 
+        var roles = new List<RoleView>();
+        var categoryStats = new Dictionary<string, MarketStats>();
+        var allClusters = new List<RoleCluster>();
+        foreach (var (key, members) in byCategory)
+        {
+            var clusters = DuplicateClusterer.Cluster(members, options, key);
+            var salaryPool = SalaryEstimator.Prepare(members);
+            roles.AddRange(clusters.Select(c => new RoleView(
+                c,
+                SignalScorer.Score(c, now),
+                c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null)));
+            categoryStats[key] = Stats(members, clusters);
+            allClusters.AddRange(clusters);
+        }
+
+        var classified = byCategory.SelectMany(g => g.Listings).ToList();
+        var ordered = roles.OrderByDescending(r => r.Cluster.Listings.Count).ThenByDescending(r => r.Cluster.LastSeenAt).ToList();
+        return new MarketSnapshot(now, Stats(classified, allClusters), ordered, categoryStats);
+    }
+
+    private static MarketStats Stats(IReadOnlyList<JobListing> listings, IReadOnlyList<RoleCluster> clusters)
+    {
         var total = listings.Count;
         // One advert mirrored on two job boards is one advert, not a duplicate of itself.
         var adverts = clusters.Sum(c => c.DistinctAdverts);
-        var stats = new MarketStats(
+        return new MarketStats(
             TotalListings: total,
             UniqueRoles: clusters.Count,
             DuplicateShare: adverts == 0 ? 0 : 1 - (double)clusters.Count / adverts,
@@ -40,8 +77,6 @@ public static class MarketAnalyzer
             HiddenSalaryShare: total == 0 ? 0 : (double)listings.Count(l => !l.HasDisclosedSalary) / total,
             RepostedRoles: clusters.Count(c => c.RepostCount > 0),
             MultiAgencyRoles: clusters.Count(c => c.AgencyPosterCount >= 2));
-
-        return new MarketSnapshot(now, stats, roles);
     }
 
     /// <summary>

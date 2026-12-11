@@ -10,7 +10,7 @@
         <div class="hero__copy">
             <h1>One real role, <span class="accent">not six adverts.</span></h1>
             <p class="lead">
-                Meet Ping. It reads every UK .NET advert, folds the agency copies into the one job behind them,
+                Meet Ping. It reads UK tech adverts, from .NET and Java to data, cyber security and DevOps, folds the agency copies into the one job behind them,
                 and tells you which roles look real, which keep getting re-posted, and what the pay probably is.
             </p>
             <div class="actions">
@@ -57,15 +57,17 @@
             }
 
             <div class="section-head">
-                <h2 id="roles-title">Roles on the radar</h2>
+                <h2 id="roles-title">@CategoryNav.NameOf(_category) roles on the radar</h2>
                 <div class="chips">
-                    <span class="chip">@UiFormat.Percent(_snapshot.Stats.AgencyShare) posted by agencies</span>
-                    <span class="chip chip--warn">@_snapshot.Stats.RepostedRoles re-posted as new</span>
+                    <span class="chip">@UiFormat.Percent(Stats.AgencyShare) posted by agencies</span>
+                    <span class="chip chip--warn">@Stats.RepostedRoles re-posted as new</span>
                 </div>
             </div>
 
+            <CategoryNav Current="@_category" Path="/" Fragment="roles" Label="Show roles in" />
+
             <div class="filters" role="search" aria-label="Filter roles">
-                <input type="search" placeholder="Search titles, e.g. Blazor, junior, senior C#" @bind="_query" @bind:event="oninput" @bind:after="OnQueryTypedAsync" aria-label="Search roles" />
+                <input type="search" placeholder="Search titles, e.g. junior, senior, contract, React" @bind="_query" @bind:event="oninput" @bind:after="OnQueryTypedAsync" aria-label="Search roles" />
                 <select @bind="_verdict" @bind:after="ApplyFilters" aria-label="Filter by verdict">
                     <option value="">All verdicts</option>
                     <option value="@Verdict.LikelyReal">Likely real</option>
@@ -212,17 +214,31 @@
     private int _shown = PageSize;
     private CancellationTokenSource? _typing;
 
+    [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
+
+    /// <summary>The category shown; null for all tech.</summary>
+    private string? _category = Categories.DefaultKey;
+
+    private MarketStats Stats => _snapshot!.StatsFor(_category);
+
     protected override async Task OnInitializedAsync()
     {
         var snapshot = await Snapshots.GetAsync();
         _now = Clock.GetUtcNow();
         _isDemo = snapshot.Roles.Any(r => r.Cluster.Listings.Any(l => l.Source == JobSource.Demo));
+        _snapshot = snapshot;
+    }
+
+    // Runs after OnInitializedAsync and again whenever a category link changes the query string.
+    protected override void OnParametersSet()
+    {
+        _category = CategoryNav.Resolve(CategoryQuery);
+        if (_snapshot is null) return;
         // A live role that shows several kinds of score change makes the best worked example.
-        _example = snapshot.Roles.Where(r => Snapshots.IsLive(r.Cluster))
+        _example = _snapshot.RolesIn(_category).Where(r => Snapshots.IsLive(r.Cluster))
             .OrderByDescending(r => r.Signal.Flags.Select(f => f.Severity).Distinct().Count())
             .ThenByDescending(r => r.Signal.Flags.Count)
             .FirstOrDefault();
-        _snapshot = snapshot;
         ApplyFilters();
     }
 
@@ -242,11 +258,19 @@
         _visible = Filter().ToList();
     }
 
-    private string FeedUrl => string.IsNullOrWhiteSpace(_query) ? "/feed.xml" : $"/feed.xml?q={Uri.EscapeDataString(_query.Trim())}";
+    private string FeedUrl
+    {
+        get
+        {
+            var query = new List<string> { $"category={_category ?? CategoryNav.AllKey}" };
+            if (!string.IsNullOrWhiteSpace(_query)) query.Add($"q={Uri.EscapeDataString(_query.Trim())}");
+            return "/feed.xml?" + string.Join("&", query);
+        }
+    }
 
     private IEnumerable<RoleView> Filter()
     {
-        var roles = _snapshot!.Roles.AsEnumerable();
+        var roles = _snapshot!.RolesIn(_category);
         if (_liveOnly) roles = roles.Where(r => Snapshots.IsLive(r.Cluster));
         if (!string.IsNullOrWhiteSpace(_query))
         {

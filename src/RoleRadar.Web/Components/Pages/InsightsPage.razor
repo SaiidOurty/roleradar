@@ -3,10 +3,12 @@
 
 <PageTitle>Market insights · Role Radar</PageTitle>
 
-<PageHero Title="The UK .NET market right now" Pose="PingPose.Scan" Tint="lagoon"
+<PageHero Title="@($"The UK {(_category is null ? "tech" : CategoryNav.NameOf(_category))} market right now")" Pose="PingPose.Scan" Tint="lagoon"
           Lead="Counted per role, not per advert, so a job advertised by six agencies counts once. Skills come from titles and the short snippets job boards share, so real demand is higher than shown." />
 
 <div class="wrap section--tight">
+
+<CategoryNav Current="@_category" Path="/insights" Label="Show insights for" />
 
 @if (_live is null)
 {
@@ -14,6 +16,30 @@
 }
 else
 {
+    @if (_byCategory is not null)
+    {
+        <section class="card">
+            <h2>Roles by category</h2>
+            <p class="muted small">Live roles in each part of the market, with the median advertised salary (midpoint of each role's range).</p>
+            <div class="table-wrap">
+                <table class="report">
+                    <thead><tr><th>Category</th><th class="num">Live roles</th><th class="num">Median pay</th><th class="num">Salary hidden</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in _byCategory)
+                        {
+                            <tr>
+                                <td><a href="/insights?category=@c.Key">@c.Name</a></td>
+                                <td class="num">@c.Roles</td>
+                                <td class="num">@(c.Median is { } m ? UiFormat.Money(m) : "–")</td>
+                                <td class="num">@UiFormat.Percent(c.HiddenSalary)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
     <section class="card">
         <h2>Skills in demand</h2>
         <p class="muted small">Share of the @_live.Count live roles that mention each skill.</p>
@@ -69,15 +95,35 @@ else
     private IReadOnlyList<SkillCount>? _skills;
     private IReadOnlyList<SalaryBucket>? _bySeniority, _byPlace;
     private IReadOnlyList<MonthlySalary>? _byMonth;
+    private List<(string Key, string Name, int Roles, decimal? Median, double HiddenSalary)>? _byCategory;
+
+    [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
+    private string? _category;
 
     protected override async Task OnInitializedAsync()
     {
+        _category = CategoryNav.Resolve(CategoryQuery);
         var snapshot = await Snapshots.GetAsync();
-        _live = snapshot.Roles.Where(r => Snapshots.IsLive(r.Cluster)).ToList();
-        _skills = Insights.Skills(_live);
+        var roles = snapshot.RolesIn(_category).ToList();
+        _live = roles.Where(r => Snapshots.IsLive(r.Cluster)).ToList();
+        _skills = Insights.Skills(_live, Categories.Find(_category)?.Skills ?? Categories.AllSkills).Take(25).ToList();
         _bySeniority = Insights.SalaryBySeniority(_live);
         _byPlace = Insights.SalaryByPlace(_live);
-        _byMonth = Insights.SalaryByMonth(snapshot.Roles);
+        _byMonth = Insights.SalaryByMonth(roles);
+
+        if (_category is null)
+        {
+            _byCategory = Categories.All
+                .Select(c =>
+                {
+                    var live = _live.Where(r => r.Cluster.Category == c.Key).ToList();
+                    var hidden = live.Count == 0 ? 0 : (double)live.Count(r => r.Cluster.DisclosedSalary is null) / live.Count;
+                    return (c.Key, c.Name, live.Count, Insights.MedianSalary(live), hidden);
+                })
+                .Where(c => c.Item3 > 0)
+                .OrderByDescending(c => c.Item3)
+                .ToList();
+        }
     }
 
     private static string BarWidth(double value, double max) =>

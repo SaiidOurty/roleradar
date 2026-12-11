@@ -8,6 +8,8 @@
 
 <div class="wrap section--tight">
 
+<CategoryNav Current="@_category" Path="/advertisers" Keep="@(SortKey == "adverts" ? null : $"sort={SortKey}")" Label="Show advertisers in" />
+
 @if (_reports is null)
 {
     <p class="muted">Analysing adverts…</p>
@@ -27,7 +29,7 @@ else
         @foreach (var (key, label) in SortOptions)
         {
             @if (key == SortKey) { <strong aria-current="true">@label</strong> }
-            else { <a href="/advertisers?sort=@key">@label</a> }
+            else { <a href="@SortHref(key)">@label</a> }
         }
     </nav>
 
@@ -88,6 +90,20 @@ else
         _ => _reports!,
     };
 
-    protected override async Task OnInitializedAsync() =>
-        _reports = Insights.Advertisers((await Snapshots.GetAsync()).Roles, MinAdverts);
+    [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
+    private string? _category;
+
+    private string SortHref(string key)
+    {
+        var query = new List<string>();
+        if (_category != Categories.DefaultKey) query.Add($"category={_category ?? CategoryNav.AllKey}");
+        if (key != "adverts") query.Add($"sort={key}");
+        return "/advertisers" + (query.Count == 0 ? "" : "?" + string.Join("&", query));
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _category = CategoryNav.Resolve(CategoryQuery);
+        _reports = Insights.Advertisers((await Snapshots.GetAsync()).RolesIn(_category).ToList(), MinAdverts);
+    }
 }

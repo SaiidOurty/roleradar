@@ -11,8 +11,7 @@ namespace RoleRadar.Infrastructure.Ingestion;
 
 public sealed class RoleRadarOptions
 {
-    /// <summary>Searches run against each configured job board on every poll.</summary>
-    public List<string> Queries { get; set; } = [".NET developer", "C# developer", "Blazor developer"];
+    // The searches run on each poll are defined per category in RoleRadar.Core.Categories.
     public string? Location { get; set; }
     public double IngestEveryHours { get; set; } = 6;
 
@@ -64,7 +63,7 @@ public sealed class MarketSnapshotService(
             var cutoff = now.AddDays(-options.Value.HistoryDays);
             // Filter in memory: SQLite can't translate DateTimeOffset comparisons. Old rows are purged after each ingestion.
             var listings = (await db.Listings.AsNoTracking().ToListAsync(ct))
-                .Where(l => l.LastSeenAt >= cutoff && RelevanceFilter.IsRelevant(l))
+                .Where(l => l.LastSeenAt >= cutoff)
                 .ToList();
             var snapshot = MarketAnalyzer.Analyze(listings, now);
             _snapshot = snapshot;
@@ -111,17 +110,21 @@ public sealed class IngestionService(
         {
             var fetched = new List<JobListing>();
             foreach (var source in configured)
-            foreach (var query in options.Value.Queries)
+            foreach (var category in Categories.All)
+            foreach (var query in category.Searches)
             {
                 var found = await source.SearchAsync(query, options.Value.Location, ct);
-                log.LogInformation("{Source}: {Count} listings for '{Query}'", source.Source, found.Count, query);
+                log.LogInformation("{Source}: {Count} listings for '{Query}' ({Category})", source.Source, found.Count, query, category.Key);
+                foreach (var l in found) l.SearchCategory = category.Key;
                 fetched.AddRange(found);
             }
 
-            var relevant = fetched.Where(RelevanceFilter.IsRelevant).ToList();
-            var dropped = fetched.Except(relevant).Select(l => l.Title).Distinct().ToList();
-            log.LogInformation("Kept {Relevant} of {Fetched} listings as .NET roles; dropped {Dropped} off-topic titles, e.g. {Examples}",
-                relevant.Count, fetched.Count, dropped.Count, string.Join(" | ", dropped.Take(25)));
+            // Searches overlap ("React developer" and "Front end developer"); the first search to find an advert keeps it.
+            var unique = fetched.DistinctBy(l => l.SourceKey).ToList();
+            var relevant = unique.Where(l => CategoryClassifier.Classify(l) is not null).ToList();
+            var dropped = unique.Except(relevant).Select(l => l.Title).Distinct().ToList();
+            log.LogInformation("Kept {Relevant} of {Fetched} adverts as tech roles; dropped {Dropped} off-topic titles, e.g. {Examples}",
+                relevant.Count, unique.Count, dropped.Count, string.Join(" | ", dropped.Take(25)));
             await towns.ResolveAsync(relevant, ct);
 
             var result = await store.UpsertAsync(relevant, clock.GetUtcNow(), ct);

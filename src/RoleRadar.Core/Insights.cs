@@ -66,44 +66,12 @@ public static partial class Insights
     private static DateTimeOffset PostedOn(JobListing l) =>
         l.PostedAt is { } posted && posted < l.FirstSeenAt ? posted : l.FirstSeenAt;
 
-    // Skills recognised in titles and advert snippets. Patterns are matched case-insensitively on word boundaries.
-    private static readonly (string Skill, Regex Pattern)[] SkillPatterns =
-    [
-        ("Azure", Rx(@"\bazure\b")),
-        ("AWS", Rx(@"\baws\b|amazon web services")),
-        ("SQL Server", Rx(@"\bsql server\b|\bmssql\b|\bt-?sql\b")),
-        ("PostgreSQL", Rx(@"\bpostgres(ql)?\b")),
-        ("Entity Framework", Rx(@"\bentity framework\b|\bef core\b")),
-        ("React", Rx(@"\breact(\.?js)?\b")),
-        ("Angular", Rx(@"\bangular(js)?\b")),
-        ("Vue", Rx(@"\bvue(\.?js)?\b")),
-        ("TypeScript", Rx(@"\btypescript\b")),
-        ("JavaScript", Rx(@"\bjavascript\b")),
-        ("Blazor", Rx(@"\bblazor\b")),
-        ("ASP.NET Core", Rx(@"\basp\.?net\b")),
-        ("Web API / REST", Rx(@"\bweb ?apis?\b|\brest(ful)?\b")),
-        ("Microservices", Rx(@"\bmicro-?services?\b")),
-        ("Docker", Rx(@"\bdocker\b|\bcontaineris")),
-        ("Kubernetes", Rx(@"\bkubernetes\b|\bk8s\b|\baks\b")),
-        ("CI/CD", Rx(@"\bci ?/ ?cd\b|\bdevops\b|github actions|azure pipelines")),
-        ("Terraform / IaC", Rx(@"\bterraform\b|\bbicep\b|infrastructure as code")),
-        ("Messaging", Rx(@"\brabbitmq\b|\bkafka\b|service bus|\bmasstransit\b")),
-        ("Redis", Rx(@"\bredis\b")),
-        ("MongoDB / NoSQL", Rx(@"\bmongo(db)?\b|\bnosql\b|\bcosmos ?db\b")),
-        ("MAUI / Xamarin", Rx(@"\bmaui\b|\bxamarin\b")),
-        ("WPF / WinForms", Rx(@"\bwpf\b|\bwin ?forms\b")),
-        ("Unit testing", Rx(@"\bunit test|\btdd\b|\bxunit\b|\bnunit\b")),
-        ("AI / LLMs", Rx(@"\bllms?\b|\bgenerative ai\b|\bgen ?ai\b|\bopenai\b|\bmachine learning\b|\bai\b")),
-    ];
-
-    private static Regex Rx(string pattern) => new(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
-
     /// <summary>Skills found in each role's titles and snippets, counted once per role.</summary>
-    public static IReadOnlyList<SkillCount> Skills(IReadOnlyList<RoleView> roles)
+    public static IReadOnlyList<SkillCount> Skills(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills)
     {
         if (roles.Count == 0) return [];
-        return SkillPatterns
-            .Select(s => (s.Skill, Roles: roles.Count(r => r.Cluster.Listings.Any(l =>
+        return skills
+            .Select(s => (Skill: s.Name, Roles: roles.Count(r => r.Cluster.Listings.Any(l =>
                 s.Pattern.IsMatch(l.Title) || s.Pattern.IsMatch(l.Description)))))
             .Where(s => s.Roles > 0)
             .OrderByDescending(s => s.Roles).ThenBy(s => s.Skill)

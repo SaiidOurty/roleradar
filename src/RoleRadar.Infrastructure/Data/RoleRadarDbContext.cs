@@ -57,6 +57,7 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
             e.Property(x => x.Location).HasMaxLength(200);
             e.Property(x => x.Description).HasMaxLength(1000);
             e.Property(x => x.Url).HasMaxLength(1000);
+            e.Property(x => x.SearchCategory).HasMaxLength(32);
             e.Property(x => x.SalaryMin).HasPrecision(12, 2);
             e.Property(x => x.SalaryMax).HasPrecision(12, 2);
             e.Ignore(x => x.HasDisclosedSalary);

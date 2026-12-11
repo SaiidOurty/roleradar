@@ -17,16 +17,30 @@
 
     <h2>1. Collect, and keep our own history</h2>
     <p>
-        Every few hours the app searches the Reed and Adzuna job APIs for .NET, C# and Blazor roles and records
-        when each advert was first and last seen. Job boards don't expose that history, and it is what makes
-        reposts visible. Off-topic results (recruitment consultants, CAD technicians, Python or Java roles) are
-        dropped, and postcodes are turned into towns with the open postcodes.io dataset.
+        Every few hours the app runs @Categories.All.Sum(c => c.Searches.Count) searches on the Reed job API, a few for each of
+        @Categories.All.Count areas of UK tech, and records when each advert was first and last seen. Job boards
+        don't expose that history, and it is what makes reposts visible. Postcodes are turned into towns with the
+        open postcodes.io dataset.
     </p>
+    <p>
+        Each advert then goes into one category. A title that names a job family decides first ("Penetration
+        Tester" is cyber security, "Data Engineer (Python)" is data), then a title that names a language
+        ("Senior Java Developer"). A vague title such as "Lead Software Engineer" follows the stack in the advert
+        text, and failing that the search that found it. Android and iOS work counts as mobile even in Kotlin;
+        back-end Kotlin sits with Java. Off-topic results (recruitment consultants, CAD technicians, sales roles)
+        get no category and are dropped. The areas covered:
+    </p>
+    <ul class="chips">
+        @foreach (var c in Categories.ForDisplay)
+        {
+            <li class="chip">@c.Name</li>
+        }
+    </ul>
 
     <h2>2. Group adverts into roles</h2>
     <p>
         Titles are normalised ("Snr C# Engineer" and "Senior .NET Developer" become the same tokens) and advert
-        text is split into word 3-grams. Two adverts are the same role when their titles are similar <em>and</em>
+        text is split into word 3-grams. Roles are only grouped within one category. Two adverts are the same role when their titles are similar <em>and</em>
         either their text overlaps, or they share a location and salary band. Groups are built with union-find,
         so if A matches B and B matches C, all three are one role. Junior and senior versions are never merged.
     </p>

@@ -10,8 +10,20 @@
 <div class="wrap section--tight">
 
 <section class="card">
+    <h2><code>GET /api/categories</code></h2>
+    <p>The @Categories.All.Count job categories, with the key each other endpoint takes and the searches behind each.</p>
+    <p><a href="/api/categories" data-enhance-nav="false">Try it</a></p>
+</section>
+
+<section class="card">
+    <h2><code>GET /api/history</code></h2>
+    <p>The market day by day: live and new roles, shares, median pay and skill counts. Takes <code>days</code> (default 90) and <code>category</code>.</p>
+    <p><a href="/api/history?category=dotnet" data-enhance-nav="false">Try it: .NET history</a></p>
+</section>
+
+<section class="card">
     <h2><code>GET /api/stats</code></h2>
-    <p>Market-wide numbers for the adverts tracked in the history window.</p>
+    <p>Market numbers for the adverts tracked in the history window: all of UK tech, or one category with <code>?category=</code>.</p>
     <pre><code>@StatsExample</code></pre>
     <p><a href="/api/stats" data-enhance-nav="false">Try it</a></p>
 </section>
@@ -23,6 +35,7 @@
         <table class="report">
             <thead><tr><th>Parameter</th><th>Type</th><th>Meaning</th></tr></thead>
             <tbody>
+                <tr><td><code>category</code></td><td>key</td><td>Only roles in this category, e.g. <code>dotnet</code>, <code>python</code>, <code>security</code>. Leave it out for all of UK tech.</td></tr>
                 <tr><td><code>minScore</code></td><td>integer 0–100</td><td>Only roles with at least this signal score.</td></tr>
                 <tr><td><code>q</code></td><td>text</td><td>Only roles whose title contains this text.</td></tr>
             </tbody>
@@ -34,8 +47,8 @@
 
 <section class="card">
     <h2><code>GET /feed.xml</code></h2>
-    <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>q</code> and <code>minScore</code> parameters, e.g.
-        <a href="/feed.xml?q=blazor" data-enhance-nav="false">/feed.xml?q=blazor</a>.</p>
+    <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>category</code>, <code>q</code> and <code>minScore</code> parameters, e.g.
+        <a href="/feed.xml?category=dotnet&amp;q=blazor" data-enhance-nav="false">/feed.xml?category=dotnet&amp;q=blazor</a>.</p>
 </section>
 
 </div>
@@ -53,7 +66,7 @@
     private const string RolesExample =
         """
         [{
-          "id": "reed-57623284", "title": ".NET Developer", "location": "Leeds", "locations": ["Leeds"],
+          "id": "reed-57623284", "title": ".NET Developer", "category": "dotnet", "location": "Leeds", "locations": ["Leeds"],
           "seniority": "Unknown", "adverts": 3, "posters": ["Agency A", "Agency B", "Employer C"],
           "agencies": 2, "reposts": 0,
           "salary": { "min": 45000, "max": 55000, "estimated": false },

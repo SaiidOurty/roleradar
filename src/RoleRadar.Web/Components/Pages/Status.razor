@@ -107,12 +107,12 @@ else
         _snapshot = await Snapshots.GetAsync();
         _listings = await Db.Listings.CountAsync();
         _insights = await Db.RoleInsights.CountAsync();
+        // One entry per day, whichever categories that day has rows for.
         _history = (await Db.MarketDays.AsNoTracking()
-                .Where(d => d.Category == MarketDay.AllCategories)
-                .OrderBy(d => d.Day)
                 .Select(d => new { d.Day, d.Backfilled })
                 .ToListAsync())
-            .Select(d => (d.Day, d.Backfilled)).ToList();
+            .GroupBy(d => d.Day).OrderBy(g => g.Key)
+            .Select(g => (g.Key, g.All(d => d.Backfilled))).ToList();
         // Ids increase with time, so ordering by id avoids DateTimeOffset ordering, which SQLite can't translate.
         _runs = await Db.IngestionRuns.AsNoTracking().OrderByDescending(r => r.Id).Take(12).ToListAsync();
     }

@@ -30,7 +30,8 @@ public static partial class Text
     {
         if (string.IsNullOrWhiteSpace(input)) return "";
         var s = input.ToLowerInvariant();
-        s = s.Replace("asp.net", " aspdotnet ")
+        s = s.Replace("c++", " cpp ")
+             .Replace("asp.net", " aspdotnet ")
              .Replace(".net", " dotnet ")
              .Replace("c#", " csharp ")
              .Replace("f#", " fsharp ")

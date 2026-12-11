@@ -3,8 +3,9 @@ using static RoleRadar.Tests.TestData;
 
 namespace RoleRadar.Tests;
 
-public class RelevanceTests
+public class CategoryTests
 {
+    // Adverts stored before categories have no search hint: they all came from .NET searches.
     [Theory]
     [InlineData("Senior .NET Developer", "Anything")]
     [InlineData("C# Engineer", "Anything")]
@@ -14,19 +15,95 @@ public class RelevanceTests
     [InlineData("Backend developer", "Snippet that never names the stack.")]
     [InlineData("Senior Dynamics 365 CE Developer", "")]
     [InlineData("Lead Software Engineer", "")]
-    public void Dotnet_roles_are_kept(string title, string description) =>
-        Assert.True(RelevanceFilter.IsRelevant(Listing(title, description: description)));
+    public void Dotnet_roles_stay_dotnet(string title, string description) =>
+        Assert.Equal("dotnet", CategoryClassifier.Classify(Listing(title, description: description))?.Key);
 
     [Theory]
     [InlineData("Recruitment Consultant - Bristol Accountancy Perms", "Recruit .NET developers for our clients.")]
     [InlineData("CAD Technician", "AutoCAD and Revit drawings.")]
-    [InlineData("Python Software Engineer", "Django and PostgreSQL.")]
-    [InlineData("C++ Software Engineer (C++ / MFC) - Contract", "")]
     [InlineData("Senior Revit Technician", "")]
-    [InlineData("iOS Software Engineer", "")]
     [InlineData("Sales Executive", "Sell our C# training courses.")]
-    public void Off_topic_results_are_dropped(string title, string description) =>
-        Assert.False(RelevanceFilter.IsRelevant(Listing(title, description: description)));
+    [InlineData("Cyber Security Recruitment Consultant", "")]
+    [InlineData("Security Officer - Night Shifts", "")]
+    [InlineData("Mechanical Engineer", "Design pumps and valves.")]
+    [InlineData("Business Analyst", "Gather requirements for a Python platform.")]
+    public void Non_software_jobs_get_no_category(string title, string description) =>
+        Assert.Null(CategoryClassifier.Classify(Listing(title, description: description)));
+
+    [Theory]
+    [InlineData("Python Software Engineer", "Django and PostgreSQL.", "python")]
+    [InlineData("C++ Software Engineer (C++ / MFC) - Contract", "", "cpp")]
+    [InlineData("iOS Software Engineer", "", "mobile")]
+    [InlineData("React Native Developer", "", "mobile")]
+    [InlineData("Android Developer (Kotlin)", "", "mobile")]
+    [InlineData("Objective-C Developer", "", "mobile")]
+    [InlineData("Kotlin Backend Developer", "Spring Boot microservices.", "java")]
+    [InlineData("Senior Java Developer", "", "java")]
+    [InlineData("Front-End Developer (Vue)", "", "javascript")]
+    [InlineData("Node.js Engineer", "", "javascript")]
+    [InlineData("Data Engineer (Python, Spark)", "", "data")]
+    [InlineData("Power BI Developer", "", "data")]
+    [InlineData("Machine Learning Engineer", "PyTorch and Python.", "ai")]
+    [InlineData("AI Engineer (C# .NET)", "", "ai")]
+    [InlineData("C#/Azure Developer - AI first role", "", "dotnet")]
+    [InlineData("Penetration Tester", "", "security")]
+    [InlineData("SOC Analyst", "", "security")]
+    [InlineData("DevOps Engineer - Azure", "C# and .NET background helpful.", "cloud")]
+    [InlineData("Site Reliability Engineer", "", "cloud")]
+    [InlineData("Test Automation Engineer (C#)", "", "qa")]
+    [InlineData("Golang Developer", "", "go")]
+    [InlineData("Rust Engineer", "", "rust")]
+    [InlineData("Embedded Software Engineer (Rust)", "", "rust")]
+    [InlineData("Laravel Developer", "", "php")]
+    [InlineData("Ruby on Rails Developer", "", "ruby")]
+    [InlineData("Embedded Firmware Engineer", "", "cpp")]
+    public void Titles_decide_the_category(string title, string description, string expected) =>
+        Assert.Equal(expected, CategoryClassifier.Classify(title, description, hintKey: null)?.Key);
+
+    [Fact]
+    public void A_vague_title_follows_the_stack_in_the_snippet()
+    {
+        var category = CategoryClassifier.Classify("Senior Software Engineer", "Python, Django and AWS.", hintKey: "dotnet");
+        Assert.Equal("python", category?.Key);
+    }
+
+    [Fact]
+    public void A_vague_title_with_no_stack_follows_the_search_that_found_it()
+    {
+        var category = CategoryClassifier.Classify("Lead Software Engineer", "Great team, hybrid working.", hintKey: "ruby");
+        Assert.Equal("ruby", category?.Key);
+    }
+
+    [Fact]
+    public void Every_category_has_searches_terms_and_skills()
+    {
+        Assert.Equal(15, Categories.All.Count);
+        Assert.All(Categories.All, c =>
+        {
+            Assert.NotEmpty(c.Searches);
+            Assert.NotEmpty(c.TitleTerms);
+            Assert.NotEmpty(c.Skills);
+            Assert.True(c.Skills.Select(s => s.Name).Distinct().Count() == c.Skills.Count, $"{c.Key} lists a skill twice");
+        });
+        Assert.Equal(Categories.All.Count, Categories.All.Select(c => c.Key).Distinct().Count());
+    }
+
+    [Fact]
+    public void Roles_are_grouped_within_a_category_only()
+    {
+        var listings = new[]
+        {
+            Listing("Senior Python Developer", "Acme Recruitment", description: CloudPlatformAd),
+            Listing("Senior .NET Developer", "Acme Recruitment", description: CloudPlatformAd),
+        };
+
+        var snapshot = MarketAnalyzer.Analyze(listings, Now);
+
+        Assert.Equal(2, snapshot.Roles.Count);
+        Assert.Equal(["dotnet", "python"], snapshot.Roles.Select(r => r.Cluster.Category).Order());
+        Assert.Equal(1, snapshot.StatsFor("python").UniqueRoles);
+        Assert.Equal(2, snapshot.Stats.UniqueRoles);
+    }
 }
 
 public class PostcodeTests

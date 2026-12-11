@@ -21,10 +21,11 @@ else
     <PageTitle>@c.Title · Role Radar</PageTitle>
 
     <PageHero Title="@c.Title" Tint="@HeroTint">
-        <Before><a class="back" href="/"><Icon Name="back" Size="18" />All roles</a></Before>
+        <Before><a class="back" href="@(c.Category == Categories.DefaultKey ? "/" : $"/?category={c.Category}")#roles"><Icon Name="back" Size="18" />All @CategoryNav.NameOf(c.Category) roles</a></Before>
         <ChildContent>
             <div class="role-hero__meta">
                 <span class="chip chip--white"><Icon Name="pin" Size="16" />@(c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(4)) + (c.Locations.Count > 4 ? $" +{c.Locations.Count - 4}" : "") : UiFormat.Places(c))</span>
+                <a class="chip chip--white" href="/insights?category=@c.Category">@CategoryNav.NameOf(c.Category)</a>
                 <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
                 <span class="chip chip--white"><Icon Name="clock" Size="16" />First seen @UiFormat.Ago(c.FirstSeenAt, _now)</span>
                 <span class="chip chip--white">@(Snapshots.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>

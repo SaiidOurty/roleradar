@@ -16,7 +16,7 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211004337_AddMarketHistory";
+    public override string LastMigrationId => "20261211011139_AddCategories";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -101,6 +101,10 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal?>("SalaryMin")
                     .HasPrecision(12, 2)
                     .HasColumnType("numeric(12,2)");
+
+                b.Property<string>("SearchCategory")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
 
                 b.Property<string>("Source")
                     .IsRequired()

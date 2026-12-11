@@ -24,29 +24,38 @@ public sealed class MarketHistoryService(
         var now = clock.GetUtcNow();
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var listings = await ListingsForHistoryAsync(now, ct);
-        var recorded = (await db.MarketDays.Where(d => d.Category == MarketDay.AllCategories)
-            .Select(d => d.Day).ToListAsync(ct)).ToHashSet();
+        // A day with any row at all counts as recorded, whatever its categories.
+        var recorded = (await db.MarketDays.Select(d => d.Day).Distinct().ToListAsync(ct)).ToHashSet();
 
         var backfill = MarketHistory.DaysToBackfill(listings, today, recorded, options.Value.HistoryDays);
         foreach (var day in backfill)
-            db.MarketDays.Add(MarketHistory.Measure(listings, day, options.Value.LiveWindowDays, now, backfilled: true));
+            db.MarketDays.AddRange(MarketHistory.Measure(listings, day, options.Value.LiveWindowDays, now, backfilled: true));
 
         var measured = MarketHistory.Measure(listings, today, options.Value.LiveWindowDays, now, backfilled: false);
-        var existing = await db.MarketDays.FindAsync([today, MarketDay.AllCategories], ct);
-        if (existing is null) db.MarketDays.Add(measured);
-        else db.Entry(existing).CurrentValues.SetValues(measured);
+        var existing = await db.MarketDays.Where(d => d.Day == today).ToDictionaryAsync(d => d.Category, ct);
+        foreach (var row in measured)
+        {
+            if (existing.Remove(row.Category, out var stored)) db.Entry(stored).CurrentValues.SetValues(row);
+            else db.MarketDays.Add(row);
+        }
+        // A category whose last live role went away since the earlier run today has no row now.
+        db.MarketDays.RemoveRange(existing.Values);
 
         await db.SaveChangesAsync(ct);
         if (backfill.Count > 0)
             log.LogInformation("Market history: rebuilt {Days} past days from stored adverts", backfill.Count);
-        log.LogInformation("Market history: {Day} has {Roles} live roles, {New} new", today, measured.LiveRoles, measured.NewRoles);
+        var all = measured[0];
+        log.LogInformation("Market history: {Day} has {Roles} live roles ({New} new) across {Categories} categories",
+            today.ToString("yyyy-MM-dd"), all.LiveRoles, all.NewRoles, measured.Count - 1);
     }
 
-    public async Task<IReadOnlyList<MarketDay>> GetAsync(int days, CancellationToken ct = default)
+    /// <param name="category">A category key, or null for the whole market.</param>
+    public async Task<IReadOnlyList<MarketDay>> GetAsync(int days, string? category = null, CancellationToken ct = default)
     {
+        var key = category ?? MarketDay.AllCategories;
         var from = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-Math.Clamp(days, 1, 366));
         return await db.MarketDays.AsNoTracking()
-            .Where(d => d.Category == MarketDay.AllCategories && d.Day > from)
+            .Where(d => d.Category == key && d.Day > from)
             .OrderBy(d => d.Day)
             .ToListAsync(ct);
     }
@@ -61,7 +70,7 @@ public sealed class MarketHistoryService(
         var cutoff = now.AddDays(-options.Value.HistoryDays);
         // Filtered in memory: SQLite can't translate DateTimeOffset comparisons.
         return (await db.Listings.AsNoTracking().ToListAsync(ct))
-            .Where(l => boards.Contains(l.Source) && l.LastSeenAt >= cutoff && RelevanceFilter.IsRelevant(l))
+            .Where(l => boards.Contains(l.Source) && l.LastSeenAt >= cutoff)
             .ToList();
     }
 }

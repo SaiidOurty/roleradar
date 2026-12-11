@@ -60,25 +60,37 @@ app.MapHealthChecks("/health");
 app.MapOpenApi().CacheOutput("api");
 
 var api = app.MapGroup("/api").RequireRateLimiting("api").CacheOutput("api").WithTags("RoleRadar");
-api.MapGet("/stats", async (MarketSnapshotService s, CancellationToken ct) => (await s.GetAsync(ct)).Stats)
-    .WithSummary("Market-wide numbers: adverts, distinct roles, duplicate, agency and hidden-salary shares.");
-api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, CancellationToken ct) =>
+// Every endpoint takes an optional category key (see /api/categories); leave it out for all of UK tech.
+// An unknown key is a 400 rather than silently meaning "everything".
+static bool UnknownCategory(string? category) =>
+    !string.IsNullOrEmpty(category) && !string.Equals(category, "all", StringComparison.OrdinalIgnoreCase) && Categories.Find(category) is null;
+static IResult BadCategory() => Results.Problem("Unknown category. GET /api/categories lists the keys.", statusCode: 400);
+
+api.MapGet("/categories", () => Categories.All.Select(c => new { c.Key, c.Name, c.Searches }))
+    .WithSummary("The job categories Role Radar tracks, with the job-board searches behind each.");
+api.MapGet("/stats", async (MarketSnapshotService s, string? category, CancellationToken ct) =>
+        UnknownCategory(category) ? BadCategory() : Results.Ok((await s.GetAsync(ct)).StatsFor(Categories.Find(category)?.Key)))
+    .WithSummary("Market numbers, for all of UK tech or one category: adverts, distinct roles, duplicate, agency and hidden-salary shares.");
+api.MapGet("/roles", async (MarketSnapshotService s, int? minScore, string? q, string? category, CancellationToken ct) =>
     {
+        if (UnknownCategory(category)) return BadCategory();
         var snapshot = await s.GetAsync(ct);
-        return new RoleQuery(minScore, q).Apply(snapshot.Roles.Where(r => s.IsLive(r.Cluster)))
-            .Select(RoleSummary.From).ToList();
+        return Results.Ok(new RoleQuery(minScore, q, Categories.Find(category)?.Key).Apply(snapshot.Roles.Where(r => s.IsLive(r.Cluster)))
+            .Select(RoleSummary.From).ToList());
     })
-    .WithSummary("Live roles, best signal first. Filter by minimum score (0-100) and a title search.");
-api.MapGet("/history", async (MarketHistoryService h, int? days, CancellationToken ct) => await h.GetAsync(days ?? 90, ct))
-    .WithSummary("The market day by day (default last 90 days, at most 366): live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts.");
+    .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100) and a title search.");
+api.MapGet("/history", async (MarketHistoryService h, int? days, string? category, CancellationToken ct) =>
+        UnknownCategory(category) ? BadCategory() : Results.Ok(await h.GetAsync(days ?? 90, Categories.Find(category)?.Key, ct)))
+    .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts.");
 
 // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
-app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, int? minScore, string? q, CancellationToken ct) =>
+app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, int? minScore, string? q, string? category, CancellationToken ct) =>
     {
+        if (UnknownCategory(category)) return BadCategory();
         var snapshot = await s.GetAsync(ct);
         var root = new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/");
         var feed = RssFeed.Build(snapshot.Roles.Where(r => s.IsLive(r.Cluster)), root,
-            new RoleQuery(minScore, q is { Length: > 100 } ? q[..100] : q), clock.GetUtcNow());
+            new RoleQuery(minScore, q is { Length: > 100 } ? q[..100] : q, Categories.Find(category)?.Key), clock.GetUtcNow());
         return Results.Text(feed.Declaration + Environment.NewLine + feed.ToString(), "application/rss+xml; charset=utf-8");
     })
     .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();
