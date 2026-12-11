@@ -1,0 +1,53 @@
+@* Insights: the live roles re-posted most often, and the advertisers who re-post most. *@
+<section class="card" id="ghost-jobs">
+    <h2>Ghost-job leaderboard</h2>
+    <p class="muted small">
+        Live roles the same advertiser keeps re-posting as new, at least a week after its last advert, on the same job board.
+        A re-post isn't proof a job is fake, but a role re-posted again and again is often hard to fill, already filled, or not really open.
+    </p>
+    @if (Reposted.Count == 0) { <p class="muted">No live roles have been re-posted yet.</p> }
+    else
+    {
+        <div class="table-wrap">
+            <table class="report">
+                <thead><tr><th>Role</th><th class="num">Re-posts</th><th class="num">Advertisers</th><th class="num">First advertised</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Reposted)
+                    {
+                        <tr>
+                            <td><a href="/roles/@r.Role.Cluster.Key">@r.Role.Cluster.Title</a> <span class="muted small">· @UiFormat.Places(r.Role.Cluster)</span></td>
+                            <td class="num"><strong class="@(r.Reposts >= 3 ? "warn-text" : "")">@r.Reposts</strong></td>
+                            <td class="num">@r.Advertisers</td>
+                            <td class="num">@UiFormat.Ago(r.FirstAdvertisedAt, Now)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (Reposters.Count > 0)
+    {
+        <h3>Advertisers re-posting the most roles</h3>
+        <ul class="bars">
+            @foreach (var a in Reposters)
+            {
+                <li>
+                    <span class="bar-label">@a.Name</span>
+                    <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth(a.RepostedRoles, Reposters[0].RepostedRoles)"></span></span>
+                    <span class="bar-value">@a.RepostedRoles of @a.Roles @(a.Roles == 1 ? "role" : "roles") <span class="muted">(@UiFormat.Percent(a.RepostRate))</span></span>
+                </li>
+            }
+        </ul>
+        <p class="muted small">Counted across every role tracked in the last @HistoryDays days, live or not. <a href="/advertisers?sort=reposts@(Category is null ? "&category=" + CategoryNav.AllKey : Category != Categories.DefaultKey ? "&category=" + Category : "")">All advertisers by re-post rate</a>.</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RepostedRole> Reposted { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<AdvertiserReport> Reposters { get; set; } = [];
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+    [Parameter, EditorRequired] public int HistoryDays { get; set; }
+
+    /// <summary>The category shown; null for all tech.</summary>
+    [Parameter] public string? Category { get; set; }
+}

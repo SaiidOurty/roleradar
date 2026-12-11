@@ -23,8 +23,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     // Coolify/Traefik terminates TLS and forwards the original scheme.
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Trust forwarded headers only from private (Docker network) addresses, where Traefik runs. If the container
+    // port were ever published, a client couldn't then fake X-Forwarded-For to dodge the per-IP rate limit.
     o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
+    foreach (var range in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "::1/128", "fc00::/7" })
+        o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(range));
 });
 
 // Public API: 60 requests a minute per client IP (the real IP, after forwarded headers),
@@ -38,6 +42,11 @@ builder.Services.AddRateLimiter(o =>
 });
 builder.Services.AddOutputCache(o =>
     o.AddPolicy("api", p => p.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*")));
+
+// docker-compose falls back to a well-known database password for local runs: refuse it anywhere else.
+if (!builder.Environment.IsDevelopment() &&
+    builder.Configuration.GetConnectionString("RoleRadar")?.Contains("Password=roleradar-local", StringComparison.OrdinalIgnoreCase) == true)
+    throw new InvalidOperationException("The database is using the local default password. Set SERVICE_PASSWORD_POSTGRES.");
 
 var app = builder.Build();
 

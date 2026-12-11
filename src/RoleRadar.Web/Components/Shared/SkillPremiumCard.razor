@@ -1,0 +1,33 @@
+@* Insights: what roles mentioning each skill pay against same-level roles that don't. *@
+<section class="card">
+    <h2>Skill pay premium</h2>
+    <p class="muted small">
+        What live roles mentioning each skill advertise, against roles <em>at the same level</em> that don't mention it.
+        Comparing level with level stops skills that mostly appear in senior adverts looking better paid just because senior roles are.
+        Skills with fewer than eight comparable salaried roles are left out. A premium shows what the market pays alongside a skill, not that learning it alone raises pay.
+    </p>
+    @if (Premiums.Count == 0) { <p class="muted">Not enough salaried roles to compare yet.</p> }
+    else
+    {
+        <div class="table-wrap">
+            <table class="report">
+                <thead><tr><th>Skill</th><th class="num">Salaried roles</th><th class="num">Median pay</th><th class="num" title="Median gap to same-level roles without the skill">Premium</th></tr></thead>
+                <tbody>
+                    @foreach (var p in Premiums)
+                    {
+                        <tr>
+                            <td>@p.Skill</td>
+                            <td class="num">@p.Roles</td>
+                            <td class="num">@UiFormat.Money(p.Median)</td>
+                            <td class="num"><strong class="@(p.Premium > 0 ? "good-text" : p.Premium < 0 ? "warn-text" : "")">@UiFormat.MoneyDiff(p.Premium)</strong></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SkillPremium> Premiums { get; set; } = [];
+}

@@ -52,41 +52,14 @@ else
             {
                 <li>
                     <span class="bar-label">@s.Skill</span>
-                    <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth(s.Share, _skills[0].Share)"></span></span>
+                    <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth(s.Share, _skills[0].Share)"></span></span>
                     <span class="bar-value">@UiFormat.Percent(s.Share) <span class="muted">(@s.Roles)</span></span>
                 </li>
             }
         </ul>
     </section>
 
-    <section class="card">
-        <h2>Skill pay premium</h2>
-        <p class="muted small">
-            What live roles mentioning each skill advertise, against roles <em>at the same level</em> that don't mention it.
-            Comparing level with level stops skills that mostly appear in senior adverts looking better paid just because senior roles are.
-            Skills with fewer than eight comparable salaried roles are left out. A premium shows what the market pays alongside a skill, not that learning it alone raises pay.
-        </p>
-        @if (_premiums!.Count == 0) { <p class="muted">Not enough salaried roles to compare yet.</p> }
-        else
-        {
-            <div class="table-wrap">
-                <table class="report">
-                    <thead><tr><th>Skill</th><th class="num">Salaried roles</th><th class="num">Median pay</th><th class="num" title="Median gap to same-level roles without the skill">Premium</th></tr></thead>
-                    <tbody>
-                        @foreach (var p in _premiums)
-                        {
-                            <tr>
-                                <td>@p.Skill</td>
-                                <td class="num">@p.Roles</td>
-                                <td class="num">@UiFormat.Money(p.Median)</td>
-                                <td class="num"><strong class="@(p.Premium > 0 ? "good-text" : p.Premium < 0 ? "warn-text" : "")">@UiFormat.MoneyDiff(p.Premium)</strong></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-    </section>
+    <SkillPremiumCard Premiums="_premiums!" />
 
     @if (_hasSponsors && _live.Count > 0)
     {
@@ -110,7 +83,7 @@ else
                     {
                         <li>
                             <span class="bar-label">@s.Name</span>
-                            <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth(s.Roles, _topSponsors[0].Roles)"></span></span>
+                            <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth(s.Roles, _topSponsors[0].Roles)"></span></span>
                             <span class="bar-value">@s.Roles @(s.Roles == 1 ? "role" : "roles")</span>
                         </li>
                     }
@@ -137,7 +110,7 @@ else
                         var n = _live.Count(r => r.Cluster.Arrangement.Mode == mode);
                         <li>
                             <span class="bar-label">@label</span>
-                            <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth(n, stated)"></span></span>
+                            <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth(n, stated)"></span></span>
                             <span class="bar-value">@UiFormat.Percent((double)n / stated) <span class="muted">(@n)</span></span>
                         </li>
                     }
@@ -161,48 +134,7 @@ else
         </section>
     }
 
-    <section class="card" id="ghost-jobs">
-        <h2>Ghost-job leaderboard</h2>
-        <p class="muted small">
-            Live roles the same advertiser keeps re-posting as new, at least a week after its last advert, on the same job board.
-            A re-post isn't proof a job is fake, but a role re-posted again and again is often hard to fill, already filled, or not really open.
-        </p>
-        @if (_reposted!.Count == 0) { <p class="muted">No live roles have been re-posted yet.</p> }
-        else
-        {
-            <div class="table-wrap">
-                <table class="report">
-                    <thead><tr><th>Role</th><th class="num">Re-posts</th><th class="num">Advertisers</th><th class="num">First advertised</th></tr></thead>
-                    <tbody>
-                        @foreach (var r in _reposted)
-                        {
-                            <tr>
-                                <td><a href="/roles/@r.Role.Cluster.Key">@r.Role.Cluster.Title</a> <span class="muted small">· @UiFormat.Places(r.Role.Cluster)</span></td>
-                                <td class="num"><strong class="@(r.Reposts >= 3 ? "warn-text" : "")">@r.Reposts</strong></td>
-                                <td class="num">@r.Advertisers</td>
-                                <td class="num">@UiFormat.Ago(r.FirstAdvertisedAt, _now)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-        @if (_reposters!.Count > 0)
-        {
-            <h3>Advertisers re-posting the most roles</h3>
-            <ul class="bars">
-                @foreach (var a in _reposters)
-                {
-                    <li>
-                        <span class="bar-label">@a.Name</span>
-                        <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth(a.RepostedRoles, _reposters[0].RepostedRoles)"></span></span>
-                        <span class="bar-value">@a.RepostedRoles of @a.Roles @(a.Roles == 1 ? "role" : "roles") <span class="muted">(@UiFormat.Percent(a.RepostRate))</span></span>
-                    </li>
-                }
-            </ul>
-            <p class="muted small">Counted across every role tracked in the last @Options.Value.HistoryDays days, live or not. <a href="/advertisers?sort=reposts@(_category is null ? "&category=" + CategoryNav.AllKey : _category != Categories.DefaultKey ? "&category=" + _category : "")">All advertisers by re-post rate</a>.</p>
-        }
-    </section>
+    <GhostJobsCard Reposted="_reposted!" Reposters="_reposters!" Now="_now" HistoryDays="Options.Value.HistoryDays" Category="@_category" />
 
     <section class="card">
         <h2>Pay by seniority</h2>
@@ -210,38 +142,7 @@ else
         <SalaryTable Buckets="_bySeniority" Heading="Level" />
     </section>
 
-    <section class="card" id="ons" aria-labelledby="ons-title">
-        <h2 id="ons-title">Advertised pay against what people earn</h2>
-        <p class="muted small">
-            The median advertised salary of live roles, next to what UK full-time employees in the same occupation earned
-            (@OnsBenchmarks.Edition, gross, bonuses included). Roles are matched to an occupation by job title, so it's an
-            approximation. Adverts lean towards London and senior roles, and ONS counts everyone in the job however long
-            they've been there, so a gap isn't by itself a sign of over- or under-paying.
-        </p>
-        @if (_ons!.Count == 0) { <p class="muted">Not enough salaried live roles to compare yet.</p> }
-        else
-        {
-            <div class="table-wrap">
-                <table class="report">
-                    <thead><tr><th>ONS occupation</th><th class="num">Salaried roles</th><th class="num">Advertised median</th><th class="num">ONS median</th><th class="num">Difference</th><th>Advertised median in the ONS spread</th></tr></thead>
-                    <tbody>
-                        @foreach (var o in _ons)
-                        {
-                            <tr>
-                                <td>@o.Occupation.Name <span class="muted small">(SOC @o.Occupation.Code)</span></td>
-                                <td class="num">@o.Roles</td>
-                                <td class="num">@UiFormat.Money(o.AdvertisedMedian)</td>
-                                <td class="num">@UiFormat.Money(o.Occupation.Median)</td>
-                                <td class="num">@UiFormat.MoneyDiff(o.Gap)</td>
-                                <td>@OnsBenchmarks.Describe(o.Position)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-        <p class="muted small">Source: <a href="@OnsBenchmarks.SourceUrl" rel="noopener">@OnsBenchmarks.Source</a>, @OnsBenchmarks.Edition.</p>
-    </section>
+    <OnsBenchmarkCard Comparisons="_ons!" />
 
     <section class="card">
         <h2>Pay by location</h2>
@@ -260,7 +161,7 @@ else
                 {
                     <li>
                         <span class="bar-label">@m.Month.ToString("MMM yyyy")</span>
-                        <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @BarWidth((double)m.Median, (double)_byMonth.Max(x => x.Median))"></span></span>
+                        <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: @UiFormat.BarWidth((double)m.Median, (double)_byMonth.Max(x => x.Median))"></span></span>
                         <span class="bar-value">@UiFormat.Money(m.Median) <span class="muted">(@m.Roles roles)</span></span>
                     </li>
                 }
@@ -334,6 +235,4 @@ else
         }
     }
 
-    private static string BarWidth(double value, double max) =>
-        max <= 0 ? "0%" : $"{Math.Round(value / max * 100, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";
 }

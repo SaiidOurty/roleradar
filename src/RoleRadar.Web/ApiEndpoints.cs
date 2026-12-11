@@ -32,12 +32,14 @@ public static class ApiEndpoints
             .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts.");
 
         // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
-        app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, int? minScore, string? q, string? category, bool? sponsor, string? mode, bool? contract, string? ir35, string? verdict, CancellationToken ct) =>
+        app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, TimeProvider clock, Microsoft.Extensions.Options.IOptions<RoleRadarOptions> options, int? minScore, string? q, string? category, bool? sponsor, string? mode, bool? contract, string? ir35, string? verdict, CancellationToken ct) =>
             {
                 var (query, error) = ParseQuery(minScore, q, category, sponsor, mode, contract, ir35, verdict);
                 if (error is not null) return error;
                 var snapshot = await s.GetAsync(ct);
-                var root = new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/");
+                var root = Uri.TryCreate(options.Value.PublicUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var configured) && configured.Scheme == Uri.UriSchemeHttps
+                    ? configured
+                    : new Uri($"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}/");
                 var feed = RssFeed.Build(snapshot.Roles.Where(r => s.IsLive(r.Cluster)), root, query!, clock.GetUtcNow());
                 return Results.Text(feed.Declaration + Environment.NewLine + feed.ToString(), "application/rss+xml; charset=utf-8");
             })

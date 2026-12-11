@@ -1,0 +1,85 @@
+@* One role in the role list: title, stack, place, pay, working pattern, and chips for what stands out. *@
+<a class="role" href="/roles/@Role.Cluster.Key">
+    <div>
+        <h3>@Role.Cluster.Title</h3>
+        @if (StackLine(Role) is { Length: > 0 } stack)
+        {
+            <p class="role-stack"><span class="visually-hidden">Stack: </span>@stack</p>
+        }
+        <div class="role-meta">
+            <span title="@string.Join(", ", Role.Cluster.Locations)"><Icon Name="pin" />@UiFormat.Places(Role.Cluster)</span>
+            <span><Icon Name="pound" />@UiFormat.SalaryWithBasis(Role)</span>
+            @if (WorkLine(Role.Cluster.Arrangement) is { Length: > 0 } work)
+            {
+                <span><Icon Name="home" />@work</span>
+            }
+            <span><Icon Name="clock" />First advertised @UiFormat.Ago(Role.Cluster.FirstAdvertisedAt, Now)</span>
+        </div>
+        @if (Role.Cluster.Listings.Count > 1 || Role.VisaSponsor || Applied is not null || Role.Signal.Flags.Any(IsWarning))
+        {
+            <div class="chips role-posters">
+                @if (Role.Cluster.Listings.Count > 1)
+                {
+                    <span class="chip">@Role.Cluster.Listings.Count adverts · @Role.Cluster.Posters.Count @(Role.Cluster.Posters.Count == 1 ? "advertiser" : "advertisers")</span>
+                }
+                @if (Applied is not null)
+                {
+                    <span class="chip chip--applied">Applied @UiFormat.Ago(Applied.Applied.AppliedAt, Now)</span>
+                    @if (Applied.NewAdverts.Count > 0)
+                    {
+                        <span class="chip chip--high" title="Same role, newly advertised: no need to apply again">@Applied.NewAdverts.Count new @(Applied.NewAdverts.Count == 1 ? "advert" : "adverts") since</span>
+                    }
+                }
+                @if (Role.VisaSponsor)
+                {
+                    <span class="chip chip--good">Visa sponsor</span>
+                }
+                @foreach (var f in Role.Signal.Flags.Where(IsWarning).Take(3))
+                {
+                    <span class="chip @(f.Severity == FlagSeverity.High ? "chip--high" : "chip--warn")">@FlagShort(f.Code)</span>
+                }
+            </div>
+        }
+    </div>
+    <ScoreBadge Signal="Role.Signal" />
+</a>
+
+@code {
+    [Parameter, EditorRequired] public RoleView Role { get; set; } = default!;
+
+    /// <summary>The visitor's application for this role, if they marked one.</summary>
+    [Parameter] public AppliedMatch? Applied { get; set; }
+
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+
+    /// <summary>"Hybrid, 2 days in office · Contract, outside IR35"; empty when the adverts don't say.</summary>
+    private static string WorkLine(WorkArrangement a) =>
+        string.Join(" · ", new[] { a.ModeText, a.ContractText }.Where(s => s.Length > 0));
+
+    /// <summary>
+    /// The skills under a role's title. When the title doesn't name the stack ("Senior Software Engineer"),
+    /// the category the advert text or search put it in leads, so the card still says what the job is.
+    /// </summary>
+    private static string StackLine(RoleView r)
+    {
+        var parts = new List<string>();
+        if (r.Cluster.Category != Categories.GeneralKey &&
+            CategoryClassifier.Match(r.Cluster.Representative) is { Reason: not CategoryReason.Title })
+            parts.Add(CategoryNav.NameOf(r.Cluster.Category));
+        parts.AddRange(r.Stack ?? []);
+        return string.Join(" · ", parts.Take(4));
+    }
+
+    private static bool IsWarning(SignalFlag f) => f.Severity is FlagSeverity.Warning or FlagSeverity.High;
+
+    private static string FlagShort(string code) => code switch
+    {
+        "multi-agency" => "Same role, several agencies",
+        "reposted" => "Re-posted",
+        "long-running" => "Open a long time",
+        "agency-only" => "Agency only",
+        _ when code.StartsWith("scam.") => "Scam warning",
+        _ when code.Contains("salary") => "Salary hidden",
+        _ => code,
+    };
+}

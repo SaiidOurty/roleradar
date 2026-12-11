@@ -25,6 +25,10 @@ public static class UiFormat
         ? d.Min == d.Max ? Money(d.Min) : $"{Money(d.Min)}–{Money(d.Max)}"
         : r.EstimatedSalary is { } e ? $"~{Money(e.P25)}–{Money(e.P75)}" : "Not stated";
 
+    /// <summary>The salary, marked "(estimated)" when no advert states one and it was worked out from similar roles.</summary>
+    public static string SalaryWithBasis(RoleView r) =>
+        r.Cluster.DisclosedSalary is null && r.EstimatedSalary is not null ? $"{Salary(r)} (estimated)" : Salary(r);
+
     /// <summary>
     /// How long ago, in calendar days in UK time: an advert seen yesterday evening is "yesterday" this morning,
     /// not "today" because fewer than 24 hours have passed.
@@ -73,6 +77,10 @@ public static class UiFormat
         FlagSeverity.Warning => "warn",
         _ => "high",
     };
+
+    /// <summary>A bar's CSS width as a share of the longest bar, e.g. "62.5%".</summary>
+    public static string BarWidth(double value, double max) =>
+        max <= 0 ? "0%" : $"{Math.Round(value / max * 100, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";
 
     public static string Percent(double share) => $"{Math.Round(share * 100):0}%";
 

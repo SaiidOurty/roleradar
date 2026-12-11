@@ -120,51 +120,7 @@
             <div class="roles">
                 @foreach (var r in _visible.Take(_shown))
                 {
-                    <a class="role" href="/roles/@r.Cluster.Key">
-                        <div>
-                            <h3>@r.Cluster.Title</h3>
-                            @if (StackLine(r) is { Length: > 0 } stack)
-                            {
-                                <p class="role-stack"><span class="visually-hidden">Stack: </span>@stack</p>
-                            }
-                            <div class="role-meta">
-                                <span title="@string.Join(", ", r.Cluster.Locations)"><Icon Name="pin" />@UiFormat.Places(r.Cluster)</span>
-                                <span><Icon Name="pound" />@SalaryText(r)</span>
-                                @if (WorkLine(r.Cluster.Arrangement) is { Length: > 0 } work)
-                                {
-                                    <span><Icon Name="home" />@work</span>
-                                }
-                                <span><Icon Name="clock" />First advertised @UiFormat.Ago(r.Cluster.FirstAdvertisedAt, _now)</span>
-                            </div>
-                            @{ var applied = _applied.GetValueOrDefault(r.Cluster.Key); }
-                            @if (r.Cluster.Listings.Count > 1 || r.VisaSponsor || applied is not null || r.Signal.Flags.Any(IsWarning))
-                            {
-                                <div class="chips role-posters">
-                                    @if (r.Cluster.Listings.Count > 1)
-                                    {
-                                        <span class="chip">@r.Cluster.Listings.Count adverts · @r.Cluster.Posters.Count @(r.Cluster.Posters.Count == 1 ? "advertiser" : "advertisers")</span>
-                                    }
-                                    @if (applied is not null)
-                                    {
-                                        <span class="chip chip--applied">Applied @UiFormat.Ago(applied.Applied.AppliedAt, _now)</span>
-                                        @if (applied.NewAdverts.Count > 0)
-                                        {
-                                            <span class="chip chip--high" title="Same role, newly advertised: no need to apply again">@applied.NewAdverts.Count new @(applied.NewAdverts.Count == 1 ? "advert" : "adverts") since</span>
-                                        }
-                                    }
-                                    @if (r.VisaSponsor)
-                                    {
-                                        <span class="chip chip--good">Visa sponsor</span>
-                                    }
-                                    @foreach (var f in r.Signal.Flags.Where(IsWarning).Take(3))
-                                    {
-                                        <span class="chip @(f.Severity == FlagSeverity.High ? "chip--high" : "chip--warn")">@FlagShort(f.Code)</span>
-                                    }
-                                </div>
-                            }
-                        </div>
-                        <ScoreBadge Signal="r.Signal" />
-                    </a>
+                    <RoleCard Role="r" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" />
                 }
             </div>
 
@@ -194,7 +150,7 @@
                         <div class="example-head">
                             <div>
                                 <h3>@ex.Cluster.Title</h3>
-                                <p class="muted small">@UiFormat.Places(ex.Cluster) · @SalaryText(ex)</p>
+                                <p class="muted small">@UiFormat.Places(ex.Cluster) · @UiFormat.SalaryWithBasis(ex)</p>
                             </div>
                             <ScoreBadge Signal="ex.Signal" />
                         </div>
@@ -343,40 +299,4 @@
             _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstAdvertisedAt),
         };
     }
-
-    /// <summary>"Hybrid, 2 days in office · Contract, outside IR35"; empty when the adverts don't say.</summary>
-    private static string WorkLine(WorkArrangement a) =>
-        string.Join(" · ", new[] { a.ModeText, a.ContractText }.Where(s => s.Length > 0));
-
-    /// <summary>
-    /// The skills under a role's title. When the title doesn't name the stack ("Senior Software Engineer"),
-    /// the category the advert text or search put it in leads, so the card still says what the job is.
-    /// </summary>
-    private static string StackLine(RoleView r)
-    {
-        var parts = new List<string>();
-        if (r.Cluster.Category != Categories.GeneralKey &&
-            CategoryClassifier.Match(r.Cluster.Representative) is { Reason: not CategoryReason.Title })
-            parts.Add(CategoryNav.NameOf(r.Cluster.Category));
-        parts.AddRange(r.Stack ?? []);
-        return string.Join(" · ", parts.Take(4));
-    }
-
-    private static bool IsWarning(SignalFlag f) => f.Severity is FlagSeverity.Warning or FlagSeverity.High;
-
-    private static string SalaryText(RoleView r) =>
-        r.Cluster.DisclosedSalary is null && r.EstimatedSalary is not null
-            ? $"{UiFormat.Salary(r)} (estimated)"
-            : UiFormat.Salary(r);
-
-    private static string FlagShort(string code) => code switch
-    {
-        "multi-agency" => "Same role, several agencies",
-        "reposted" => "Re-posted",
-        "long-running" => "Open a long time",
-        "agency-only" => "Agency only",
-        _ when code.StartsWith("scam.") => "Scam warning",
-        _ when code.Contains("salary") => "Salary hidden",
-        _ => code,
-    };
 }

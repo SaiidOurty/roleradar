@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\RoleRadar.Core\RoleRadar.Core.csproj" />
     <ProjectReference Include="..\..\src\RoleRadar.Infrastructure\RoleRadar.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\RoleRadar.Web\RoleRadar.Web.csproj" />
   </ItemGroup>
 
 </Project>

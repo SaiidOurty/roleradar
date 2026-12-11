@@ -18,6 +18,8 @@ services:
       CompaniesHouse__ApiKey: ${COMPANIES_HOUSE_API_KEY:-}
       Claude__ApiKey: ${ANTHROPIC_API_KEY:-}
       RoleRadar__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
+      # Coolify sets SERVICE_URL_WEB to the public address; RSS links use it rather than the request Host header.
+      RoleRadar__PublicUrl: ${SERVICE_URL_WEB:-}
     expose:
       - "8080"
 

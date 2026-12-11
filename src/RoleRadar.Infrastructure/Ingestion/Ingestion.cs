@@ -23,6 +23,12 @@ public sealed class RoleRadarOptions
 
     /// <summary>Load a synthetic, clearly labelled dataset when no job board is configured.</summary>
     public bool SeedDemoData { get; set; } = true;
+
+    /// <summary>
+    /// The site's public address, e.g. https://roleradar.example. Links in the RSS feed use it; when unset they
+    /// fall back to the request's own address, which a client controls through the Host header.
+    /// </summary>
+    public string? PublicUrl { get; set; }
 }
 
 /// <summary>

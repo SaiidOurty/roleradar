@@ -1,0 +1,37 @@
+@* Insights: median advertised pay per occupation against ONS earnings for it. *@
+<section class="card" id="ons" aria-labelledby="ons-title">
+    <h2 id="ons-title">Advertised pay against what people earn</h2>
+    <p class="muted small">
+        The median advertised salary of live roles, next to what UK full-time employees in the same occupation earned
+        (@OnsBenchmarks.Edition, gross, bonuses included). Roles are matched to an occupation by job title, so it's an
+        approximation. Adverts lean towards London and senior roles, and ONS counts everyone in the job however long
+        they've been there, so a gap isn't by itself a sign of over- or under-paying.
+    </p>
+    @if (Comparisons.Count == 0) { <p class="muted">Not enough salaried live roles to compare yet.</p> }
+    else
+    {
+        <div class="table-wrap">
+            <table class="report">
+                <thead><tr><th>ONS occupation</th><th class="num">Salaried roles</th><th class="num">Advertised median</th><th class="num">ONS median</th><th class="num">Difference</th><th>Advertised median in the ONS spread</th></tr></thead>
+                <tbody>
+                    @foreach (var o in Comparisons)
+                    {
+                        <tr>
+                            <td>@o.Occupation.Name <span class="muted small">(SOC @o.Occupation.Code)</span></td>
+                            <td class="num">@o.Roles</td>
+                            <td class="num">@UiFormat.Money(o.AdvertisedMedian)</td>
+                            <td class="num">@UiFormat.Money(o.Occupation.Median)</td>
+                            <td class="num">@UiFormat.MoneyDiff(o.Gap)</td>
+                            <td>@OnsBenchmarks.Describe(o.Position)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <p class="muted small">Source: <a href="@OnsBenchmarks.SourceUrl" rel="noopener">@OnsBenchmarks.Source</a>, @OnsBenchmarks.Edition.</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<OnsComparison> Comparisons { get; set; } = [];
+}

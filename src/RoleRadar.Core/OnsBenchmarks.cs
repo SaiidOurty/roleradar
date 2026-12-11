@@ -102,7 +102,7 @@ public static class OnsBenchmarks
             .Select(g =>
             {
                 var sorted = g.Select(x => x.Mid!.Value).Order().ToList();
-                var median = Math.Round(SalaryEstimator.Percentile(sorted, 0.5) / 500m) * 500m;
+                var median = Insights.RoundPay(SalaryEstimator.Percentile(sorted, 0.5));
                 return new OnsComparison(g.Key, sorted.Count, median, Position(g.Key, median));
             })
             .OrderByDescending(c => c.Roles).ThenBy(c => c.Occupation.Code)

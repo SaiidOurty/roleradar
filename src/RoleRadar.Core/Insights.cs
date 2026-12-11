@@ -122,8 +122,8 @@ public static partial class Insights
             if (compared.Count < minRoles) continue;
             var gaps = compared.Select(x => x.Mid - baseline[x.Level]).Order().ToList();
             result.Add(new SkillPremium(skill.Name, compared.Count,
-                Round(SalaryEstimator.Percentile(compared.Select(x => x.Mid).Order().ToList(), 0.5)),
-                Round(SalaryEstimator.Percentile(gaps, 0.5))));
+                RoundPay(SalaryEstimator.Percentile(compared.Select(x => x.Mid).Order().ToList(), 0.5)),
+                RoundPay(SalaryEstimator.Percentile(gaps, 0.5))));
         }
         return result.OrderByDescending(p => p.Premium).ThenByDescending(p => p.Roles).ThenBy(p => p.Skill).ToList();
     }
@@ -163,7 +163,7 @@ public static partial class Insights
     public static decimal? MedianSalary(IReadOnlyList<RoleView> roles)
     {
         var sorted = roles.Select(RoleMidpoint).OfType<decimal>().Order().ToList();
-        return sorted.Count == 0 ? null : Round(SalaryEstimator.Percentile(sorted, 0.5));
+        return sorted.Count == 0 ? null : RoundPay(SalaryEstimator.Percentile(sorted, 0.5));
     }
 
     public static IReadOnlyList<SalaryBucket> SalaryBySeniority(IReadOnlyList<RoleView> roles) =>
@@ -188,7 +188,7 @@ public static partial class Insights
             .Select(g =>
             {
                 var sorted = g.Select(x => x.Mid!.Value).Order().ToList();
-                return new MonthlySalary(g.Key, sorted.Count, Round(SalaryEstimator.Percentile(sorted, 0.5)));
+                return new MonthlySalary(g.Key, sorted.Count, RoundPay(SalaryEstimator.Percentile(sorted, 0.5)));
             })
             .ToList();
 
@@ -201,12 +201,13 @@ public static partial class Insights
             {
                 var sorted = g.Select(x => x.Mid!.Value).Order().ToList();
                 return new SalaryBucket(g.Key, sorted.Count,
-                    Round(SalaryEstimator.Percentile(sorted, 0.25)),
-                    Round(SalaryEstimator.Percentile(sorted, 0.5)),
-                    Round(SalaryEstimator.Percentile(sorted, 0.75)));
+                    RoundPay(SalaryEstimator.Percentile(sorted, 0.25)),
+                    RoundPay(SalaryEstimator.Percentile(sorted, 0.5)),
+                    RoundPay(SalaryEstimator.Percentile(sorted, 0.75)));
             });
 
-    private static decimal Round(decimal value) => Math.Round(value / 500m) * 500m;
+    /// <summary>Pay figures are shown to the nearest £500: finer than that is noise in advertised salaries.</summary>
+    public static decimal RoundPay(decimal value) => Math.Round(value / 500m) * 500m;
 
     /// <summary>
     /// The role's history, oldest first: its first advert, each further advertiser,
