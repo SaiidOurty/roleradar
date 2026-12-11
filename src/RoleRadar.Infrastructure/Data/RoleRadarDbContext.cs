@@ -41,6 +41,7 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
     public DbSet<RoleInsight> RoleInsights => Set<RoleInsight>();
     public DbSet<IngestionRun> IngestionRuns => Set<IngestionRun>();
     public DbSet<MarketDay> MarketDays => Set<MarketDay>();
+    public DbSet<CompanyRecord> Companies => Set<CompanyRecord>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -70,6 +71,18 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
             e.ToTable("role_insights");
             e.HasKey(x => x.ClusterKey);
             e.Property(x => x.ClusterKey).HasMaxLength(100);
+        });
+
+        b.Entity<CompanyRecord>(e =>
+        {
+            e.ToTable("company_checks");
+            e.HasKey(x => x.PosterKey);
+            e.Property(x => x.PosterKey).HasMaxLength(200);
+            e.Property(x => x.Number).HasMaxLength(16);
+            e.Property(x => x.Name).HasMaxLength(300);
+            e.Property(x => x.Status).HasMaxLength(40);
+            e.Property(x => x.Locality).HasMaxLength(120);
+            e.Property(x => x.SicCodes).HasMaxLength(100);
         });
 
         b.Entity<MarketDay>(e =>

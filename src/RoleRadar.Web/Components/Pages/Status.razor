@@ -6,6 +6,7 @@
 @inject IEnumerable<IJobSource> Sources
 @inject RoleEnricher Enricher
 @inject TimeProvider Clock
+@inject RoleRadar.Infrastructure.Companies.CompanyCheckService CompanyChecks
 
 <PageTitle>Status · Role Radar</PageTitle>
 
@@ -35,6 +36,7 @@ else
                 <li><span class="dot @(s.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> @s.Source: @(s.IsConfigured ? "connected" : "not configured")</li>
             }
             <li><span class="dot @(Enricher.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Claude (role explanations): @(Enricher.IsConfigured ? "connected" : "not configured")</li>
+            <li><span class="dot @(CompanyChecks.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Companies House: @(CompanyChecks.IsConfigured ? $"connected, {_companiesFound} of {_companiesChecked} advertisers matched" : "not configured")</li>
         </ul>
     </section>
 
@@ -97,7 +99,7 @@ else
 @code {
     private MarketSnapshot? _snapshot;
     private List<IngestionRun>? _runs;
-    private int _listings, _insights;
+    private int _listings, _insights, _companiesChecked, _companiesFound;
     private List<(DateOnly Day, bool Backfilled)> _history = [];
     private DateTimeOffset _now;
 
@@ -107,6 +109,8 @@ else
         _snapshot = await Snapshots.GetAsync();
         _listings = await Db.Listings.CountAsync();
         _insights = await Db.RoleInsights.CountAsync();
+        _companiesChecked = await Db.Companies.CountAsync();
+        _companiesFound = await Db.Companies.CountAsync(c => c.Found);
         // One entry per day, whichever categories that day has rows for.
         _history = (await Db.MarketDays.AsNoTracking()
                 .Select(d => new { d.Day, d.Backfilled })

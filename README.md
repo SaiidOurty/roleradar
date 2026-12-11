@@ -15,6 +15,7 @@ Job hunting in UK tech means seeing the same vacancy again and again. Three agen
 ## Features
 
 - **Categories.** Each advert goes into one of 17 categories (`src/RoleRadar.Core/Categories.cs`): a job family in the title decides first (security, AI, data, cloud, QA, mobile), then a language or platform, then the stack in the advert text, then a language search that found it; anything still unclear is general software. Role pages show which rule decided and the stack the adverts mention. Roles are grouped, scored and priced within their category.
+- **Companies House checks.** Advertisers are matched by exact registered name and re-checked monthly. Dissolved, failing or brand-new companies lower a role's score; long-established direct employers raise it; an "employer" registered as a recruitment business is flagged.
 - **Duplicate detection.** Titles are normalised ("Snr C# Engineer" ≈ "Senior .NET Developer") and compared with Jaccard similarity. Advert text is compared with word 3-gram shingles. Matches are merged with union-find, and junior and senior roles are never merged.
 - **Agency-aware grouping.** Agencies post many different jobs under one generic title and template. Same-advertiser adverts only merge when the text is a near-identical copy, and each advertiser's repeated boilerplate is ignored when comparing against others.
 - **Repost detection.** The same advert published again by the same advertiser 7+ days later counts as a repost. Same-day copies in other towns are flagged as one job listed in several locations.
@@ -77,6 +78,7 @@ docker compose up --build   # http://localhost:8080
 |---|---|---|
 | Reed key | `Reed__ApiKey` | Free at reed.co.uk/developers |
 | Adzuna keys | `Adzuna__AppId`, `Adzuna__AppKey` | Free at developer.adzuna.com |
+| Companies House key | `CompaniesHouse__ApiKey` | Optional, free at developer.company-information.service.gov.uk; turns on advertiser checks |
 | Claude key | `Claude__ApiKey` | Optional, powers "Explain this role" |
 | Database | `ConnectionStrings__RoleRadar` | `Host=...` uses PostgreSQL, anything else uses SQLite |
 

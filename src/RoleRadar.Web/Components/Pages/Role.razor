@@ -150,7 +150,7 @@ else
                         @foreach (var l in c.Listings.OrderBy(l => l.FirstSeenAt))
                         {
                             <tr>
-                                <td>@l.Company</td>
+                                <td>@l.Company @if (_snapshot?.CompanyFor(l.Company) is { } co) { <br /><CompanyBadge Company="co" /> }</td>
                                 <td>@UiFormat.Poster(l.PosterType)</td>
                                 <td>@l.Title</td>
                                 <td>@(l.Location.Length > 0 ? l.Location : "Not stated")</td>
@@ -179,6 +179,7 @@ else
 @code {
     [Parameter] public string Key { get; set; } = "";
     private RoleView? _role;
+    private MarketSnapshot? _snapshot;
     private RoleInsight? _insight;
     private DateTimeOffset _now;
     private bool _loaded;
@@ -202,7 +203,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         _now = Clock.GetUtcNow();
-        var snapshot = await Snapshots.GetAsync();
+        var snapshot = _snapshot = await Snapshots.GetAsync();
         _role = snapshot.Roles.FirstOrDefault(r => r.Cluster.Key == Key);
         _insight = _role is null ? null : await Enricher.GetCachedAsync(_role.Cluster.Key);
         _loaded = true;

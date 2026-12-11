@@ -41,6 +41,7 @@ else
                     <th class="num" title="Roles it re-posted as new at least a week later">Re-post rate</th>
                     <th class="num" title="Roles other advertisers were also advertising">Shared roles</th>
                     <th class="num">Salary hidden</th><th class="num">Average score</th>
+                    @if (_companies) { <th>Companies House</th> }
                 </tr>
             </thead>
             <tbody>
@@ -55,6 +56,7 @@ else
                         <td class="num">@UiFormat.Percent(a.SharedRate)</td>
                         <td class="num @(a.HiddenSalaryShare >= 0.5 ? "warn-text" : "")">@UiFormat.Percent(a.HiddenSalaryShare)</td>
                         <td class="num">@a.AverageScore</td>
+                        @if (_companies) { <td><CompanyBadge Company="@_snapshot!.CompanyFor(a.Name)" /></td> }
                     </tr>
                 }
             </tbody>
@@ -79,6 +81,8 @@ else
 
     private RoleRadarOptions Options => OptionsAccessor.Value;
     private IReadOnlyList<AdvertiserReport>? _reports;
+    private MarketSnapshot? _snapshot;
+    private bool _companies;
 
     private string SortKey => SortOptions.Any(o => o.Key == Sort) ? Sort! : "adverts";
 
@@ -104,6 +108,8 @@ else
     protected override async Task OnInitializedAsync()
     {
         _category = CategoryNav.Resolve(CategoryQuery);
-        _reports = Insights.Advertisers((await Snapshots.GetAsync()).RolesIn(_category).ToList(), MinAdverts);
+        _snapshot = await Snapshots.GetAsync();
+        _companies = _snapshot.Companies is { Count: > 0 };
+        _reports = Insights.Advertisers(_snapshot.RolesIn(_category).ToList(), MinAdverts);
     }
 }

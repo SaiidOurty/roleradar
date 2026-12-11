@@ -1,4 +1,5 @@
 using RoleRadar.Infrastructure.Ai;
+using RoleRadar.Infrastructure.Companies;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Infrastructure.Demo;
 using RoleRadar.Infrastructure.Ingestion;
@@ -34,10 +35,12 @@ public static class DependencyInjection
         services.Configure<ReedOptions>(config.GetSection("Reed"));
         services.Configure<AdzunaOptions>(config.GetSection("Adzuna"));
         services.Configure<ClaudeOptions>(config.GetSection("Claude"));
+        services.Configure<CompaniesHouseOptions>(config.GetSection("CompaniesHouse"));
 
         services.TryAddTimeProvider();
         services.AddHttpClient<ReedJobSource>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient<AdzunaJobSource>(c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHttpClient<CompaniesHouseClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton<PostcodeCache>();
         services.AddHttpClient<PostcodeTowns>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<ReedJobSource>());
@@ -46,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<ListingStore>();
         services.AddScoped<IngestionService>();
         services.AddScoped<MarketHistoryService>();
+        services.AddScoped<CompanyCheckService>();
         services.AddScoped<RoleEnricher>();
         services.AddSingleton<MarketSnapshotService>();
         if (runIngestionWorker) services.AddHostedService<IngestionWorker>();

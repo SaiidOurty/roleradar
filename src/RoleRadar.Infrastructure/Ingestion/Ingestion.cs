@@ -65,7 +65,8 @@ public sealed class MarketSnapshotService(
             var listings = (await db.Listings.AsNoTracking().ToListAsync(ct))
                 .Where(l => l.LastSeenAt >= cutoff)
                 .ToList();
-            var snapshot = MarketAnalyzer.Analyze(listings, now);
+            var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.PosterKey, ct);
+            var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies);
             _snapshot = snapshot;
             return snapshot;
         }
@@ -178,6 +179,16 @@ public sealed class IngestionWorker(
             {
                 // History is a nice-to-have: a failure here must not stop the next fetch.
                 log.LogError(ex, "Recording market history failed");
+            }
+            try
+            {
+                // Checked after the fetch so new advertisers are covered; the snapshot is rebuilt to show the results.
+                var companies = scope.ServiceProvider.GetRequiredService<RoleRadar.Infrastructure.Companies.CompanyCheckService>();
+                if (await companies.RunAsync(stoppingToken) > 0) await snapshots.RefreshAsync(stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, "Companies House checks failed");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));

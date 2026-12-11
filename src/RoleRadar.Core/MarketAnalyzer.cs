@@ -18,7 +18,8 @@ public sealed record MarketSnapshot(
     DateTimeOffset GeneratedAt,
     MarketStats Stats,
     IReadOnlyList<RoleView> Roles,
-    IReadOnlyDictionary<string, MarketStats> CategoryStats)
+    IReadOnlyDictionary<string, MarketStats> CategoryStats,
+    IReadOnlyDictionary<string, CompanyRecord>? Companies = null)
 {
     public MarketStats StatsFor(string? category) =>
         category is null ? Stats : CategoryStats.GetValueOrDefault(category) ?? Empty;
@@ -26,15 +27,22 @@ public sealed record MarketSnapshot(
     public IEnumerable<RoleView> RolesIn(string? category) =>
         category is null ? Roles : Roles.Where(r => r.Cluster.Category == category);
 
+    /// <summary>The Companies House record for an advertiser name, if one has been checked.</summary>
+    public CompanyRecord? CompanyFor(string advertiser) =>
+        Companies?.GetValueOrDefault(Text.PosterKey(advertiser));
+
     private static readonly MarketStats Empty = new(0, 0, 0, 0, 0, 0, 0);
 }
 
 /// <summary>Runs classification, clustering, scoring and salary estimation over a set of listings.</summary>
 public static class MarketAnalyzer
 {
-    public static MarketSnapshot Analyze(IReadOnlyList<JobListing> listings, DateTimeOffset now, ClusterOptions? options = null)
+    /// <param name="companies">Companies House records keyed by <see cref="Text.PosterKey"/>, when checks are on.</param>
+    public static MarketSnapshot Analyze(IReadOnlyList<JobListing> listings, DateTimeOffset now, ClusterOptions? options = null,
+        IReadOnlyDictionary<string, CompanyRecord>? companies = null)
     {
         ReconcilePosterTypes(listings);
+        Func<string, CompanyRecord?>? lookup = companies is null ? null : name => companies.GetValueOrDefault(Text.PosterKey(name));
 
         // Each category is analysed on its own: a Python advert is never the same role as a .NET one,
         // a salary is estimated from adverts in the same field, and clustering stays fast as volume grows.
@@ -54,7 +62,7 @@ public static class MarketAnalyzer
             var salaryPool = SalaryEstimator.Prepare(members);
             roles.AddRange(clusters.Select(c => new RoleView(
                 c,
-                SignalScorer.Score(c, now),
+                SignalScorer.Score(c, now, lookup),
                 c.DisclosedSalary is null ? SalaryEstimator.Estimate(c.Title, salaryPool) : null,
                 Insights.StackOf(c, Categories.Find(key)!.Skills))));
             categoryStats[key] = Stats(members, clusters);
@@ -63,7 +71,7 @@ public static class MarketAnalyzer
 
         var classified = byCategory.SelectMany(g => g.Listings).ToList();
         var ordered = roles.OrderByDescending(r => r.Cluster.Listings.Count).ThenByDescending(r => r.Cluster.LastSeenAt).ToList();
-        return new MarketSnapshot(now, Stats(classified, allClusters), ordered, categoryStats);
+        return new MarketSnapshot(now, Stats(classified, allClusters), ordered, categoryStats, companies);
     }
 
     private static MarketStats Stats(IReadOnlyList<JobListing> listings, IReadOnlyList<RoleCluster> clusters)

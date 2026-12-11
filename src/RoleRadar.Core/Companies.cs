@@ -1,0 +1,123 @@
+namespace RoleRadar.Core;
+
+/// <summary>
+/// What Companies House says about one advertiser, matched by name. Cached and re-checked monthly.
+/// <see cref="Found"/> is false when no registered company has the same name: common for trading names,
+/// sole traders and overseas firms, so it is never held against a role.
+/// </summary>
+public sealed class CompanyRecord
+{
+    /// <summary><see cref="Text.PosterKey"/> of the advertiser's name.</summary>
+    public string PosterKey { get; set; } = "";
+    public DateTimeOffset CheckedAt { get; set; }
+    public bool Found { get; set; }
+
+    public string? Number { get; set; }
+    public string? Name { get; set; }
+
+    /// <summary>Companies House status: active, dissolved, liquidation, administration, ...</summary>
+    public string? Status { get; set; }
+
+    public DateOnly? IncorporatedOn { get; set; }
+    public DateOnly? CeasedOn { get; set; }
+    public string? Locality { get; set; }
+
+    /// <summary>Standard Industrial Classification codes, comma-separated.</summary>
+    public string? SicCodes { get; set; }
+
+    public bool IsActive => Status == "active";
+    public bool IsClosed => Status is "dissolved" or "converted-closed" or "closed" or "removed";
+    public bool IsFailing => Status is "liquidation" or "administration" or "receivership" or "insolvency-proceedings" or "voluntary-arrangement";
+
+    /// <summary>78xxx: employment placement, temporary staffing and other human-resources provision.</summary>
+    public bool IsEmploymentAgency => (SicCodes ?? "").Split(',').Any(c => c.Trim().StartsWith("78", StringComparison.Ordinal));
+
+    public string RegisterUrl => $"https://find-and-update.company-information.service.gov.uk/company/{Number}";
+
+    public string StatusText => Status switch
+    {
+        null => "Unknown",
+        "active" => "Active",
+        "converted-closed" => "Closed",
+        "insolvency-proceedings" => "Insolvency proceedings",
+        "voluntary-arrangement" => "Voluntary arrangement",
+        _ => char.ToUpperInvariant(Status[0]) + Status[1..].Replace('-', ' '),
+    };
+}
+
+/// <summary>One result from a Companies House name search.</summary>
+public sealed record CompanyCandidate(string Number, string Name, string Status, DateOnly? IncorporatedOn, DateOnly? CeasedOn, string? Locality);
+
+public static class CompanyChecks
+{
+    public const int NewCompanyMonths = 6;
+    public const int EstablishedYears = 2;
+
+    /// <summary>
+    /// Picks the register entry for an advertiser: only names that normalise to the same key count
+    /// ("Acme Software Ltd" and "ACME SOFTWARE LIMITED"). Among those an active company wins, then the
+    /// exact name, then the oldest. Returns null rather than guess.
+    /// </summary>
+    public static CompanyCandidate? BestMatch(string advertiser, IEnumerable<CompanyCandidate> candidates)
+    {
+        var key = Text.PosterKey(advertiser);
+        if (key.Length == 0) return null;
+        var exact = Text.Canonicalise(advertiser);
+        return candidates
+            .Where(c => Text.PosterKey(c.Name) == key)
+            .OrderByDescending(c => c.Status == "active")
+            .ThenByDescending(c => Text.Canonicalise(c.Name) == exact)
+            .ThenBy(c => c.IncorporatedOn ?? DateOnly.MaxValue)
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Score changes from the register, for every advertiser of a role. Each comes with the evidence,
+    /// and the wording allows for a firm trading under a name that matches an old company.
+    /// </summary>
+    public static IEnumerable<(SignalFlag Flag, int Penalty)> Flags(RoleCluster role, Func<string, CompanyRecord?> lookup, DateTimeOffset now)
+    {
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var seen = new HashSet<string>();
+        foreach (var listing in role.Listings)
+        {
+            var company = lookup(listing.Company);
+            if (company is not { Found: true } || !seen.Add(company.PosterKey)) continue;
+            var who = listing.Company;
+
+            if (company.IsClosed)
+            {
+                yield return (new("company-closed", FlagSeverity.High,
+                    $"The only company on Companies House named like {who} is {company.StatusText.ToLowerInvariant()}" +
+                    (company.CeasedOn is { } ceased ? $" (since {ceased:MMM yyyy})" : "") +
+                    ". If it trades under another name, check which one before applying."), 25);
+            }
+            else if (company.IsFailing)
+            {
+                yield return (new("company-failing", FlagSeverity.Warning,
+                    $"{who} ({company.Name}) is in {company.StatusText.ToLowerInvariant()} on Companies House."), 15);
+            }
+            else if (company.IncorporatedOn is { } born && born > today.AddMonths(-NewCompanyMonths))
+            {
+                var weeks = Math.Max(1, (today.DayNumber - born.DayNumber) / 7);
+                yield return (new("company-new", FlagSeverity.Warning,
+                    $"{who} was registered on Companies House only {weeks} week{(weeks == 1 ? "" : "s")} ago ({born:d MMM yyyy}). " +
+                    "New firms hire too, but fake ones are always new."), 10);
+            }
+            else if (company.IsActive && listing.PosterType == PosterType.DirectEmployer)
+            {
+                if (company.IsEmploymentAgency)
+                {
+                    yield return (new("company-is-agency", FlagSeverity.Info,
+                        $"{who} posted this as the employer, but Companies House lists it as a recruitment business, " +
+                        "so the real employer may not be named."), 5);
+                }
+                else if (company.IncorporatedOn is { } since && since <= today.AddYears(-EstablishedYears))
+                {
+                    yield return (new("company-verified", FlagSeverity.Positive,
+                        $"{who} is an active company on Companies House (no. {company.Number}), registered in {since:yyyy}."), -5);
+                }
+            }
+        }
+    }
+}

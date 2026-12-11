@@ -1,0 +1,30 @@
+@* What Companies House says about one advertiser, as a small chip linking to the public register. *@
+
+@if (Company is { Found: false })
+{
+    <span class="chip chip--quiet" title="No registered company has this name. Common for trading names, sole traders and overseas firms.">Not on the register</span>
+}
+else if (Company is { Found: true } c)
+{
+    <a class="chip @Tone(c)" href="@c.RegisterUrl" target="_blank" rel="noopener" title="@($"{c.Name}, company no. {c.Number}, on Companies House")">@Label(c)</a>
+}
+
+@code {
+    [Parameter] public CompanyRecord? Company { get; set; }
+
+    [Inject] private TimeProvider Clock { get; set; } = default!;
+
+    private string Tone(CompanyRecord c) =>
+        c.IsClosed ? "chip--high" : c.IsFailing || IsNew(c) ? "chip--warn" : c.IsActive ? "chip--good" : "";
+
+    private string Label(CompanyRecord c)
+    {
+        if (c.IsClosed) return c.CeasedOn is { } ceased ? $"{c.StatusText} {ceased:yyyy}" : c.StatusText;
+        if (c.IsFailing) return c.StatusText;
+        if (IsNew(c)) return $"Registered {c.IncorporatedOn:MMM yyyy}";
+        return c.IncorporatedOn is { } since ? $"{c.StatusText} since {since:yyyy}" : c.StatusText;
+    }
+
+    private bool IsNew(CompanyRecord c) =>
+        c.IncorporatedOn is { } born && born > DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime).AddMonths(-CompanyChecks.NewCompanyMonths);
+}

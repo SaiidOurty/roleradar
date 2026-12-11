@@ -16,7 +16,7 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211012521_DropLooseGoSearch";
+    public override string LastMigrationId => "20261211020425_AddCompanyChecks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -44,6 +44,49 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("data_protection_keys");
+            });
+
+        modelBuilder.Entity("RoleRadar.Core.CompanyRecord", b =>
+            {
+                b.Property<string>("PosterKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateOnly?>("CeasedOn")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset>("CheckedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("Found")
+                    .HasColumnType("boolean");
+
+                b.Property<DateOnly?>("IncorporatedOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Locality")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<string>("Number")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("SicCodes")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Status")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.HasKey("PosterKey");
+
+                b.ToTable("company_checks");
             });
 
         modelBuilder.Entity("RoleRadar.Core.JobListing", b =>

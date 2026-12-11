@@ -15,6 +15,7 @@ services:
       Reed__ApiKey: ${REED_API_KEY:-}
       Adzuna__AppId: ${ADZUNA_APP_ID:-}
       Adzuna__AppKey: ${ADZUNA_APP_KEY:-}
+      CompaniesHouse__ApiKey: ${COMPANIES_HOUSE_API_KEY:-}
       Claude__ApiKey: ${ANTHROPIC_API_KEY:-}
       RoleRadar__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
     expose:

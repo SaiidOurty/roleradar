@@ -11,7 +11,8 @@ public static class SignalScorer
     public const int StaleAfterDays = 45;
     public const int FreshWithinDays = 7;
 
-    public static RoleSignal Score(RoleCluster cluster, DateTimeOffset now)
+    /// <param name="companies">Companies House records by advertiser name, when checks are switched on.</param>
+    public static RoleSignal Score(RoleCluster cluster, DateTimeOffset now, Func<string, CompanyRecord?>? companies = null)
     {
         var flags = new List<SignalFlag>();
         var score = Baseline;
@@ -76,6 +77,15 @@ public static class SignalScorer
             score -= 10;
             flags.Add(new("hidden-salary", FlagSeverity.Info,
                 "No advert for this role states a salary."));
+        }
+
+        if (companies is not null)
+        {
+            foreach (var (flag, penalty) in CompanyChecks.Flags(cluster, companies, now))
+            {
+                score -= penalty;
+                flags.Add(flag);
+            }
         }
 
         var scamFlags = cluster.Listings
