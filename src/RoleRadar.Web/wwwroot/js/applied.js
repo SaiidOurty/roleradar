@@ -10,13 +10,3 @@ export function save(json) {
     try { localStorage.setItem(KEY, json); return true; }
     catch { return false; }
 }
-
-// Saves text as a file the visitor downloads; the text never leaves the browser.
-export function download(name, text) {
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: name });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

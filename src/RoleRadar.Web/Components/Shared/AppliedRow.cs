@@ -1,0 +1,51 @@
+using RoleRadar.Core;
+
+namespace RoleRadar.Web.Components.Shared;
+
+/// <summary>Where an application stands now, from the role it was matched to.</summary>
+public enum AppliedStatus { NoLongerTracked, NewAdverts, StillAdvertised, LastSeen }
+
+/// <summary>
+/// One application with the role it matched in the current snapshot. The /applied table and its spreadsheet
+/// download both read their wording from here, so the two always agree.
+/// </summary>
+public sealed record AppliedRow(AppliedRole Applied, RoleView? Role, AppliedMatch? Match, bool Live)
+{
+    public static AppliedRow For(AppliedRole applied, MarketSnapshot snapshot)
+    {
+        var role = Applications.FindRole(snapshot.Roles, applied);
+        return new(applied, role, role is null ? null : Applications.Match(role.Cluster, [applied]), role is not null && snapshot.IsLive(role.Cluster));
+    }
+
+    public AppliedStatus Status =>
+        Role is null ? AppliedStatus.NoLongerTracked
+        : Match?.NewAdverts.Count > 0 ? AppliedStatus.NewAdverts
+        : Live ? AppliedStatus.StillAdvertised
+        : AppliedStatus.LastSeen;
+
+    public string Title => Role?.Cluster.Title ?? Applied.Title;
+
+    public string Via => Applied.Via ?? "Not noted";
+
+    public string StatusText(DateTimeOffset now) => Status switch
+    {
+        AppliedStatus.NoLongerTracked => "No longer tracked",
+        AppliedStatus.NewAdverts => $"{Match!.NewAdverts.Count} new {UiFormat.Plural(Match.NewAdverts.Count, "advert")}: {string.Join(", ", Match.NewAdvertisers)}",
+        AppliedStatus.StillAdvertised => "Still advertised",
+        _ => $"Last seen {UiFormat.Ago(Role!.Cluster.LastSeenAt, now)}",
+    };
+
+    /// <summary>The applications as a spreadsheet: one row each, with a link back to the role.</summary>
+    public static string ToCsv(IEnumerable<AppliedRow> rows, DateTimeOffset now, Uri siteRoot) =>
+        Csv.Write(rows
+            .Select(r => (IReadOnlyList<string?>)
+            [
+                r.Title,
+                r.Role is { } role ? UiFormat.Places(role.Cluster) : "",
+                r.Applied.AppliedAt.ToString("yyyy-MM-dd"),
+                r.Via,
+                r.StatusText(now),
+                r.Role is { } linked ? new Uri(siteRoot, $"roles/{Uri.EscapeDataString(linked.Cluster.Key)}").AbsoluteUri : "",
+            ])
+            .Prepend(["Role", "Location", "Applied", "Through", "Status", "Link"]));
+}

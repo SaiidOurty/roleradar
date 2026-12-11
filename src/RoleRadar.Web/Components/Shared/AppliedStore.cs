@@ -52,21 +52,6 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
         return SaveAsync();
     }
 
-    /// <summary>Offers the list as a file download, to import in another browser. Nothing is sent to the server.</summary>
-    public async Task<bool> ExportAsync(DateTimeOffset now)
-    {
-        try
-        {
-            var module = await ModuleAsync();
-            await module.InvokeVoidAsync("download", $"roleradar-applications-{now:yyyy-MM-dd}.json", AppliedListFile.Serialize(_items, now));
-            return true;
-        }
-        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
-        {
-            return false;
-        }
-    }
-
     /// <summary>Adds the applications in an exported file to this browser's list and saves it.</summary>
     public async Task<(AppliedMerge? Result, string? Error)> ImportAsync(string json)
     {

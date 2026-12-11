@@ -1,5 +1,6 @@
 @* Moves the applications list between browsers as a file: download it here, import it there. Nothing goes to the server. *@
 @inject AppliedStore Applied
+@inject FileDownload Download
 @inject TimeProvider Clock
 
 <div class="applied-transfer">
@@ -29,7 +30,8 @@
 
     private async Task ExportAsync()
     {
-        var ok = await Applied.ExportAsync(Clock.GetUtcNow());
+        var now = Clock.GetUtcNow();
+        var ok = await Download.SaveAsync($"roleradar-applications-{now:yyyy-MM-dd}.json", AppliedListFile.Serialize(Applied.Items, now), FileDownload.Json);
         Show(ok ? null : "Your browser blocked the download. Try again, or allow downloads from this site.", failed: !ok);
     }
 
