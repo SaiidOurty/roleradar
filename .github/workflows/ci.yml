@@ -34,7 +34,7 @@ jobs:
       # Runs the image on demo data and waits for its HEALTHCHECK, the same check Coolify relies on.
       - name: Container starts and turns healthy
         run: |
-          docker run -d --name smoke roleradar:${{ github.sha }}
+          docker run -d --name smoke -p 8080:8080 roleradar:${{ github.sha }}
           for i in $(seq 1 45); do
             status=$(docker inspect --format '{{.State.Health.Status}}' smoke)
             echo "health: $status"
@@ -44,3 +44,24 @@ jobs:
           done
           docker logs smoke | tail -50
           exit 1
+      # Every page and API route answers as expected and nothing is logged as failing: catches a page that
+      # compiles but throws when it renders, which unit tests don't cover.
+      - name: Every page renders
+        run: |
+          failed=0
+          check() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$2")
+            if [ "$code" = "$1" ]; then echo "ok   $code $2"; else echo "FAIL $code $2 (expected $1)"; failed=1; fi
+          }
+          for page in / "/?category=all" "/?category=python" /insights "/insights?category=all" /advertisers \
+                      "/advertisers?category=all&sort=reposts" /applied /check /status /about /api-docs \
+                      /api/stats /api/categories "/api/roles?mode=remote" "/api/history?category=all" "/feed.xml?verdict=likelyreal"; do
+            check 200 "$page"
+          done
+          for bad in "/api/roles?mode=2" "/api/roles?category=nope" "/feed.xml?ir35=maybe"; do
+            check 400 "$bad"
+          done
+          role=$(curl -s http://localhost:8080/api/roles | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+          [ -n "$role" ] && check 200 "/roles/$role" || { echo "FAIL no role to open"; failed=1; }
+          if docker logs smoke 2>&1 | grep -E '^fail:|Unhandled exception'; then failed=1; fi
+          [ $failed -eq 0 ] || { docker logs smoke | tail -80; exit 1; }

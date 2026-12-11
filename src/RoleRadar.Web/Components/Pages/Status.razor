@@ -1,8 +1,7 @@
 @page "/status"
-@using Microsoft.EntityFrameworkCore
 @using RoleRadar.Infrastructure.Sources
 @inject MarketSnapshotService Snapshots
-@inject RoleRadarDbContext Db
+@inject SiteStatusService StatusService
 @inject IEnumerable<IJobSource> Sources
 @inject RoleEnricher Enricher
 @inject TimeProvider Clock
@@ -15,17 +14,19 @@
 
 <div class="wrap section--tight">
 
-@if (_snapshot is null || _runs is null)
+@if (_snapshot is null || _status is null)
 {
     <p class="muted">Loading…</p>
 }
 else
 {
+    var history = _status.History;
+    var runs = _status.RecentRuns;
     <section class="stats">
-        <div class="stat"><span class="stat-value">@_listings</span><span class="stat-label">adverts stored</span></div>
+        <div class="stat"><span class="stat-value">@_status.Listings</span><span class="stat-label">adverts stored</span></div>
         <div class="stat"><span class="stat-value">@_snapshot.Stats.UniqueRoles</span><span class="stat-label">roles in the analysis</span></div>
         <div class="stat"><span class="stat-value">@UiFormat.Ago(_snapshot.GeneratedAt, _now)</span><span class="stat-label">analysis last run (@_snapshot.GeneratedAt.ToString("HH:mm") UTC)</span></div>
-        <div class="stat"><span class="stat-value">@_insights</span><span class="stat-label">AI role explanations cached</span></div>
+        <div class="stat"><span class="stat-value">@_status.CachedInsights</span><span class="stat-label">AI role explanations cached</span></div>
     </section>
 
     <section class="card">
@@ -36,23 +37,23 @@ else
                 <li><span class="dot @(s.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> @s.Source: @(s.IsConfigured ? "connected" : "not configured")</li>
             }
             <li><span class="dot @(Enricher.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Claude (role explanations): @(Enricher.IsConfigured ? "connected" : "not configured")</li>
-            <li><span class="dot @(CompanyChecks.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Companies House: @(CompanyChecks.IsConfigured ? $"connected, {_companiesFound} of {_companiesChecked} advertisers matched" : "not configured")</li>
-            <li><span class="dot @(_sponsorRead is null ? "info" : "pos")" aria-hidden="true"></span> Visa sponsor register: @(_sponsorRead is { } sr ? $"read {sr.ListedOn:d MMM yyyy}, {sr.Organisations:N0} organisations, {sr.Matched} advertisers listed" : "not read yet")</li>
+            <li><span class="dot @(CompanyChecks.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Companies House: @(CompanyChecks.IsConfigured ? $"connected, {_status.CompaniesFound} of {_status.CompaniesChecked} advertisers matched" : "not configured")</li>
+            <li><span class="dot @(_status.LatestSponsorRead is null ? "info" : "pos")" aria-hidden="true"></span> Visa sponsor register: @(_status.LatestSponsorRead is { } sr ? $"read {sr.ListedOn:d MMM yyyy}, {sr.Organisations:N0} organisations, {sr.Matched} advertisers listed" : "not read yet")</li>
         </ul>
     </section>
 
     <section class="card">
         <h2>Market history</h2>
-        @if (_history.Count == 0)
+        @if (history.Count == 0)
         {
             <p class="muted">Ping records one row of market figures a day after fetching adverts. The first one appears after the next fetch.</p>
         }
         else
         {
-            var backfilled = _history.Count(d => d.Backfilled);
+            var backfilled = history.Count(d => d.Backfilled);
             <p>
-                @_history.Count @(_history.Count == 1 ? "day" : "days") recorded, from @_history[0].Day.ToString("d MMM yyyy")
-                to @_history[^1].Day.ToString("d MMM yyyy").
+                @UiFormat.Count(history.Count, "day") recorded, from @history[0].Day.ToString("d MMM yyyy")
+                to @history[^1].Day.ToString("d MMM yyyy").
                 @if (backfilled > 0)
                 {
                     <span>@backfilled of them were rebuilt from stored adverts, so they only count adverts still held.</span>
@@ -64,7 +65,7 @@ else
 
     <section class="card">
         <h2>Recent fetches</h2>
-        @if (_runs.Count == 0)
+        @if (runs.Count == 0)
         {
             <p class="muted">No fetches yet@(Sources.Any(s => s.IsConfigured) ? "." : ": no job board is configured, so the site shows demo data.")</p>
         }
@@ -74,7 +75,7 @@ else
                 <table class="report">
                     <thead><tr><th>Started (UTC)</th><th class="num">Took</th><th>Sources</th><th class="num">Fetched</th><th class="num">New</th><th class="num">Seen again</th><th>Result</th></tr></thead>
                     <tbody>
-                        @foreach (var r in _runs)
+                        @foreach (var r in runs)
                         {
                             <tr>
                                 <td>@r.StartedAt.ToString("d MMM HH:mm")</td>
@@ -99,28 +100,13 @@ else
 
 @code {
     private MarketSnapshot? _snapshot;
-    private List<IngestionRun>? _runs;
-    private int _listings, _insights, _companiesChecked, _companiesFound;
-    private RoleRadar.Infrastructure.Companies.VisaSponsorRead? _sponsorRead;
-    private List<(DateOnly Day, bool Backfilled)> _history = [];
+    private SiteStatus? _status;
     private DateTimeOffset _now;
 
     protected override async Task OnInitializedAsync()
     {
         _now = Clock.GetUtcNow();
         _snapshot = await Snapshots.GetAsync();
-        _listings = await Db.Listings.CountAsync();
-        _insights = await Db.RoleInsights.CountAsync();
-        _companiesChecked = await Db.Companies.CountAsync();
-        _companiesFound = await Db.Companies.CountAsync(c => c.Found);
-        _sponsorRead = await Db.VisaSponsorReads.AsNoTracking().OrderByDescending(r => r.ListedOn).FirstOrDefaultAsync();
-        // One entry per day, whichever categories that day has rows for.
-        _history = (await Db.MarketDays.AsNoTracking()
-                .Select(d => new { d.Day, d.Backfilled })
-                .ToListAsync())
-            .GroupBy(d => d.Day).OrderBy(g => g.Key)
-            .Select(g => (g.Key, g.All(d => d.Backfilled))).ToList();
-        // Ids increase with time, so ordering by id avoids DateTimeOffset ordering, which SQLite can't translate.
-        _runs = await Db.IngestionRuns.AsNoTracking().OrderByDescending(r => r.Id).Take(12).ToListAsync();
+        _status = await StatusService.GetAsync();
     }
 }

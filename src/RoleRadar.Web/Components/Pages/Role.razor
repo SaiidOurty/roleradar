@@ -21,14 +21,14 @@ else
     <PageTitle>@c.Title · Role Radar</PageTitle>
 
     <PageHero Title="@c.Title" Tint="@HeroTint">
-        <Before><a class="back" href="@(c.Category == Categories.DefaultKey ? "/" : $"/?category={c.Category}")#roles"><Icon Name="back" Size="18" />All @CategoryNav.NameOf(c.Category) roles</a></Before>
+        <Before><a class="back" href="@CategoryLinks.Href("/", c.Category, "roles")"><Icon Name="back" Size="18" />All @CategoryLinks.NameOf(c.Category) roles</a></Before>
         <ChildContent>
             <div class="role-hero__meta">
                 <span class="chip chip--white"><Icon Name="pin" Size="16" />@(c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(4)) + (c.Locations.Count > 4 ? $" +{c.Locations.Count - 4}" : "") : UiFormat.Places(c))</span>
-                <a class="chip chip--white" href="/insights?category=@c.Category">@CategoryNav.NameOf(c.Category)</a>
+                <a class="chip chip--white" href="@CategoryLinks.Href("/insights", c.Category)">@CategoryLinks.NameOf(c.Category)</a>
                 <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
                 <span class="chip chip--white"><Icon Name="clock" Size="16" />First advertised @UiFormat.Ago(c.FirstAdvertisedAt, _now)</span>
-                <span class="chip chip--white">@(Snapshots.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
+                <span class="chip chip--white">@(_snapshot!.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
                 @if (c.Arrangement.ModeText is { Length: > 0 } mode)
                 {
                     <span class="chip chip--white"><Icon Name="home" Size="16" />@mode</span>
@@ -46,7 +46,7 @@ else
         <Side>
             <div class="role-hero__side">
                 <ScoreBadge Signal="_role.Signal" Large="true" />
-                <Ping Pose="HeroPose" Size="132" Title="@($"Ping: {UiFormat.VerdictLabel(_role.Signal.Verdict).ToLowerInvariant()}")" />
+                <Ping Pose="HeroPose" Size="132" Title="@($"Ping: {_role.Signal.Verdict.Label().ToLowerInvariant()}")" />
             </div>
         </Side>
     </PageHero>
@@ -55,7 +55,7 @@ else
         <AppliedPanel Role="c" />
 
         <section class="card category-card" aria-labelledby="category-title">
-            <h2 id="category-title">@CategoryNav.NameOf(c.Category)</h2>
+            <h2 id="category-title">@CategoryLinks.NameOf(c.Category)</h2>
             @if (_role.Stack is { Count: > 0 } stack)
             {
                 <div class="chips" aria-label="Skills its adverts mention">
@@ -101,7 +101,7 @@ else
                 }
                 @if (OnsLine() is { } ons)
                 {
-                    <p class="muted small ons-line">@ons <a href="/insights?category=@c.Category#ons">Compare</a></p>
+                    <p class="muted small ons-line">@ons <a href="@CategoryLinks.Href("/insights", c.Category, "ons")">Compare</a></p>
                 }
             </section>
         </div>
@@ -158,7 +158,7 @@ else
         </section>
 
         <section class="card">
-            <h2>@c.Listings.Count @(c.Listings.Count == 1 ? "advert" : "adverts") for this role</h2>
+            <h2>@UiFormat.Count(c.Listings.Count, "advert") for this role</h2>
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -211,7 +211,7 @@ else
     private string? OnsLine()
     {
         var role = _role!;
-        var pay = Insights.RoleMidpoint(role) ?? (role.Cluster.DisclosedSalary is null ? role.EstimatedSalary?.Median : null);
+        var pay = Insights.ComparablePay(role);
         if (pay is not { } p) return null;
         var o = OnsBenchmarks.For(role.Cluster);
         return $"That's {OnsBenchmarks.Describe(OnsBenchmarks.Position(o, p))} of what UK full-time {o.Name.ToLowerInvariant()} earn " +
@@ -244,7 +244,7 @@ else
     {
         _now = Clock.GetUtcNow();
         var snapshot = _snapshot = await Snapshots.GetAsync();
-        _role = snapshot.Roles.FirstOrDefault(r => r.Cluster.Key == Key);
+        _role = snapshot.Find(Key);
         _insight = _role is null ? null : await Enricher.GetCachedAsync(_role.Cluster.Key);
         _loaded = true;
     }

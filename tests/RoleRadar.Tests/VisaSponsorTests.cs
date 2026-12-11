@@ -73,9 +73,9 @@ public class VisaSponsorTests
     public void A_role_counts_only_when_the_employer_itself_advertises_it()
     {
         var index = Index();
-        var direct = new RoleCluster { Key = "a", Listings = [Listing(company: "F-Secure Ltd", poster: PosterType.DirectEmployer)] };
-        var viaAgency = new RoleCluster { Key = "b", Listings = [Listing(company: "F-Secure Ltd", poster: PosterType.Agency)] };
-        var bRated = new RoleCluster { Key = "c", Listings = [Listing(company: "Acme Software Solutions", poster: PosterType.DirectEmployer)] };
+        var direct = Cluster(Listing(company: "F-Secure Ltd", poster: PosterType.DirectEmployer));
+        var viaAgency = Cluster(Listing(company: "F-Secure Ltd", poster: PosterType.Agency));
+        var bRated = Cluster(Listing(company: "Acme Software Solutions", poster: PosterType.DirectEmployer));
         Assert.True(VisaSponsors.SponsorsRole(direct, index));
         Assert.False(VisaSponsors.SponsorsRole(viaAgency, index));
         Assert.False(VisaSponsors.SponsorsRole(bRated, index));
@@ -130,15 +130,8 @@ public class VisaSponsorTests
 
 public sealed class VisaSponsorServiceTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
-    private readonly RoleRadarDbContext _db;
-
-    public VisaSponsorServiceTests()
-    {
-        _connection.Open();
-        _db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>().UseSqlite(_connection).Options);
-        _db.Database.EnsureCreated();
-    }
+    private readonly TestDb _store = new();
+    private RoleRadarDbContext _db => _store.Context;
 
     [Fact]
     public async Task Only_advertisers_on_the_register_are_stored_and_a_new_edition_replaces_them()
@@ -162,11 +155,7 @@ public sealed class VisaSponsorServiceTests : IDisposable
         Assert.Equal(1, last.Organisations);
     }
 
-    public void Dispose()
-    {
-        _db.Dispose();
-        _connection.Dispose();
-    }
+    public void Dispose() => _store.Dispose();
 
     [Theory]
     [InlineData("https://assets.publishing.service.gov.uk/media/x/register.csv", true)]

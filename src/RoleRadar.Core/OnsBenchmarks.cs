@@ -101,9 +101,8 @@ public static class OnsBenchmarks
             .Where(g => g.Count() >= minRoles)
             .Select(g =>
             {
-                var sorted = g.Select(x => x.Mid!.Value).Order().ToList();
-                var median = Insights.RoundPay(SalaryEstimator.Percentile(sorted, 0.5));
-                return new OnsComparison(g.Key, sorted.Count, median, Position(g.Key, median));
+                var median = Pay.Round(Pay.Median(g.Select(x => x.Mid!.Value))!.Value);
+                return new OnsComparison(g.Key, g.Count(), median, Position(g.Key, median));
             })
             .OrderByDescending(c => c.Roles).ThenBy(c => c.Occupation.Code)
             .ToList();

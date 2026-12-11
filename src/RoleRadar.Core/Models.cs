@@ -67,4 +67,15 @@ public sealed record SignalFlag(string Code, FlagSeverity Severity, string Messa
 
 public enum Verdict { LikelyReal, MixedSignals, TreatWithCaution }
 
+public static class VerdictText
+{
+    /// <summary>How a verdict reads to people: "Likely real", "Mixed signals", "Treat with caution".</summary>
+    public static string Label(this Verdict verdict) => verdict switch
+    {
+        Verdict.LikelyReal => "Likely real",
+        Verdict.MixedSignals => "Mixed signals",
+        _ => "Treat with caution",
+    };
+}
+
 public sealed record RoleSignal(int Score, Verdict Verdict, IReadOnlyList<SignalFlag> Flags);

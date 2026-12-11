@@ -30,11 +30,11 @@ else
     {
         <div class="note">
             <Ping Pose="PingPose.Oops" Size="64" />
-            <p><strong>@warned of your applications @(warned == 1 ? "has" : "have") new adverts</strong> since you applied. They're the same jobs, so there's no need to apply again.</p>
+            <p><strong>@warned of your applications @UiFormat.Plural(warned, "has", "have") new adverts</strong> since you applied. They're the same jobs, so there's no need to apply again.</p>
         </div>
     }
     <section class="card">
-        <h2>@_rows.Count @(_rows.Count == 1 ? "application" : "applications")</h2>
+        <h2>@UiFormat.Count(_rows.Count, "application")</h2>
         <div class="table-wrap">
             <table class="report">
                 <thead><tr><th>Role</th><th>Applied</th><th>Through</th><th>Now</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
@@ -59,9 +59,9 @@ else
                                 @if (row.Role is null) { <span class="muted">No longer tracked</span> }
                                 else if (row.Match?.NewAdverts.Count > 0)
                                 {
-                                    <span class="chip chip--high">@row.Match.NewAdverts.Count new @(row.Match.NewAdverts.Count == 1 ? "advert" : "adverts"): @string.Join(", ", row.Match.NewAdvertisers)</span>
+                                    <span class="chip chip--high">@row.Match.NewAdverts.Count new @UiFormat.Plural(row.Match.NewAdverts.Count, "advert"): @string.Join(", ", row.Match.NewAdvertisers)</span>
                                 }
-                                else if (Snapshots.IsLive(row.Role.Cluster)) { <span>Still advertised</span> }
+                                else if (row.Live) { <span>Still advertised</span> }
                                 else { <span class="muted">Last seen @UiFormat.Ago(row.Role.Cluster.LastSeenAt, _now)</span> }
                             </td>
                             <td><button type="button" class="btn btn--small btn--ghost" @onclick="() => RemoveAsync(row.Applied)">Remove</button></td>
@@ -79,7 +79,7 @@ else
 </div>
 
 @code {
-    private sealed record Row(AppliedRole Applied, RoleView? Role, AppliedMatch? Match);
+    private sealed record Row(AppliedRole Applied, RoleView? Role, AppliedMatch? Match, bool Live);
 
     private bool _loaded;
     private List<Row> _rows = [];
@@ -101,9 +101,8 @@ else
         _rows = Applied.Items
             .Select(a =>
             {
-                var role = snapshot.Roles.FirstOrDefault(r => r.Cluster.Key == a.Key)
-                           ?? snapshot.Roles.FirstOrDefault(r => r.Cluster.Listings.Any(l => a.Adverts.Contains(l.SourceKey)));
-                return new Row(a, role, role is null ? null : Applications.Match(role.Cluster, [a]));
+                var role = Applications.FindRole(snapshot.Roles, a);
+                return new Row(a, role, role is null ? null : Applications.Match(role.Cluster, [a]), role is not null && snapshot.IsLive(role.Cluster));
             })
             .OrderByDescending(r => r.Match?.NewAdverts.Count > 0).ThenByDescending(r => r.Applied.AppliedAt)
             .ToList();

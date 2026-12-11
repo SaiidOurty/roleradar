@@ -38,6 +38,14 @@ public static class Applications
         return new AppliedMatch(match, fresh);
     }
 
+    /// <summary>
+    /// The tracked role an application is for, by the same rule as <see cref="Match"/>: its key, or failing that
+    /// any advert it was made through. Null when the role is no longer tracked.
+    /// </summary>
+    public static RoleView? FindRole(IReadOnlyList<RoleView> roles, AppliedRole applied) =>
+        roles.FirstOrDefault(r => r.Cluster.Key == applied.Key)
+        ?? roles.FirstOrDefault(r => r.Cluster.Listings.Any(l => applied.Adverts.Contains(l.SourceKey)));
+
     /// <summary>The application with the role's current adverts marked as seen, so the "new adverts" warning clears.</summary>
     public static AppliedRole Acknowledge(AppliedRole applied, RoleCluster role) =>
         applied with { Adverts = applied.Adverts.Union(AdvertKeys(role), StringComparer.Ordinal).ToList() };

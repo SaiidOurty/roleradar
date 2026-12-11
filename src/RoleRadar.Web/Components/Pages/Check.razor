@@ -27,7 +27,7 @@
         <section class="card @(_scamFlags.Count == 0 ? "card--mint" : "card--peach")" aria-live="polite">
             <div class="card-with-ping">
                 <div>
-                    <h2>@(_scamFlags.Count == 0 ? "No common scam signs" : $"{_scamFlags.Count} thing{(_scamFlags.Count == 1 ? "" : "s")} to be careful about")</h2>
+                    <h2>@(_scamFlags.Count == 0 ? "No common scam signs" : $"{UiFormat.Count(_scamFlags.Count, "thing")} to be careful about")</h2>
                     @if (_scamFlags.Count == 0)
                     {
                         <p>That doesn't guarantee it's genuine. Never pay to apply, and look the company up on Companies House.</p>
@@ -61,7 +61,7 @@
                                 <h3>@role.Cluster.Title</h3>
                                 <div class="role-meta">
                                     <span><Icon Name="pin" />@UiFormat.Places(role.Cluster)</span>
-                                    <span>@role.Cluster.Listings.Count @(role.Cluster.Listings.Count == 1 ? "advert" : "adverts") by @string.Join(", ", role.Cluster.Posters.Take(3))</span>
+                                    <span>@UiFormat.Count(role.Cluster.Listings.Count, "advert") by @string.Join(", ", role.Cluster.Posters.Take(3))</span>
                                     <span>@Math.Round(similarity * 100)% similar</span>
                                 </div>
                             </div>

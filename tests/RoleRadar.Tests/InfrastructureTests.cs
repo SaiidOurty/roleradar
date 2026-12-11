@@ -122,15 +122,8 @@ public class SourceParsingTests
 
 public sealed class ListingStoreTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
-    private readonly RoleRadarDbContext _db;
-
-    public ListingStoreTests()
-    {
-        _connection.Open();
-        _db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>().UseSqlite(_connection).Options);
-        _db.Database.EnsureCreated();
-    }
+    private readonly TestDb _store = new();
+    private RoleRadarDbContext _db => _store.Context;
 
     [Fact]
     public async Task New_listings_are_added_and_repeat_sightings_extend_history()
@@ -190,11 +183,7 @@ public sealed class ListingStoreTests : IDisposable
         Assert.All(listings, l => Assert.Equal(JobSource.Demo, l.Source));
     }
 
-    public void Dispose()
-    {
-        _db.Dispose();
-        _connection.Dispose();
-    }
+    public void Dispose() => _store.Dispose();
 }
 
 public sealed class FixedClock(DateTimeOffset now) : TimeProvider
@@ -204,15 +193,8 @@ public sealed class FixedClock(DateTimeOffset now) : TimeProvider
 
 public sealed class RoleEnricherLimitTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
-    private readonly RoleRadarDbContext _db;
-
-    public RoleEnricherLimitTests()
-    {
-        _connection.Open();
-        _db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>().UseSqlite(_connection).Options);
-        _db.Database.EnsureCreated();
-    }
+    private readonly TestDb _store = new();
+    private RoleRadarDbContext _db => _store.Context;
 
     private RoleEnricher Enricher() => new(_db,
         Options.Create(new ClaudeOptions { ApiKey = "test-key-not-used", DailyLimit = 5, HourlyLimit = 2 }),
@@ -259,11 +241,7 @@ public sealed class RoleEnricherLimitTests : IDisposable
         Assert.Null(result.Insight);
     }
 
-    public void Dispose()
-    {
-        _db.Dispose();
-        _connection.Dispose();
-    }
+    public void Dispose() => _store.Dispose();
 }
 
 public class RoleEnricherTests

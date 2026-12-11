@@ -36,4 +36,12 @@ internal static class TestData
         FirstSeenAt = Now.AddDays(-firstSeenDaysAgo),
         LastSeenAt = Now,
     };
+
+    /// <summary>A role made of these adverts, keyed by the first.</summary>
+    public static RoleCluster Cluster(params JobListing[] listings) => new() { Key = listings[0].SourceKey, Listings = listings };
+
+    /// <summary>A role made of these adverts with a neutral "likely real" score and no salary estimate.</summary>
+    public static RoleView Role(params JobListing[] listings) => Role(Cluster(listings));
+
+    public static RoleView Role(RoleCluster cluster) => new(cluster, new RoleSignal(70, Verdict.LikelyReal, []), null);
 }

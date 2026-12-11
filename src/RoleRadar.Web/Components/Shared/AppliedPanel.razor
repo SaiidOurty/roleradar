@@ -17,7 +17,7 @@
                 <div class="note">
                     <Ping Pose="PingPose.Oops" Size="64" />
                     <p>
-                        <strong>@m.NewAdverts.Count new @(m.NewAdverts.Count == 1 ? "advert" : "adverts") since you applied</strong>@(m.NewAdvertisers.Count > 0 ? $", from {string.Join(", ", m.NewAdvertisers)}" : "").
+                        <strong>@m.NewAdverts.Count new @UiFormat.Plural(m.NewAdverts.Count, "advert") since you applied</strong>@(m.NewAdvertisers.Count > 0 ? $", from {string.Join(", ", m.NewAdvertisers)}" : "").
                         It's the same job, so there's no need to apply again. Applying through a second agency can start a dispute
                         over who put you forward, and some employers reject both.
                     </p>

@@ -27,7 +27,7 @@ public class AdvertDateTests
     {
         var late = Listing(company: "Telespazio", poster: PosterType.DirectEmployer, firstSeenDaysAgo: 0);
         late.PostedAt = Now.AddDays(-24);
-        var role = new RoleCluster { Key = "k", Listings = [late] };
+        var role = Cluster(late);
 
         Assert.Equal(Now.AddDays(-24), role.FirstAdvertisedAt);
         var signal = SignalScorer.Score(role, Now);
@@ -39,7 +39,7 @@ public class AdvertDateTests
     {
         var early = Listing(company: "Hackajob", firstSeenDaysAgo: 0);
         early.PostedAt = Now.AddDays(-24);
-        var role = new RoleCluster { Key = "k", Listings = [Listing(company: "Telespazio", firstSeenDaysAgo: 1), early] };
+        var role = Cluster(Listing(company: "Telespazio", firstSeenDaysAgo: 1), early);
         Assert.Equal(role.FirstAdvertisedAt, Insights.Timeline(role)[0].At);
     }
 }

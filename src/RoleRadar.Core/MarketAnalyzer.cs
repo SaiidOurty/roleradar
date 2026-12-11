@@ -23,11 +23,29 @@ public sealed record MarketSnapshot(
     IReadOnlyDictionary<string, CompanyRecord>? Companies = null,
     IReadOnlyDictionary<string, VisaSponsor>? Sponsors = null)
 {
+    /// <summary>
+    /// Roles seen on a job board since this time are live: still advertised. Set by whoever builds the snapshot
+    /// from its live window; the default counts every role as live.
+    /// </summary>
+    public DateTimeOffset LiveSince { get; init; } = DateTimeOffset.MinValue;
+
+    public bool IsLive(RoleCluster cluster) => cluster.LastSeenAt >= LiveSince;
+
+    /// <summary>True when the roles are the synthetic demo dataset, not real adverts.</summary>
+    public bool IsDemo => Roles.Any(r => r.Cluster.Listings.Any(l => l.Source == JobSource.Demo));
+
     public MarketStats StatsFor(string? category) =>
         category is null ? Stats : CategoryStats.GetValueOrDefault(category) ?? Empty;
 
     public IEnumerable<RoleView> RolesIn(string? category) =>
         category is null ? Roles : Roles.Where(r => r.Cluster.Category == category);
+
+    public IEnumerable<RoleView> LiveRoles => Roles.Where(r => IsLive(r.Cluster));
+
+    public IEnumerable<RoleView> LiveRolesIn(string? category) => RolesIn(category).Where(r => IsLive(r.Cluster));
+
+    /// <summary>The role with this key; null when it is no longer tracked.</summary>
+    public RoleView? Find(string key) => Roles.FirstOrDefault(r => r.Cluster.Key == key);
 
     private IReadOnlyList<IReadOnlySet<string>[]>? _advertShingles;
 

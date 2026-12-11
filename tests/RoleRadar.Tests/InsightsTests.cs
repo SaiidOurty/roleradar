@@ -5,9 +5,6 @@ namespace RoleRadar.Tests;
 
 public class InsightsTests
 {
-    private static RoleView Role(params JobListing[] listings) =>
-        new(new RoleCluster { Key = listings[0].SourceKey, Listings = listings }, new RoleSignal(70, Verdict.LikelyReal, []), null);
-
     [Fact]
     public void Advertiser_report_counts_roles_reposts_shared_roles_and_hidden_salaries()
     {

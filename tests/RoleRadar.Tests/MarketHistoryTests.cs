@@ -82,15 +82,8 @@ public class MarketHistoryTests
 
 public sealed class MarketHistoryServiceTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
-    private readonly RoleRadarDbContext _db;
-
-    public MarketHistoryServiceTests()
-    {
-        _connection.Open();
-        _db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>().UseSqlite(_connection).Options);
-        _db.Database.EnsureCreated();
-    }
+    private readonly TestDb _store = new();
+    private RoleRadarDbContext _db => _store.Context;
 
     private MarketHistoryService Service(DateTimeOffset now, params IJobSource[] boards) =>
         new(_db, boards, Options.Create(new RoleRadarOptions()), new FixedClock(now), NullLogger<MarketHistoryService>.Instance);
@@ -144,11 +137,7 @@ public sealed class MarketHistoryServiceTests : IDisposable
         Assert.Equal(1, today.LiveAdverts);
     }
 
-    public void Dispose()
-    {
-        _db.Dispose();
-        _connection.Dispose();
-    }
+    public void Dispose() => _store.Dispose();
 
     private sealed class Board(JobSource source, bool configured = true) : IJobSource
     {

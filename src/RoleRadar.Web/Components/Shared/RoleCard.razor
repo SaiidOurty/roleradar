@@ -20,14 +20,14 @@
             <div class="chips role-posters">
                 @if (Role.Cluster.Listings.Count > 1)
                 {
-                    <span class="chip">@Role.Cluster.Listings.Count adverts · @Role.Cluster.Posters.Count @(Role.Cluster.Posters.Count == 1 ? "advertiser" : "advertisers")</span>
+                    <span class="chip">@Role.Cluster.Listings.Count adverts · @UiFormat.Count(Role.Cluster.Posters.Count, "advertiser")</span>
                 }
                 @if (Applied is not null)
                 {
                     <span class="chip chip--applied">Applied @UiFormat.Ago(Applied.Applied.AppliedAt, Now)</span>
                     @if (Applied.NewAdverts.Count > 0)
                     {
-                        <span class="chip chip--high" title="Same role, newly advertised: no need to apply again">@Applied.NewAdverts.Count new @(Applied.NewAdverts.Count == 1 ? "advert" : "adverts") since</span>
+                        <span class="chip chip--high" title="Same role, newly advertised: no need to apply again">@Applied.NewAdverts.Count new @UiFormat.Plural(Applied.NewAdverts.Count, "advert") since</span>
                     }
                 }
                 @if (Role.VisaSponsor)
@@ -65,7 +65,7 @@
         var parts = new List<string>();
         if (r.Cluster.Category != Categories.GeneralKey &&
             CategoryClassifier.Match(r.Cluster.Representative) is { Reason: not CategoryReason.Title })
-            parts.Add(CategoryNav.NameOf(r.Cluster.Category));
+            parts.Add(CategoryLinks.NameOf(r.Cluster.Category));
         parts.AddRange(r.Stack ?? []);
         return string.Join(" · ", parts.Take(4));
     }

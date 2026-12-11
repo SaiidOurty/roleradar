@@ -8,7 +8,7 @@
 
 <div class="wrap section--tight">
 
-<CategoryNav Current="@_category" Path="/advertisers" Keep="@(SortKey == "adverts" ? null : $"sort={SortKey}")" Label="Show advertisers in" />
+<CategoryNav Current="@_category" Path="/advertisers" Keep="@(("sort", SortKey == "adverts" ? null : SortKey))" Label="Show advertisers in" />
 
 @if (_reports is null)
 {
@@ -22,7 +22,7 @@ else
 {
     <section class="card">
     <div class="section-head">
-        <h2>@_reports.Count @(_reports.Count == 1 ? "advertiser" : "advertisers") with @MinAdverts or more adverts</h2>
+        <h2>@UiFormat.Count(_reports.Count, "advertiser") with @MinAdverts or more adverts</h2>
     </div>
     <nav class="sort" aria-label="Sort advertisers">
         <span class="muted small">Sort by</span>
@@ -97,17 +97,12 @@ else
     [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
     private string? _category;
 
-    private string SortHref(string key)
-    {
-        var query = new List<string>();
-        if (_category != Categories.DefaultKey) query.Add($"category={_category ?? CategoryNav.AllKey}");
-        if (key != "adverts") query.Add($"sort={key}");
-        return "/advertisers" + (query.Count == 0 ? "" : "?" + string.Join("&", query));
-    }
+    private string SortHref(string key) =>
+        CategoryLinks.Href("/advertisers", _category, null, ("sort", key == "adverts" ? null : key));
 
     protected override async Task OnInitializedAsync()
     {
-        _category = CategoryNav.Resolve(CategoryQuery);
+        _category = CategoryLinks.Resolve(CategoryQuery);
         _snapshot = await Snapshots.GetAsync();
         _companies = _snapshot.Companies is { Count: > 0 };
         _reports = Insights.Advertisers(_snapshot.RolesIn(_category).ToList(), MinAdverts);

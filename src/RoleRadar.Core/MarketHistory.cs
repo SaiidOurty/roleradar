@@ -6,7 +6,7 @@ namespace RoleRadar.Core;
 /// </summary>
 public sealed class MarketDay
 {
-    public const string AllCategories = "all";
+    public const string AllCategories = Categories.AllKey;
 
     public DateOnly Day { get; set; }
 
