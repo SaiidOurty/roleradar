@@ -95,7 +95,9 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
             ExpiresAt: j.UkDate("expirationDate"),
             ApplyUrl: SourceText.SafeUrl(j.Str("externalUrl")) is { Length: > 0 } url ? url : null,
             FullText: text,
-            Applications: j.Int("applicationCount"));
+            // Reed's public API answered 0 for every advert read in production, old and new, so 0 means "not shared"
+            // rather than "nobody has applied": only a positive count is kept.
+            Applications: j.Int("applicationCount") is > 0 and var applications ? applications : null);
     }
 
     private static string? Label(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();

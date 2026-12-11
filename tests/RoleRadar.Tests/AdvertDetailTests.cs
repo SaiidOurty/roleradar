@@ -190,7 +190,7 @@ public class ApplicationCountTests : IDisposable
 
     [Theory]
     [InlineData("""{"jobId":1,"jobTitle":"Dev","jobDescription":"Role","applicationCount":42}""", 42)]
-    [InlineData("""{"jobId":1,"jobTitle":"Dev","jobDescription":"Role","applicationCount":0}""", 0)]
+    [InlineData("""{"jobId":1,"jobTitle":"Dev","jobDescription":"Role","applicationCount":0}""", null)]
     [InlineData("""{"jobId":1,"jobTitle":"Dev","jobDescription":"Role"}""", null)]
     public void Reads_the_applications_count(string json, int? expected) =>
         Assert.Equal(expected, ReedJobSource.ParseDetails(JsonDocument.Parse(json).RootElement)!.Applications);
