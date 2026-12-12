@@ -41,6 +41,7 @@ Before writing any of these, use the one that exists:
 | An advert's stated annual salary (no day rates, no guesses) | `JobListing.AnnualSalaryRange` |
 | Visa sponsorship wording, pay against the Skilled Worker thresholds | `VisaChecks` (`RoleView.Visa`); show it with `<VisaPanel>` |
 | Cutting free text to a length (never splits a character) | `SourceText.Fit`; adverts are fitted to their columns in `ListingStore` |
+| Whether the site is working (database reachable, new data arriving), beyond being alive | The checks in `Web/Health`, served on `/health/details`; `/health` stays liveness-only (see README) |
 | Changing the database model | Add a migration and update the snapshot; `MigrationTests` fails until they match |
 | "1 role" / "3 roles" | `UiFormat.Count`, `UiFormat.Plural` |
 | Money, money differences, "3 days ago", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Percent` |

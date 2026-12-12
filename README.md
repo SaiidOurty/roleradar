@@ -54,7 +54,7 @@ Job hunting in UK tech means seeing the same vacancy again and again. Three agen
 | Data | EF Core 11, PostgreSQL in production, SQLite locally and in tests |
 | Ingestion | `BackgroundService` + `PeriodicTimer`, typed `HttpClient`s for Reed, Adzuna, Companies House, GOV.UK and postcodes.io |
 | AI | Official Anthropic C# SDK, structured outputs (JSON schema), server-side refusal fallback |
-| Ops | Docker multi-stage build, docker compose with Postgres, GitHub Actions CI, Coolify, `/health` endpoint |
+| Ops | Docker multi-stage build, docker compose with Postgres, GitHub Actions CI, Coolify, `/health` and `/health/details` endpoints |
 
 ```
 src/
@@ -93,7 +93,20 @@ The visa sponsor register needs no key: it is read from GOV.UK whenever live dat
 
 ## Deploy (Coolify)
 
-Create a **Docker Compose** resource from this repo. Coolify builds the `web` service, generates `SERVICE_PASSWORD_POSTGRES` for the database, and routes your domain to port 8080. Set the API keys as environment variables. Health check: `/health`.
+Create a **Docker Compose** resource from this repo. Coolify builds the `web` service, generates `SERVICE_PASSWORD_POSTGRES` for the database, and routes your domain to port 8080. Set the API keys as environment variables.
+
+### Health endpoints
+
+| Endpoint | Answers | Use it for |
+|---|---|---|
+| `/health` | Is the process alive? Always 200 `Healthy` while it runs: it checks nothing outside the app | Docker's HEALTHCHECK, which Coolify and Traefik rely on. Never make it stricter: Traefik stops routing to an unhealthy container, so a job board outage would take the whole site offline |
+| `/health/details` | Is the database reachable, and is new data arriving? JSON with each check's status and reason | An uptime monitor (e.g. UptimeRobot) and people |
+
+`/health/details` returns **200** for Healthy and Degraded and **503** for Unhealthy.
+- **Unhealthy:** the database can't be reached, or no fetch has brought in data for 2 × `RoleRadar__IngestEveryHours` + 1 hour (13 hours by default).
+- **Degraded:** data is still fresh, but the latest fetch was Partial or Failed.
+
+A monitor that alerts on the status code therefore **won't alert on Degraded**; those fetches show in the JSON and on `/status`.
 
 ## Data and ethics
 
