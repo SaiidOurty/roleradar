@@ -7,12 +7,13 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using RoleRadar.Web;
 using RoleRadar.Infrastructure.Data;
+using RoleRadar.Web.Health;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddRoleRadar(builder.Configuration);
-builder.Services.AddHealthChecks();
+builder.Services.AddRoleRadarHealthChecks(startedAt: TimeProvider.System.GetUtcNow());
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.FileDownload>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.ClipboardCopy>();
@@ -67,7 +68,7 @@ app.UseOutputCache();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
-app.MapHealthChecks("/health");
+app.MapRoleRadarHealthChecks();
 
 app.MapOpenApi().CacheOutput("api");
 

@@ -34,7 +34,7 @@ public sealed class HealthCheckTests : IDisposable
         Assert.Equal(HealthStatus.Healthy, result.Status);
         Assert.Equal("Last data 2 h 0 min ago.", result.Description);
         Assert.Equal("Complete", result.Data["latestOutcome"]);
-        Assert.Equal(Now.AddHours(-2).ToString("O"), result.Data["lastDataAt"]);
+        Assert.Equal("2026-12-10T07:00:00.0000000Z", result.Data["lastDataAt"]);
     }
 
     [Theory]
@@ -166,7 +166,7 @@ public sealed class HealthCheckTests : IDisposable
         var result = await new DatabaseHealthCheck(db).CheckHealthAsync(new HealthCheckContext());
 
         Assert.Equal(HealthStatus.Unhealthy, result.Status);
-        Assert.Equal("Can't reach the database.", result.Description);
+        Assert.Equal("Cannot reach the database.", result.Description);
     }
 
     [Theory]

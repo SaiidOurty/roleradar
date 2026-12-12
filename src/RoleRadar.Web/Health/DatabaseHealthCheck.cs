@@ -12,5 +12,5 @@ public sealed class DatabaseHealthCheck(RoleRadarDbContext db) : IHealthCheck
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default) =>
         await db.Database.CanConnectAsync(ct)
             ? HealthCheckResult.Healthy("Connected.")
-            : HealthCheckResult.Unhealthy("Can't reach the database.");
+            : HealthCheckResult.Unhealthy("Cannot reach the database.");
 }

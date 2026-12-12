@@ -58,7 +58,7 @@ public sealed class IngestionFreshnessCheck(
         }
 
         var age = now - at;
-        data["lastDataAt"] = at.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+        data["lastDataAt"] = at.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);   // "Z", not "+00:00", which JSON escapes
         data["hoursSinceLastData"] = Math.Round(age.TotalHours, 1);
         if (age > staleAfter)
             return HealthCheckResult.Unhealthy($"No new data for {Elapsed(age)}; it should arrive every {options.Value.IngestEveryHours:0.##} h.", data: data);
