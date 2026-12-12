@@ -20,7 +20,7 @@ jobs:
       ROLERADAR_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=ci-postgres
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
       - run: dotnet restore
