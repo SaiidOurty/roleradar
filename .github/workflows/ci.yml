@@ -37,7 +37,7 @@ jobs:
         env:
           ROLERADAR_TEST_DB: postgres
         run: dotnet test --no-build -c Release --filter "Database!=PostgreSQL" --logger "trx;LogFileName=results-postgres.trx"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results
