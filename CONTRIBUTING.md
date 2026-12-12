@@ -41,10 +41,10 @@ Before writing any of these, use the one that exists:
 | An advert's stated annual salary (no day rates, no guesses) | `JobListing.AnnualSalaryRange` |
 | Visa sponsorship wording, pay against the Skilled Worker thresholds | `VisaChecks` (`RoleView.Visa`); show it with `<VisaPanel>` |
 | Cutting free text to a length (never splits a character) | `SourceText.Fit`; adverts are fitted to their columns in `ListingStore` |
-| Whether the site is working (database reachable, new data arriving), beyond being alive | The checks in `Web/Health`, served on `/health/details`; `/health` stays liveness-only (see README) |
+| Whether the site is working (database reachable, new data arriving), beyond being alive | The freshness rule is `DataFreshness` (Core). `SiteHealthService` (Infrastructure) reads the runs and tests the connection. The checks in `Web/Health` only turn the result into a health status and words, served on `/health/details`; `/health` stays liveness-only (see README) |
 | Changing the database model | Add a migration and update the snapshot; `MigrationTests` fails until they match |
 | "1 role" / "3 roles" | `UiFormat.Count`, `UiFormat.Plural` |
-| Money, money differences, "3 days ago", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Percent` |
+| Money, money differences, "3 days ago", "2 h 10 min", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Elapsed`, `Percent` |
 | A bar in a bar list | `<BarRow>` |
 | Share of adverts stating pay (overall, by skill, by advertiser, by week) | `Insights.PayStated`, `PayStatedBySkill`, `PayStatedByAdvertiser`, `PayHiddenByAdvertiser`, `PayStatedByWeek` |
 | Writing CSV (quoting, formula-injection guard, Excel BOM) | `Csv.Write` |

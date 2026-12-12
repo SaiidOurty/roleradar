@@ -1,9 +1,8 @@
 using System.Globalization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Options;
+using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
-using RoleRadar.Infrastructure.Ingestion;
+using static RoleRadar.Web.Components.Shared.UiFormat;
 
 namespace RoleRadar.Web.Health;
 
@@ -11,67 +10,54 @@ namespace RoleRadar.Web.Health;
 public sealed record AppStartTime(DateTimeOffset At);
 
 /// <summary>
-/// Is the site still getting new data? A run brought data when its outcome is Complete or Partial (Partial means some
-/// searches worked). The outcome is used rather than the search counts because runs recorded before those counts existed
-/// have zeros there, however they went.
-/// <list type="bullet">
-/// <item>Healthy: data arrived within <see cref="StaleAfter"/> and the latest run was Complete; also when no job board is
-/// configured (demo data), and while the first fetch after startup is still due.</item>
-/// <item>Degraded: data is fresh, but the latest run was Partial or Failed.</item>
-/// <item>Unhealthy: no data for longer than <see cref="StaleAfter"/>.</item>
-/// </list>
+/// Is the site still getting new data? The verdict comes from <see cref="DataFreshness"/>, through
+/// <see cref="SiteHealthService"/>. This class only turns it into a health status (Ok is Healthy, Warning is Degraded,
+/// Failing is Unhealthy) and into words.
 /// </summary>
-public sealed class IngestionFreshnessCheck(
-    RoleRadarDbContext db,
-    IngestionService ingestion,
-    IOptions<RoleRadarOptions> options,
-    AppStartTime started,
-    TimeProvider clock) : IHealthCheck
+public sealed class IngestionFreshnessCheck(SiteHealthService health, AppStartTime started) : IHealthCheck
 {
-    /// <summary>Two polling intervals plus an hour for a slow fetch: one missed poll is fine, two in a row are not.</summary>
-    public static TimeSpan StaleAfter(double ingestEveryHours) => TimeSpan.FromHours(2 * ingestEveryHours + 1);
-
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default)
     {
-        if (!ingestion.AnySourceConfigured)
-            return HealthCheckResult.Healthy("No job board is configured, so the site serves demo data and fetches nothing.");
-
-        var now = clock.GetUtcNow();
-        var staleAfter = StaleAfter(options.Value.IngestEveryHours);
-        // Ids increase with time, so the highest id is the latest run.
-        var latest = await db.IngestionRuns.AsNoTracking().OrderByDescending(r => r.Id).Select(r => (IngestionOutcome?)r.Outcome)
-            .FirstOrDefaultAsync(ct);
-        var lastData = await db.IngestionRuns.AsNoTracking().Where(r => r.Outcome != IngestionOutcome.Failed)
-            .OrderByDescending(r => r.Id).Select(r => (DateTimeOffset?)(r.FinishedAt ?? r.StartedAt)).FirstOrDefaultAsync(ct);
-
-        var data = new Dictionary<string, object>
+        var report = await health.GetFreshnessAsync(started.At, ct);
+        var description = Describe(report);
+        var data = Data(report);
+        return report.Freshness.Level switch
         {
-            ["staleAfterHours"] = staleAfter.TotalHours,
-            ["latestOutcome"] = latest?.ToString() ?? "none",
+            FreshnessLevel.Ok => HealthCheckResult.Healthy(description, data),
+            FreshnessLevel.Warning => HealthCheckResult.Degraded(description, data: data),
+            _ => HealthCheckResult.Unhealthy(description, data: data),
         };
-        if (lastData is not { } at)
-        {
-            var since = now - started.At;
-            return since <= staleAfter
-                ? HealthCheckResult.Healthy($"Waiting for the first fetch: the app started {Elapsed(since)} ago.", data)
-                : HealthCheckResult.Unhealthy($"No fetch has brought in data since the app started {Elapsed(since)} ago.", data: data);
-        }
-
-        var age = now - at;
-        data["lastDataAt"] = at.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);   // "Z", not "+00:00", which JSON escapes
-        data["hoursSinceLastData"] = Math.Round(age.TotalHours, 1);
-        if (age > staleAfter)
-            return HealthCheckResult.Unhealthy($"No new data for {Elapsed(age)}; it should arrive every {options.Value.IngestEveryHours:0.##} h.", data: data);
-        if (latest is not IngestionOutcome.Complete)
-            return HealthCheckResult.Degraded($"The latest fetch was {latest}; the last data arrived {Elapsed(age)} ago.", data: data);
-        return HealthCheckResult.Healthy($"Last data {Elapsed(age)} ago.", data);
     }
 
-    /// <summary>"45 min", "2 h 10 min", "3 d 4 h": enough precision for a check measured in hours.</summary>
-    internal static string Elapsed(TimeSpan span) => span switch
+    private static string Describe(FreshnessReport report)
     {
-        { TotalHours: < 1 } => $"{Math.Max(0, (int)span.TotalMinutes)} min",
-        { TotalDays: < 1 } => $"{(int)span.TotalHours} h {span.Minutes} min",
-        _ => $"{(int)span.TotalDays} d {span.Hours} h",
-    };
+        var f = report.Freshness;
+        var age = f.Age is { } a ? Elapsed(a) : "";
+        return f.Reason switch
+        {
+            FreshnessReason.NoSourceConfigured => "No job board is configured, so the site serves demo data and fetches nothing.",
+            FreshnessReason.WaitingForFirstFetch => $"Waiting for the first fetch: the app started {Elapsed(f.SinceStart)} ago.",
+            FreshnessReason.NoDataSinceStart => $"No fetch has brought in data since the app started {Elapsed(f.SinceStart)} ago.",
+            FreshnessReason.Stale => $"No new data for {age}; it should arrive every {f.PollEvery.TotalHours:0.##} h.",
+            FreshnessReason.LatestFetchIncomplete => $"The latest fetch was {report.LatestOutcome}; the last data arrived {age} ago.",
+            _ => $"Last data {age} ago.",
+        };
+    }
+
+    /// <summary>The figures behind the verdict, for the JSON. Times are UTC ending in "Z" ("+00:00" would be escaped).</summary>
+    private static Dictionary<string, object> Data(FreshnessReport report)
+    {
+        if (report.Freshness.Reason == FreshnessReason.NoSourceConfigured) return [];
+        var data = new Dictionary<string, object>
+        {
+            ["staleAfterHours"] = report.Freshness.StaleAfter.TotalHours,
+            ["latestOutcome"] = report.LatestOutcome?.ToString() ?? "none",
+        };
+        if (report.LastDataAt is { } at && report.Freshness.Age is { } age)
+        {
+            data["lastDataAt"] = at.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
+            data["hoursSinceLastData"] = Math.Round(age.TotalHours, 1);
+        }
+        return data;
+    }
 }

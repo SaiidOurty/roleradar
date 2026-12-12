@@ -12,17 +12,13 @@ using static RoleRadar.Tests.TestData;
 namespace RoleRadar.Tests;
 
 /// <summary>
-/// The checks behind /health/details. With the default 6-hourly polling, data goes stale after 13 hours
-/// (two intervals plus an hour).
+/// The checks behind /health/details, end to end over a real database: the Web checks, the Infrastructure service's
+/// queries and the Core rule. With the default 6-hourly polling, data goes stale after 13 hours.
 /// </summary>
 public sealed class HealthCheckTests : IDisposable
 {
     private static readonly TimeSpan StaleAfter = TimeSpan.FromHours(13);
     private readonly TestDb _store = new();
-
-    [Fact]
-    public void Data_goes_stale_after_two_polling_intervals_and_an_hour() =>
-        Assert.Equal(StaleAfter, IngestionFreshnessCheck.StaleAfter(new RoleRadarOptions().IngestEveryHours));
 
     [Fact]
     public async Task Fresh_data_is_healthy()
@@ -151,7 +147,7 @@ public sealed class HealthCheckTests : IDisposable
     [Fact]
     public async Task A_reachable_database_is_healthy()
     {
-        var result = await new DatabaseHealthCheck(_store.NewContext()).CheckHealthAsync(new HealthCheckContext());
+        var result = await new DatabaseHealthCheck(Service(_store.NewContext())).CheckHealthAsync(new HealthCheckContext());
 
         Assert.Equal(HealthStatus.Healthy, result.Status);
     }
@@ -163,31 +159,49 @@ public sealed class HealthCheckTests : IDisposable
         await using var db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>()
             .UseNpgsql("Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=3").Options);
 
-        var result = await new DatabaseHealthCheck(db).CheckHealthAsync(new HealthCheckContext());
+        var result = await new DatabaseHealthCheck(Service(db)).CheckHealthAsync(new HealthCheckContext());
 
         Assert.Equal(HealthStatus.Unhealthy, result.Status);
         Assert.Equal("Cannot reach the database.", result.Description);
     }
 
-    [Theory]
-    [InlineData(0, "0 min")]
-    [InlineData(59 * 60, "59 min")]
-    [InlineData(3600 + 10 * 60, "1 h 10 min")]
-    [InlineData(23 * 3600 + 59 * 60, "23 h 59 min")]
-    [InlineData(3 * 86400 + 4 * 3600, "3 d 4 h")]
-    public void Elapsed_time_reads_naturally(int seconds, string expected) =>
-        Assert.Equal(expected, IngestionFreshnessCheck.Elapsed(TimeSpan.FromSeconds(seconds)));
-
-    private async Task<HealthCheckResult> FreshnessAsync(bool boardConfigured = true, int startedHoursAgo = 30, double ingestEveryHours = 6)
+    [Fact]
+    public async Task The_service_reports_the_latest_outcome_and_the_last_run_that_brought_data()
     {
-        var db = _store.NewContext();
+        await RunsAsync((IngestionOutcome.Partial, 9), (IngestionOutcome.Failed, 3));
+
+        var report = await Service(_store.NewContext()).GetFreshnessAsync(Now.AddDays(-2));
+
+        Assert.Equal(IngestionOutcome.Failed, report.LatestOutcome);
+        Assert.Equal(Now.AddHours(-9), report.LastDataAt);
+        Assert.Equal((FreshnessReason.LatestFetchIncomplete, TimeSpan.FromHours(9)), (report.Freshness.Reason, report.Freshness.Age));
+    }
+
+    [Fact]
+    public async Task In_demo_mode_the_service_never_queries_the_database()
+    {
+        await using var db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>()
+            .UseNpgsql("Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=3").Options);
+
+        var report = await Service(db, boardConfigured: false).GetFreshnessAsync(Now);
+
+        Assert.Equal(FreshnessReason.NoSourceConfigured, report.Freshness.Reason);
+        Assert.Null(report.LatestOutcome);
+    }
+
+    /// <summary>The check as the app runs it: the Web check, over the Infrastructure service, over the Core rule.</summary>
+    private async Task<HealthCheckResult> FreshnessAsync(bool boardConfigured = true, int startedHoursAgo = 30, double ingestEveryHours = 6) =>
+        await new IngestionFreshnessCheck(Service(_store.NewContext(), boardConfigured, ingestEveryHours), new AppStartTime(Now.AddHours(-startedHoursAgo)))
+            .CheckHealthAsync(new HealthCheckContext());
+
+    private static SiteHealthService Service(RoleRadarDbContext db, bool boardConfigured = true, double ingestEveryHours = 6)
+    {
         var options = Options.Create(new RoleRadarOptions { IngestEveryHours = ingestEveryHours });
         var clock = new FixedClock(Now);
         var ingestion = new IngestionService([new Board(boardConfigured)],
             new PostcodeTowns(new HttpClient(), new PostcodeCache(), NullLogger<PostcodeTowns>.Instance),
             new ListingStore(db), db, options, clock, NullLogger<IngestionService>.Instance);
-        return await new IngestionFreshnessCheck(db, ingestion, options, new AppStartTime(Now.AddHours(-startedHoursAgo)), clock)
-            .CheckHealthAsync(new HealthCheckContext());
+        return new SiteHealthService(db, ingestion, options, clock);
     }
 
     /// <summary>Runs in the order given (oldest first), each finished this many hours before now.</summary>
