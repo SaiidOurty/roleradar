@@ -122,10 +122,20 @@ public class VisaSponsorTests
               {"content_type":"application/pdf","url":"https://assets.publishing.service.gov.uk/media/x/guide.pdf"},
               {"content_type":"text/csv","url":"https://assets.publishing.service.gov.uk/media/y/Register_-_2026-12-10.csv"}]}}
             """);
-        var latest = VisaSponsorClient.ParseLatest(page.RootElement);
+        var latest = VisaSponsorClient.ParseLatest(page.RootElement, Now);
         Assert.NotNull(latest);
         Assert.EndsWith("Register_-_2026-12-10.csv", latest.Value.Csv.ToString());
         Assert.Equal(new DateOnly(2026, 12, 10), latest.Value.Date);
+    }
+
+    [Fact]
+    public void A_page_without_an_update_time_is_dated_by_the_injected_clock()
+    {
+        using var page = JsonDocument.Parse("""
+            {"details":{"attachments":[{"content_type":"text/csv","url":"https://assets.publishing.service.gov.uk/media/y/Register.csv"}]}}
+            """);
+
+        Assert.Equal(DateOnly.FromDateTime(Now.UtcDateTime), VisaSponsorClient.ParseLatest(page.RootElement, Now)?.Date);
     }
 }
 
@@ -139,7 +149,7 @@ public sealed class VisaSponsorServiceTests : IDisposable
     {
         _db.Listings.AddRange(Listing(company: "F-Secure"), Listing(company: "Nobody Ltd"));
         await _db.SaveChangesAsync();
-        var service = new VisaSponsorService(_db, new VisaSponsorClient(new HttpClient(), NullLogger<VisaSponsorClient>.Instance),
+        var service = new VisaSponsorService(_db, new VisaSponsorClient(new HttpClient(), new FixedClock(Now), NullLogger<VisaSponsorClient>.Instance),
             NullLogger<VisaSponsorService>.Instance);
 
         string[] first = ["Organisation Name,Town/City,County,Type & Rating,Route", "F-Secure Ltd,Gerrards Cross,,Worker (A rating),Skilled Worker", "Other Ltd,York,,Worker (A rating),Skilled Worker"];

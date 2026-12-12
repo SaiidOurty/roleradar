@@ -63,6 +63,13 @@ If the same expression appears a second time, extract it then, into the right la
 - **Methods do one thing.** If a method needs a comment to separate its stages, the stages are methods.
 - **Options classes** sit next to the one service that reads them.
 
+## Loose coupling
+
+- Every dependency is handed in through the constructor (dependency injection) and registered in `DependencyInjection.cs` or `Program.cs`. No service creates another with `new`.
+- Time comes from the injected `TimeProvider`, never `DateTime.Now` or `DateTimeOffset.UtcNow`; Core methods take `now` as a parameter.
+- Settings come from options classes bound to configuration, never hard-coded keys or limits.
+- Add an interface when there's a second implementation or an external system to stand in for (as with `IJobSource`), not for every class. Tests fake the edges (HTTP handlers, the in-memory database) rather than mocking services.
+
 ## Code style
 
 - Comments say **why**, not what. Public members get a `<summary>` when the name alone doesn't explain the rule behind them.
