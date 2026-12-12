@@ -19,7 +19,7 @@ jobs:
     env:
       ROLERADAR_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=ci-postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
@@ -56,7 +56,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t roleradar:${{ github.sha }} .
       # Runs the image on demo data and waits for its HEALTHCHECK, the same check Coolify relies on.
       - name: Container starts and turns healthy
