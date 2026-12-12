@@ -10,7 +10,7 @@ namespace RoleRadar.Infrastructure.Companies;
 /// Reads the Home Office register of licensed sponsors (workers), published on GOV.UK every working day as a CSV
 /// under a new address each time. The publication page's content API names the current file.
 /// </summary>
-public sealed class VisaSponsorClient(HttpClient http, ILogger<VisaSponsorClient> log)
+public sealed class VisaSponsorClient(HttpClient http, TimeProvider clock, ILogger<VisaSponsorClient> log)
 {
     public const string PublicationUrl = "https://www.gov.uk/api/content/government/publications/register-of-licensed-sponsors-workers";
 
@@ -20,7 +20,7 @@ public sealed class VisaSponsorClient(HttpClient http, ILogger<VisaSponsorClient
         try
         {
             using var doc = JsonDocument.Parse(await http.GetStringAsync(PublicationUrl, ct));
-            return ParseLatest(doc.RootElement);
+            return ParseLatest(doc.RootElement, clock.GetUtcNow());
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
         {
@@ -34,7 +34,8 @@ public sealed class VisaSponsorClient(HttpClient http, ILogger<VisaSponsorClient
         uri.Scheme == Uri.UriSchemeHttps &&
         (uri.Host.Equals("gov.uk", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith(".gov.uk", StringComparison.OrdinalIgnoreCase));
 
-    public static (Uri Csv, DateOnly Date)? ParseLatest(JsonElement page)
+    /// <param name="now">The date used when the page doesn't say when it was last updated.</param>
+    public static (Uri Csv, DateOnly Date)? ParseLatest(JsonElement page, DateTimeOffset now)
     {
         if (!page.TryGetProperty("details", out var details) || !details.TryGetProperty("attachments", out var attachments)) return null;
         foreach (var a in attachments.EnumerateArray())
@@ -43,7 +44,7 @@ public sealed class VisaSponsorClient(HttpClient http, ILogger<VisaSponsorClient
             var url = a.TryGetProperty("url", out var u) ? u.GetString() : null;
             if (type == "text/csv" && Uri.TryCreate(url, UriKind.Absolute, out var csv) && IsGovUk(csv))
             {
-                var updated = page.TryGetProperty("public_updated_at", out var p) && p.TryGetDateTimeOffset(out var at) ? at : DateTimeOffset.UtcNow;
+                var updated = page.TryGetProperty("public_updated_at", out var p) && p.TryGetDateTimeOffset(out var at) ? at : now;
                 return (csv, DateOnly.FromDateTime(updated.UtcDateTime));
             }
         }
