@@ -87,6 +87,15 @@ public static class UiFormat
     /// <summary>A count with its word: "1 role", "3 roles".</summary>
     public static string Count(int count, string one, string? many = null) => $"{count} {Plural(count, one, many)}";
 
+    /// <summary>A fetch's result for the status page: "OK", "Partial: 3 of 48 searches failed" or "Failed", and any retries.</summary>
+    public static string RunResult(RoleRadar.Infrastructure.Data.IngestionRun run) =>
+        (run.Outcome switch
+        {
+            RoleRadar.Infrastructure.Data.IngestionOutcome.Partial => $"Partial: {run.SearchesFailed} of {run.SearchesSucceeded + run.SearchesFailed} searches failed",
+            RoleRadar.Infrastructure.Data.IngestionOutcome.Failed => "Failed",
+            _ => "OK",
+        }) + (run.Retries > 0 ? $", {Count(run.Retries, "retry", "retries")}" : "");
+
     /// <summary>"Leeds" or "Leeds +2" when the same role is listed under several towns.</summary>
     public static string Places(RoleCluster c) =>
         c.Locations.Count switch { 0 => "Location not stated", 1 => c.Locations[0], var n => $"{c.Locations[0]} +{n - 1}" };

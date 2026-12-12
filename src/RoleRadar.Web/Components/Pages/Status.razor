@@ -84,7 +84,7 @@ else
                                 <td class="num">@r.Fetched</td>
                                 <td class="num">@r.Added</td>
                                 <td class="num">@r.Updated</td>
-                                <td>@(r.Error is null ? "OK" : "Failed")</td>
+                                <td>@UiFormat.RunResult(r)</td>
                             </tr>
                         }
                     </tbody>

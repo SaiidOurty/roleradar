@@ -31,10 +31,12 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
     public JobSource Source => JobSource.Reed;
     public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ApiKey);
 
-    public async Task<IReadOnlyList<JobListing>> SearchAsync(string keywords, string? location, CancellationToken ct)
+    public async Task<SearchResult> SearchAsync(string keywords, string? location, CancellationToken ct)
     {
-        if (!IsConfigured) return [];
+        if (!IsConfigured) return SearchResult.Empty;
         var results = new Dictionary<string, JobListing>();
+        var retries = 0;
+        string? error = null;
 
         foreach (var (filter, poster) in new[]
                  {
@@ -50,12 +52,18 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
                 // A poll runs ~45 searches, each paged twice over: space the calls out rather than burst them.
                 await Task.Delay(PauseBetweenCalls, ct);
                 var page = await JobBoardPage.FetchAsync(http, Request(url), root => Parse(root, poster), log, "Reed", keywords, ct);
-                if (page is null) break;
-                foreach (var l in page) results.TryAdd(l.ExternalId, l);
-                if (page.Count < PageSize) break;
+                retries += page.Retries;
+                // A failed page ends this filter's paging; the pages before it are kept and the other filter still runs.
+                if (page.Listings is null)
+                {
+                    error ??= page.Error;
+                    break;
+                }
+                foreach (var l in page.Listings) results.TryAdd(l.ExternalId, l);
+                if (page.Listings.Count < PageSize) break;
             }
         }
-        return results.Values.ToList();
+        return new(results.Values.ToList(), retries, error);
     }
 
     /// <summary>

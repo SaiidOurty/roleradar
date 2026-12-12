@@ -16,6 +16,9 @@ namespace RoleRadar.Infrastructure;
 
 public static class DependencyInjection
 {
+    /// <summary>The most one job-board call may take, retries and waits included.</summary>
+    public static readonly TimeSpan JobBoardCallLimit = TimeSpan.FromMinutes(2);
+
     /// <summary>
     /// Registers storage, job-board clients, ingestion and AI enrichment.
     /// A connection string starting with "Host=" selects PostgreSQL; anything else is SQLite.
@@ -31,15 +34,18 @@ public static class DependencyInjection
                 o.UseSqlite(connection);
         });
 
-        services.Configure<RoleRadarOptions>(config.GetSection("RoleRadar"));
-        services.Configure<ReedOptions>(config.GetSection("Reed"));
-        services.Configure<AdzunaOptions>(config.GetSection("Adzuna"));
-        services.Configure<ClaudeOptions>(config.GetSection("Claude"));
-        services.Configure<CompaniesHouseOptions>(config.GetSection("CompaniesHouse"));
+        // Every setting is checked at startup (see OptionsValidation): a bad value stops the app rather than misbehaving.
+        services.AddValidatedOptions<RoleRadarOptions>(config, "RoleRadar", OptionsValidation.Problems);
+        services.AddValidatedOptions<ReedOptions>(config, "Reed", OptionsValidation.Problems);
+        services.AddValidatedOptions<AdzunaOptions>(config, "Adzuna", OptionsValidation.Problems);
+        services.AddValidatedOptions<ClaudeOptions>(config, "Claude", OptionsValidation.Problems);
+        services.AddValidatedOptions<CompaniesHouseOptions>(config, "CompaniesHouse", OptionsValidation.Problems);
 
         services.TryAddTimeProvider();
-        services.AddHttpClient<ReedJobSource>(c => c.Timeout = TimeSpan.FromSeconds(30));
-        services.AddHttpClient<AdzunaJobSource>(c => c.Timeout = TimeSpan.FromSeconds(30));
+        // Job boards: transient failures are retried (RetryHandler), each attempt limited to 20 s. The client's own Timeout
+        // covers the whole call, retries and waits included, so it is the outer bound: three attempts plus two waits.
+        services.AddHttpClient<ReedJobSource>(c => c.Timeout = JobBoardCallLimit).AddHttpMessageHandler(() => new RetryHandler());
+        services.AddHttpClient<AdzunaJobSource>(c => c.Timeout = JobBoardCallLimit).AddHttpMessageHandler(() => new RetryHandler());
         services.AddHttpClient<CompaniesHouseClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddHttpClient<VisaSponsorClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
         services.AddSingleton<PostcodeCache>();
@@ -60,9 +66,13 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>Creates the schema and, when no job board is configured, loads the demo dataset.</summary>
+    /// <summary>
+    /// Checks the settings, then creates the schema and, when no job board is configured, loads the demo dataset.
+    /// The settings come first: a bad value must stop the app before it migrates or seeds the database.
+    /// </summary>
     public static async Task InitialiseRoleRadarAsync(this IServiceProvider services, CancellationToken ct = default)
     {
+        if (services.GetService<IAsyncStartupValidator>() is { } settings) await settings.ValidateAsync(ct);
         using var scope = services.CreateScope();
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<RoleRadarDbContext>();
@@ -118,6 +128,14 @@ public static class DependencyInjection
         await db.Database
             .SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = {table}) AS \"Value\"")
             .SingleAsync(ct);
+
+    /// <summary>Binds a settings section and checks it when the app starts; every problem found is reported together.</summary>
+    private static void AddValidatedOptions<T>(this IServiceCollection services, IConfiguration config, string section,
+        Func<T, IEnumerable<string?>> problems) where T : class
+    {
+        services.AddOptions<T>().Bind(config.GetSection(section)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<T>>(new OptionsValidation.Validator<T>(problems));
+    }
 
     private static void TryAddTimeProvider(this IServiceCollection services)
     {

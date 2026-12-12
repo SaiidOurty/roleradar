@@ -16,7 +16,7 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212000000_ClearZeroApplicationCounts";
+    public override string LastMigrationId => "20261212120000_AddIngestionRunOutcome";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -314,6 +314,20 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset?>("FinishedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<int>("Retries")
+                    .HasColumnType("integer");
+
+                b.Property<int>("SearchesFailed")
+                    .HasColumnType("integer");
+
+                b.Property<int>("SearchesSucceeded")
+                    .HasColumnType("integer");
 
                 b.Property<string>("Sources")
                     .IsRequired()

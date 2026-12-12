@@ -5,6 +5,7 @@ public sealed class RoleRadarOptions
 {
     // The searches run on each poll are defined per category in RoleRadar.Core.Categories.
     public string? Location { get; set; }
+    /// <summary>Hours between fetches: from 0.25 to 168, and shorter than the live window (checked at startup).</summary>
     public double IngestEveryHours { get; set; } = 6;
 
     /// <summary>Listings seen within this many days count as "live".</summary>

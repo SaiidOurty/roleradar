@@ -26,7 +26,7 @@ public sealed class SnapshotServiceTests : IDisposable
     public SnapshotServiceTests()
     {
         _services = new ServiceCollection()
-            .AddDbContext<RoleRadarDbContext>(o => o.UseSqlite(_store.Connection))
+            .AddDbContext<RoleRadarDbContext>(o => _store.Use(o))
             .BuildServiceProvider();
         _snapshots = new MarketSnapshotService(_services.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(new RoleRadarOptions()), _clock, NullLogger<MarketSnapshotService>.Instance);

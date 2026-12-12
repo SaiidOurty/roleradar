@@ -22,6 +22,18 @@ internal static partial class SourceText
         return Spaces().Replace(text, " ").Trim();
     }
 
+    /// <summary>
+    /// Text cut to at most <paramref name="maxLength"/> characters, ending "…" when anything was cut. Never splits a
+    /// two-part character such as an emoji: half of one is invalid text that PostgreSQL refuses to store.
+    /// </summary>
+    public static string Fit(string text, int maxLength)
+    {
+        if (text.Length <= maxLength) return text;
+        var keep = maxLength - 1;
+        if (char.IsHighSurrogate(text[keep - 1])) keep--;
+        return text[..keep].TrimEnd() + "…";
+    }
+
     /// <summary>Only absolute http(s) links from a job board are kept; anything else (javascript:, data:, relative) is dropped.</summary>
     public static string SafeUrl(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)

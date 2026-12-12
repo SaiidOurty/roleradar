@@ -1,5 +1,6 @@
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
+using RoleRadar.Infrastructure.Sources;
 using Microsoft.EntityFrameworkCore;
 
 namespace RoleRadar.Infrastructure.Ingestion;
@@ -29,6 +30,7 @@ public sealed class ListingStore(RoleRadarDbContext db)
         int added = 0, updated = 0;
         foreach (var l in incoming)
         {
+            FitToColumns(l);
             if (existing.TryGetValue((l.Source, l.ExternalId), out var current))
             {
                 current.LastSeenAt = now;
@@ -57,6 +59,21 @@ public sealed class ListingStore(RoleRadarDbContext db)
         await db.SaveChangesAsync(ct);
         return new(added, updated);
     }
+
+    /// <summary>
+    /// Cuts a job board's free text to the columns' lengths (the model's, so they're stated once). PostgreSQL refuses an
+    /// overlong value, and one refused advert would fail the save of every advert in the run.
+    /// </summary>
+    private void FitToColumns(JobListing l)
+    {
+        l.Title = SourceText.Fit(l.Title, Limit(nameof(JobListing.Title)));
+        l.Company = SourceText.Fit(l.Company, Limit(nameof(JobListing.Company)));
+        l.Location = SourceText.Fit(l.Location, Limit(nameof(JobListing.Location)));
+    }
+
+    private int Limit(string property) =>
+        db.Model.FindEntityType(typeof(JobListing))!.FindProperty(property)!.GetMaxLength()
+        ?? throw new InvalidOperationException($"{nameof(JobListing)}.{property} has no length limit to fit.");
 
     /// <summary>
     /// Deletes job-board listings not seen since <paramref name="cutoff"/>: they are outside the
