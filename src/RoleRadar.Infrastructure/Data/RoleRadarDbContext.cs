@@ -20,6 +20,9 @@ public sealed class RoleInsight
     public DateTimeOffset GeneratedAt { get; set; }
 }
 
+/// <summary>How a fetch went: every search answered, some failed (what arrived was still stored), or nothing was stored.</summary>
+public enum IngestionOutcome { Complete, Partial, Failed }
+
 public sealed class IngestionRun
 {
     public int Id { get; set; }
@@ -29,6 +32,22 @@ public sealed class IngestionRun
     public int Added { get; set; }
     public int Updated { get; set; }
     public string Sources { get; set; } = "";
+
+    /// <summary>Failed when every search failed or the run itself stopped (storage failing, say); Partial when only some searches failed.</summary>
+    public IngestionOutcome Outcome { get; set; }
+
+    public int SearchesSucceeded { get; set; }
+
+    /// <summary>Searches that failed, including those skipped once a board had failed several in a row.</summary>
+    public int SearchesFailed { get; set; }
+
+    /// <summary>Calls retried across the run's searches (see <see cref="Sources.RetryHandler"/>).</summary>
+    public int Retries { get; set; }
+
+    /// <summary>
+    /// What went wrong, for the logs and the database only: failed searches as "board 'search': status" (never a URL or
+    /// key), or the exception that stopped the run. Null for a complete run.
+    /// </summary>
     public string? Error { get; set; }
 }
 
@@ -138,7 +157,11 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
                     v => new Dictionary<string, int>(v)));
         });
 
-        b.Entity<IngestionRun>(e => e.ToTable("ingestion_runs"));
+        b.Entity<IngestionRun>(e =>
+        {
+            e.ToTable("ingestion_runs");
+            e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(16);
+        });
         b.Entity<DataProtectionKey>(e => e.ToTable("data_protection_keys"));
     }
 }

@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -80,7 +81,18 @@ public sealed class VisaSponsorService(RoleRadarDbContext db, VisaSponsorClient 
         return true;
     }
 
-    /// <summary>Replaces the stored matches with those from one edition of the register; returns how many matched.</summary>
+    /// <summary>
+    /// Replaces the stored matches with those from one edition of the register, all or nothing; returns how many matched.
+    /// <list type="bullet">
+    /// <item>The slow work (indexing the 140,000-line register, reading the advertisers) is done first, so the transaction
+    /// spans only the delete, insert and save. The register itself was downloaded before this is called.</item>
+    /// <item>Any failure rolls the whole swap back: the previous edition stays, never an empty or half-written table.</item>
+    /// <item>Two swaps can't interleave into a mixed result: the transaction is serializable, so the database makes them
+    /// act as if one ran after the other and fails the one that can't, which rolls back whole. (At the default isolation
+    /// two editions swapped at once both commit: each delete misses the other's new rows. Only the ingestion worker calls
+    /// this, one step at a time, so a race takes two app instances; a failed swap is read again at the next poll.)</item>
+    /// </list>
+    /// </summary>
     public async Task<int> StoreAsync(IEnumerable<string> csvLines, DateOnly listedOn, CancellationToken ct = default)
     {
         var register = VisaSponsors.Index(csvLines, listedOn);
@@ -88,10 +100,28 @@ public sealed class VisaSponsorService(RoleRadarDbContext db, VisaSponsorClient 
             .Select(VisaSponsors.Key).Where(k => k.Length > 0).ToHashSet();
         var matches = advertisers.Select(k => register.GetValueOrDefault(k)).OfType<VisaSponsor>().ToList();
 
-        await db.VisaSponsors.ExecuteDeleteAsync(ct);
-        db.VisaSponsors.AddRange(matches);
-        db.VisaSponsorReads.Add(new VisaSponsorRead { ListedOn = listedOn, Organisations = register.Count, Matched = matches.Count });
-        await db.SaveChangesAsync(ct);
+        await using (var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
+        {
+            try
+            {
+                await db.VisaSponsors.ExecuteDeleteAsync(ct);
+                db.VisaSponsors.AddRange(matches);
+                db.VisaSponsorReads.Add(new VisaSponsorRead { ListedOn = listedOn, Organisations = register.Count, Matched = matches.Count });
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                // Disposing the uncommitted transaction rolls the delete and inserts back. The rows added here are forgotten
+                // too, or the next save on this context would try to insert them again.
+                foreach (var entry in db.ChangeTracker.Entries().Where(e => e.Entity is VisaSponsor or VisaSponsorRead).ToList())
+                    entry.State = EntityState.Detached;
+                if (!ct.IsCancellationRequested)
+                    log.LogError(ex, "Visa sponsor register {Date}: storing {Matched} matches failed and was rolled back; the previous edition is kept",
+                        listedOn.ToString("yyyy-MM-dd"), matches.Count);
+                throw;
+            }
+        }
         log.LogInformation("Visa sponsor register {Date}: {Count} organisations, {Matched} of {Advertisers} advertisers listed",
             listedOn, register.Count, matches.Count, advertisers.Count);
         return matches.Count;

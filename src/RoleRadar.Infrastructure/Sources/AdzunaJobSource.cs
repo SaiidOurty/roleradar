@@ -24,10 +24,12 @@ public sealed class AdzunaJobSource(HttpClient http, IOptions<AdzunaOptions> opt
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(options.Value.AppId) && !string.IsNullOrWhiteSpace(options.Value.AppKey);
 
-    public async Task<IReadOnlyList<JobListing>> SearchAsync(string keywords, string? location, CancellationToken ct)
+    public async Task<SearchResult> SearchAsync(string keywords, string? location, CancellationToken ct)
     {
-        if (!IsConfigured) return [];
+        if (!IsConfigured) return SearchResult.Empty;
         var results = new Dictionary<string, JobListing>();
+        var retries = 0;
+        string? error = null;
         for (var page = 1; page <= options.Value.MaxPagesPerQuery; page++)
         {
             var url = $"https://api.adzuna.com/v1/api/jobs/gb/search/{page}" +
@@ -37,11 +39,16 @@ public sealed class AdzunaJobSource(HttpClient http, IOptions<AdzunaOptions> opt
                       "&content-type=application/json";
             var items = await JobBoardPage.FetchAsync(
                 http, new HttpRequestMessage(HttpMethod.Get, url), Parse, log, "Adzuna", keywords, ct);
-            if (items is null) break;
-            foreach (var l in items) results.TryAdd(l.ExternalId, l);
-            if (items.Count < PageSize) break;
+            retries += items.Retries;
+            if (items.Listings is null)
+            {
+                error = items.Error;
+                break;
+            }
+            foreach (var l in items.Listings) results.TryAdd(l.ExternalId, l);
+            if (items.Listings.Count < PageSize) break;
         }
-        return results.Values.ToList();
+        return new(results.Values.ToList(), retries, error);
     }
 
     public static IReadOnlyList<JobListing> Parse(JsonElement root)

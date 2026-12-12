@@ -7,6 +7,17 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # PostgreSQL 17, the version production runs. Each test creates and drops a database of its own on it.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      ROLERADAR_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=ci-postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -18,7 +29,14 @@ jobs:
           dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
           if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi
       - run: dotnet build --no-restore -c Release
-      - run: dotnet test --no-build -c Release --logger "trx;LogFileName=results.trx"
+      # SQLite, as local runs use it, plus the PostgreSQL tests (migrations, constraints, the sponsor transaction).
+      - name: Tests
+        run: dotnet test --no-build -c Release --logger "trx;LogFileName=results.trx"
+      # The same suite again with every database-backed test on PostgreSQL, its schema built by the real migrations.
+      - name: Tests on PostgreSQL
+        env:
+          ROLERADAR_TEST_DB: postgres
+        run: dotnet test --no-build -c Release --filter "Database!=PostgreSQL" --logger "trx;LogFileName=results-postgres.trx"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -28,6 +46,15 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     needs: test
+    # PostgreSQL 17, as production runs, for the image's PostgreSQL smoke test.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t roleradar:${{ github.sha }} .
@@ -35,33 +62,26 @@ jobs:
       - name: Container starts and turns healthy
         run: |
           docker run -d --name smoke -p 8080:8080 roleradar:${{ github.sha }}
-          for i in $(seq 1 45); do
-            status=$(docker inspect --format '{{.State.Health.Status}}' smoke)
-            echo "health: $status"
-            if [ "$status" = healthy ]; then exit 0; fi
-            if [ "$status" = unhealthy ]; then break; fi
-            sleep 2
-          done
-          docker logs smoke | tail -50
-          exit 1
-      # Every page and API route answers as expected and nothing is logged as failing: catches a page that
-      # compiles but throws when it renders, which unit tests don't cover.
+          bash .github/scripts/wait-healthy.sh smoke
       - name: Every page renders
+        run: bash .github/scripts/check-pages.sh http://localhost:8080 smoke
+      # The image again, on PostgreSQL with production-shaped settings: a fresh database migrated at startup, as a deploy
+      # migrates production's. No job-board key, so it serves demo data and calls nothing outside.
+      - name: Container starts on PostgreSQL
         run: |
-          failed=0
-          check() {
-            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$2")
-            if [ "$code" = "$1" ]; then echo "ok   $code $2"; else echo "FAIL $code $2 (expected $1)"; failed=1; fi
-          }
-          for page in / "/?category=all" "/?category=python" /insights "/insights?category=all" /advertisers \
-                      "/advertisers?category=all&sort=reposts" "/advertisers?sort=name&dir=desc" "/advertisers?sort=type" /applied /check /status /about /api-docs \
-                      /api/stats /api/categories "/api/roles?mode=remote" "/api/history?category=all" "/feed.xml?verdict=likelyreal"; do
-            check 200 "$page"
-          done
-          for bad in "/api/roles?mode=2" "/api/roles?category=nope" "/feed.xml?ir35=maybe"; do
-            check 400 "$bad"
-          done
-          role=$(curl -s http://localhost:8080/api/roles | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
-          [ -n "$role" ] && check 200 "/roles/$role" || { echo "FAIL no role to open"; failed=1; }
-          if docker logs smoke 2>&1 | grep -E '^fail:|Unhandled exception'; then failed=1; fi
-          [ $failed -eq 0 ] || { docker logs smoke | tail -80; exit 1; }
+          docker rm -f smoke
+          # Created first, as Coolify creates production's: the app migrates a database but doesn't create one.
+          PGPASSWORD=ci-postgres createdb -h localhost -U postgres roleradar
+          docker run -d --name smoke-pg --network host \
+            -e ConnectionStrings__RoleRadar="Host=localhost;Port=5432;Database=roleradar;Username=postgres;Password=ci-postgres" \
+            -e RoleRadar__PublicUrl=https://roleradar.example -e RoleRadar__IngestEveryHours=6 \
+            roleradar:${{ github.sha }}
+          bash .github/scripts/wait-healthy.sh smoke-pg
+      - name: Every page renders on PostgreSQL
+        run: bash .github/scripts/check-pages.sh http://localhost:8080 smoke-pg
+      - name: Every migration was applied
+        run: |
+          expected=$(ls src/RoleRadar.Infrastructure/Data/Migrations/2*.cs | grep -v Designer | xargs -n1 basename | sed 's/\.cs$//' | sort)
+          applied=$(PGPASSWORD=ci-postgres psql -h localhost -U postgres -d roleradar -tAc 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1')
+          echo "$applied"
+          [ "$applied" = "$expected" ] || { echo "Expected:"; echo "$expected"; exit 1; }

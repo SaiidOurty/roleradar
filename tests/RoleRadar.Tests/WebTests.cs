@@ -9,6 +9,15 @@ namespace RoleRadar.Tests;
 public class WebTests
 {
     [Theory]
+    [InlineData(RoleRadar.Infrastructure.Data.IngestionOutcome.Complete, 48, 0, 0, "OK")]
+    [InlineData(RoleRadar.Infrastructure.Data.IngestionOutcome.Complete, 48, 0, 1, "OK, 1 retry")]
+    [InlineData(RoleRadar.Infrastructure.Data.IngestionOutcome.Partial, 45, 3, 7, "Partial: 3 of 48 searches failed, 7 retries")]
+    [InlineData(RoleRadar.Infrastructure.Data.IngestionOutcome.Failed, 0, 48, 6, "Failed, 6 retries")]
+    public void A_fetch_says_whether_it_was_complete_partial_or_failed(
+        RoleRadar.Infrastructure.Data.IngestionOutcome outcome, int succeeded, int failed, int retries, string text) =>
+        Assert.Equal(text, UiFormat.RunResult(new() { Outcome = outcome, SearchesSucceeded = succeeded, SearchesFailed = failed, Retries = retries }));
+
+    [Theory]
     [InlineData(59_048, "£59k")]      // used to print £59.0k
     [InlineData(59_863, "£59.9k")]
     [InlineData(60_000, "£60k")]

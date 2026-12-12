@@ -143,7 +143,7 @@ public sealed class MarketHistoryServiceTests : IDisposable
     {
         public JobSource Source => source;
         public bool IsConfigured => configured;
-        public Task<IReadOnlyList<JobListing>> SearchAsync(string keywords, string? location, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<JobListing>>([]);
+        public Task<SearchResult> SearchAsync(string keywords, string? location, CancellationToken ct) =>
+            Task.FromResult(SearchResult.Empty);
     }
 }
