@@ -58,7 +58,7 @@ else
 
     <SkillPremiumCard Premiums="_premiums!" />
 
-    <PayTransparencyCard Summary="_payStated!" Weeks="_payWeeks" BySkill="_payBySkill" MostOpen="_mostOpen" LeastOpen="_leastOpen" Category="@_category" />
+    <PayTransparencyCard Summary="_payStated!" Weeks="_payWeeks" WeeksUnavailable="_payWeeksUnavailable" BySkill="_payBySkill" MostOpen="_mostOpen" LeastOpen="_leastOpen" Category="@_category" />
 
     @if (_hasSponsors && _live.Count > 0)
     {
@@ -176,6 +176,7 @@ else
     private IReadOnlyList<MonthlySalary>? _byMonth;
     private PayStatedSummary? _payStated;
     private IReadOnlyList<PayStatedWeek> _payWeeks = [];
+    private bool _payWeeksUnavailable;
     private IReadOnlyList<PayStatedRow> _payBySkill = [];
     private IReadOnlyList<AdvertiserReport> _mostOpen = [], _leastOpen = [];
 
@@ -208,7 +209,9 @@ else
         _byMonth = Insights.SalaryByMonth(roles);
 
         _payStated = Insights.PayStated(live);
-        _payWeeks = Insights.PayStatedByWeek(await History.GetAsync(7 * 13, _category));
+        var history = await History.TryGetAsync(7 * 13, _category);
+        _payWeeks = Insights.PayStatedByWeek(history.Value);
+        _payWeeksUnavailable = !history.Available;
         _payBySkill = Insights.PayStatedBySkill(live, skills).Take(20).ToList();
         _mostOpen = Insights.PayStatedByAdvertiser(live).Take(PayBoardSize).ToList();
         // The least open, leaving out any already listed as most open when few advertisers qualify.

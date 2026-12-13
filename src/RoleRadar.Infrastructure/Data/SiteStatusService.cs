@@ -1,5 +1,6 @@
 using RoleRadar.Infrastructure.Companies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace RoleRadar.Infrastructure.Data;
 
@@ -16,9 +17,13 @@ public sealed record SiteStatus(
     IReadOnlyList<IngestionRun> RecentRuns);
 
 /// <summary>Reads the status page's figures, so the page itself never queries the database.</summary>
-public sealed class SiteStatusService(RoleRadarDbContext db)
+public sealed class SiteStatusService(RoleRadarDbContext db, ILogger<SiteStatusService> log)
 {
     public const int RecentRunCount = 12;
+
+    /// <summary>The status details, or unavailable while the database can't be read.</summary>
+    public Task<OptionalRead<SiteStatus?>> TryGetAsync(CancellationToken ct = default) =>
+        OptionalRead<SiteStatus?>.FromAsync(async () => await GetAsync(ct), null, log, "Site status details");
 
     public async Task<SiteStatus> GetAsync(CancellationToken ct = default)
     {
