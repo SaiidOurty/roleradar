@@ -106,7 +106,7 @@ Create a **Docker Compose** resource from this repo. Coolify builds the `web` se
 - **Unhealthy:** any of these:
   - the database can't be reached;
   - no fetch has brought in data for 2 × `RoleRadar__IngestEveryHours` + 1 hour (13 hours by default);
-  - a check failed or took longer than 5 seconds.
+  - a check failed or didn't answer within 5 seconds. This holds even when the database hangs. A request never waits longer. A read stuck on a hung database is shared by the requests that follow, not repeated, and ends when the database driver gives up (about a minute).
 - **Degraded:** data is still fresh, but the latest fetch was Partial or Failed. Also Degraded: a new site whose first fetch failed, within its first 13 hours.
 - **Healthy:** fresh data from a complete fetch. Also Healthy:
   - with no job board configured (demo data);

@@ -20,7 +20,10 @@ public static class HealthEndpoints
     public const string Database = "database";
     public const string Ingestion = "ingestion";
 
-    /// <summary>Longest a check may take before it counts as Unhealthy: well inside a monitor's 5-minute interval.</summary>
+    /// <summary>
+    /// Longest a request waits for a check before counting it Unhealthy. It holds even when the database hangs and its
+    /// driver ignores cancellation: <see cref="RoleRadar.Infrastructure.Data.SiteHealthService"/> stops waiting itself.
+    /// </summary>
     public static readonly TimeSpan DefaultCheckTimeout = TimeSpan.FromSeconds(5);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

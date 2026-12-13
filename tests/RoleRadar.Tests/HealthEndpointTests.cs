@@ -1,12 +1,12 @@
-using System.Data.Common;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -148,22 +148,30 @@ public sealed class HealthEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task A_database_that_hangs_is_cut_off_by_the_time_limit()
+    public async Task A_database_that_never_answers_is_cut_off_by_the_time_limit()
     {
-        await using var site = await StartAsync($"Data Source={_file}", createDatabase: false, hang: true, checkTimeout: TimeSpan.FromMilliseconds(300));
-        var watch = Stopwatch.StartNew();
+        // A real hang: a server that accepts connections and never answers, as a frozen database does. Cancelling doesn't
+        // stop the driver here (it waits for the server to confirm the cancel), so only the service's own limit can.
+        using var frozen = new SilentServer();
+        await using var site = await StartAsync(frozen.ConnectionString, createDatabase: false, checkTimeout: TimeSpan.FromSeconds(1));
 
-        var response = await site.Http.GetAsync("/health/details");
+        for (var request = 1; request <= 3; request++)
+        {
+            var watch = Stopwatch.StartNew();
+            var response = await site.Http.GetAsync("/health/details");
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        var report = await ReportAsync(response);
-        Assert.All(report.Checks.Values, c => Assert.Equal("Unhealthy", c.Status));
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"request {request} took {watch.Elapsed}");
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);   // the report, not a 500 from a context disposed in use
+            var report = await ReportAsync(response);
+            Assert.All(report.Checks.Values, c => Assert.Equal(("Unhealthy", "The check failed or timed out."), (c.Status, c.Description)));
+        }
+        // The stuck reads are waited on again, not repeated: one connection per check, however many requests arrive.
+        Assert.Equal(2, frozen.Connections);
         Assert.Equal(HttpStatusCode.OK, (await site.Http.GetAsync("/health")).StatusCode);
     }
 
     /// <summary>The site as Program.cs sets it up (worker off, Reed "configured", the clock fixed at <see cref="Now"/>).</summary>
-    private async Task<Site> StartAsync(string connection, bool createDatabase = true, bool hang = false, TimeSpan? checkTimeout = null)
+    private async Task<Site> StartAsync(string connection, bool createDatabase = true, TimeSpan? checkTimeout = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -174,7 +182,6 @@ public sealed class HealthEndpointTests : IDisposable
             ["ConnectionStrings:RoleRadar"] = connection,
             ["Reed:ApiKey"] = "test-key-not-used",
         }).Build(), runIngestionWorker: false);
-        if (hang) builder.Services.ConfigureDbContext<RoleRadarDbContext>(o => o.AddInterceptors(new HangingConnection()));
         builder.Services.AddRoleRadarHealthChecks(startedAt: Now.AddHours(-30), checkTimeout);
         var app = builder.Build();
         if (createDatabase) await app.Services.InitialiseRoleRadarAsync();
@@ -217,14 +224,34 @@ public sealed class HealthEndpointTests : IDisposable
         }
     }
 
-    /// <summary>A database that never answers: opening a connection waits until it's cancelled.</summary>
-    private sealed class HangingConnection : DbConnectionInterceptor
+    /// <summary>A database server that has frozen: it accepts connections and never sends a byte. Disposing it drops them.</summary>
+    private sealed class SilentServer : IDisposable
     {
-        public override async ValueTask<InterceptionResult> ConnectionOpeningAsync(DbConnection connection, ConnectionEventData eventData,
-            InterceptionResult result, CancellationToken ct = default)
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly ConcurrentQueue<TcpClient> _accepted = new();
+
+        public SilentServer()
         {
-            await Task.Delay(Timeout.Infinite, ct);
-            return result;
+            _listener.Start();
+            _ = AcceptAsync();
+        }
+
+        public int Connections => _accepted.Count;
+
+        /// <summary>A long connect timeout, so only the health check's own limit can end the wait.</summary>
+        public string ConnectionString =>
+            $"Host=127.0.0.1;Port={((IPEndPoint)_listener.LocalEndpoint).Port};Database=none;Username=none;Password=none;Timeout=60";
+
+        private async Task AcceptAsync()
+        {
+            try { while (true) _accepted.Enqueue(await _listener.AcceptTcpClientAsync()); }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException) { }   // stopped
+        }
+
+        public void Dispose()
+        {
+            _listener.Stop();
+            foreach (var client in _accepted) client.Dispose();
         }
     }
 

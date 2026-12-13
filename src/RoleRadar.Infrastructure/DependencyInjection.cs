@@ -61,7 +61,7 @@ public static class DependencyInjection
         services.AddScoped<VisaSponsorService>();
         services.AddScoped<RoleEnricher>();
         services.AddScoped<SiteStatusService>();
-        services.AddScoped<SiteHealthService>();
+        services.AddSingleton<SiteHealthService>();   // holds the reads in flight, shared by every request
         services.AddSingleton<MarketSnapshotService>();
         if (runIngestionWorker) services.AddHostedService<IngestionWorker>();
         return services;

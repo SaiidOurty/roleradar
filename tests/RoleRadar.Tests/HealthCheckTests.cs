@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -19,6 +20,7 @@ public sealed class HealthCheckTests : IDisposable
 {
     private static readonly TimeSpan StaleAfter = TimeSpan.FromHours(13);
     private readonly TestDb _store = new();
+    private readonly List<ServiceProvider> _providers = [];
 
     [Fact]
     public async Task Fresh_data_is_healthy()
@@ -196,7 +198,7 @@ public sealed class HealthCheckTests : IDisposable
     [Fact]
     public async Task A_reachable_database_is_healthy()
     {
-        var result = await new DatabaseHealthCheck(Service(_store.NewContext())).CheckHealthAsync(new HealthCheckContext());
+        var result = await new DatabaseHealthCheck(Service()).CheckHealthAsync(new HealthCheckContext());
 
         Assert.Equal(HealthStatus.Healthy, result.Status);
     }
@@ -205,10 +207,7 @@ public sealed class HealthCheckTests : IDisposable
     public async Task An_unreachable_database_is_unhealthy()
     {
         // Nothing listens on port 1, so the connection is refused at once.
-        await using var db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>()
-            .UseNpgsql("Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=3").Options);
-
-        var result = await new DatabaseHealthCheck(Service(db)).CheckHealthAsync(new HealthCheckContext());
+        var result = await new DatabaseHealthCheck(Service(useDb: o => o.UseNpgsql("Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=3"))).CheckHealthAsync(new HealthCheckContext());
 
         Assert.Equal(HealthStatus.Unhealthy, result.Status);
         Assert.Equal("Cannot reach the database.", result.Description);
@@ -219,7 +218,7 @@ public sealed class HealthCheckTests : IDisposable
     {
         await RunsAsync((IngestionOutcome.Partial, 9), (IngestionOutcome.Failed, 3));
 
-        var report = await Service(_store.NewContext()).GetFreshnessAsync(Now.AddDays(-2));
+        var report = await Service().GetFreshnessAsync(Now.AddDays(-2));
 
         Assert.Equal(IngestionOutcome.Failed, report.LatestOutcome);
         Assert.Equal(Now.AddHours(-9), report.LastDataAt);
@@ -229,10 +228,7 @@ public sealed class HealthCheckTests : IDisposable
     [Fact]
     public async Task In_demo_mode_the_service_never_queries_the_database()
     {
-        await using var db = new RoleRadarDbContext(new DbContextOptionsBuilder<RoleRadarDbContext>()
-            .UseNpgsql("Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=3").Options);
-
-        var report = await Service(db, boardConfigured: false).GetFreshnessAsync(Now);
+        var report = await Service(boardConfigured: false, useDb: o => o.UseNpgsql("Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=3")).GetFreshnessAsync(Now);
 
         Assert.Equal(FreshnessReason.NoSourceConfigured, report.Freshness.Reason);
         Assert.Null(report.LatestOutcome);
@@ -240,17 +236,26 @@ public sealed class HealthCheckTests : IDisposable
 
     /// <summary>The check as the app runs it: the Web check, over the Infrastructure service, over the Core rule.</summary>
     private async Task<HealthCheckResult> FreshnessAsync(bool boardConfigured = true, int startedHoursAgo = 30, double ingestEveryHours = 6) =>
-        await new IngestionFreshnessCheck(Service(_store.NewContext(), boardConfigured, ingestEveryHours), new AppStartTime(Now.AddHours(-startedHoursAgo)))
+        await new IngestionFreshnessCheck(Service(boardConfigured, ingestEveryHours), new AppStartTime(Now.AddHours(-startedHoursAgo)))
             .CheckHealthAsync(new HealthCheckContext());
 
-    private static SiteHealthService Service(RoleRadarDbContext db, bool boardConfigured = true, double ingestEveryHours = 6)
+    /// <summary>The service as the app has it: each read gets its database context from a scope of its own.</summary>
+    /// <param name="useDb">The database; this test's own by default.</param>
+    private SiteHealthService Service(bool boardConfigured = true, double ingestEveryHours = 6, Action<DbContextOptionsBuilder>? useDb = null)
     {
         var options = Options.Create(new RoleRadarOptions { IngestEveryHours = ingestEveryHours });
         var clock = new FixedClock(Now);
-        var ingestion = new IngestionService([new Board(boardConfigured)],
-            new PostcodeTowns(new HttpClient(), new PostcodeCache(), NullLogger<PostcodeTowns>.Instance),
-            new ListingStore(db), db, options, clock, NullLogger<IngestionService>.Instance);
-        return new SiteHealthService(db, ingestion, options, clock);
+        var services = new ServiceCollection().AddDbContext<RoleRadarDbContext>(useDb ?? _store.Use);
+        services.AddScoped(sp =>
+        {
+            var db = sp.GetRequiredService<RoleRadarDbContext>();
+            return new IngestionService([new Board(boardConfigured)],
+                new PostcodeTowns(new HttpClient(), new PostcodeCache(), NullLogger<PostcodeTowns>.Instance),
+                new ListingStore(db), db, options, clock, NullLogger<IngestionService>.Instance);
+        });
+        var provider = services.BuildServiceProvider();
+        _providers.Add(provider);
+        return new SiteHealthService(provider.GetRequiredService<IServiceScopeFactory>(), options, clock);
     }
 
     /// <summary>Runs in the order given (oldest first), each finished this many hours before now.</summary>
@@ -277,5 +282,9 @@ public sealed class HealthCheckTests : IDisposable
         public Task<SearchResult> SearchAsync(string keywords, string? location, CancellationToken ct) => Task.FromResult(SearchResult.Empty);
     }
 
-    public void Dispose() => _store.Dispose();
+    public void Dispose()
+    {
+        foreach (var provider in _providers) provider.Dispose();
+        _store.Dispose();
+    }
 }
