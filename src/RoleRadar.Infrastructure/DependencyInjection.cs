@@ -3,6 +3,7 @@ using RoleRadar.Infrastructure.Companies;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Infrastructure.Demo;
 using RoleRadar.Infrastructure.Ingestion;
+using RoleRadar.Infrastructure.Places;
 using RoleRadar.Infrastructure.Sources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -50,6 +51,8 @@ public static class DependencyInjection
         services.AddHttpClient<VisaSponsorClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
         services.AddSingleton<PostcodeCache>();
         services.AddHttpClient<PostcodeTowns>(c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddHttpClient<PlaceSearchClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton(_ => PlaceReferenceData.Load());   // read once from the embedded files
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<ReedJobSource>());
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<AdzunaJobSource>());
 
@@ -59,6 +62,7 @@ public static class DependencyInjection
         services.AddScoped<CompanyCheckService>();
         services.AddScoped<AdvertDetailService>();
         services.AddScoped<VisaSponsorService>();
+        services.AddScoped<PlaceLocationService>();
         services.AddScoped<RoleEnricher>();
         services.AddScoped<SiteStatusService>();
         services.AddSingleton<SiteHealthService>();   // holds the reads in flight, shared by every request

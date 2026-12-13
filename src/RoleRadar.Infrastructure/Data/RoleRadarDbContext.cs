@@ -63,6 +63,7 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
     public DbSet<CompanyRecord> Companies => Set<CompanyRecord>();
     public DbSet<VisaSponsor> VisaSponsors => Set<VisaSponsor>();
     public DbSet<RoleRadar.Infrastructure.Companies.VisaSponsorRead> VisaSponsorReads => Set<RoleRadar.Infrastructure.Companies.VisaSponsorRead>();
+    public DbSet<Places.PlaceLocationRecord> PlaceLocations => Set<Places.PlaceLocationRecord>();
 
     /// <summary>
     /// SQLite (local runs, tests) has no date type, and EF can't translate DateTimeOffset comparisons there, which
@@ -155,6 +156,17 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
                     (a, b) => a!.Count == b!.Count && !a.Except(b).Any(),
                     v => v.Aggregate(0, (h, kv) => HashCode.Combine(h, kv.Key, kv.Value)),
                     v => new Dictionary<string, int>(v)));
+        });
+
+        b.Entity<Places.PlaceLocationRecord>(e =>
+        {
+            e.ToTable("place_locations");
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(200);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(24);
+            e.Property(x => x.Version).HasMaxLength(40);
+            e.Ignore(x => x.Match);
         });
 
         b.Entity<IngestionRun>(e =>

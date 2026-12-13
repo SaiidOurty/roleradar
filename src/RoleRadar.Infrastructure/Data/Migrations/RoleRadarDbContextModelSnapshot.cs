@@ -16,7 +16,7 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212120000_AddIngestionRunOutcome";
+    public override string LastMigrationId => "20261213120000_AddPlaceLocations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -384,6 +384,41 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("ClusterKey");
 
                 b.ToTable("role_insights");
+            });
+
+        modelBuilder.Entity("RoleRadar.Infrastructure.Places.PlaceLocationRecord", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTimeOffset>("CheckedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<double?>("Latitude")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("Longitude")
+                    .HasColumnType("double precision");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)");
+
+                b.Property<string>("Version")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.HasKey("Key");
+
+                b.ToTable("place_locations");
             });
 #pragma warning restore 612, 618
     }
