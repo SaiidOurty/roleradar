@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -33,12 +34,16 @@ public sealed class MarketSnapshotService(
         return await RefreshAsync(ct);
     }
 
-    /// <summary>Re-analyses the stored listings and swaps in the result. One analysis runs at a time.</summary>
+    /// <summary>
+    /// Re-analyses the stored listings and swaps in the result. One analysis runs at a time. Each one logs how long it
+    /// took and how much it analysed, whatever asked for it.
+    /// </summary>
     public async Task<MarketSnapshot> RefreshAsync(CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
         try
         {
+            var started = Stopwatch.GetTimestamp();
             var now = clock.GetUtcNow();
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
@@ -49,6 +54,8 @@ public sealed class MarketSnapshotService(
             var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies,
                 sponsors: sponsors.Count == 0 ? null : sponsors) with { LiveSince = now.AddDays(-options.Value.LiveWindowDays) };
             _snapshot = snapshot;
+            log.LogInformation("Analysis rebuilt in {ElapsedMs} ms: {Adverts} adverts, {Roles} roles",
+                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, listings.Count, snapshot.Roles.Count);
             return snapshot;
         }
         finally

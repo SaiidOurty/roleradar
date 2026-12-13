@@ -73,6 +73,24 @@ public sealed class SnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_rebuild_logs_its_duration_and_how_many_adverts_and_roles_it_analysed()
+    {
+        await AddListingAsync("A");
+        await AddListingAsync("B");
+        var logs = new LogRecorder();
+        var snapshots = new MarketSnapshotService(_services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new RoleRadarOptions()), _clock, logs.For<MarketSnapshotService>());
+
+        var snapshot = await snapshots.RefreshAsync();
+
+        var rebuilt = Assert.Single(logs.Starting("Analysis rebuilt in"));
+        Assert.Equal(2, rebuilt["Adverts"]);
+        Assert.Equal(snapshot.Roles.Count, rebuilt["Roles"]);
+        Assert.True(snapshot.Roles.Count > 0);
+        Assert.IsType<long>(rebuilt["ElapsedMs"]);
+    }
+
+    [Fact]
     public async Task Refresh_after_ingestion_replaces_the_snapshot()
     {
         await AddListingAsync("A");
