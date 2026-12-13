@@ -85,17 +85,47 @@ public sealed class PollingRefreshTests : IDisposable
         Assert.Equal("rebuilt", Assert.Single(_logs.Starting("Polling finished in"))["Analysis"]);
     }
 
+    [Fact]
+    public async Task A_step_that_saves_part_of_its_work_then_crashes_still_leads_to_one_rebuild()
+    {
+        // The fetch fails, so only the advert details step can change anything. It saves every 25 adverts, and Reed
+        // breaks on the 26th.
+        await using var app = await AppAsync(new FakeBoard(works: false), reedDetails: new ReedBreakingAfter(25));
+        using (var scope = app.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
+            for (var i = 0; i < 30; i++)
+            {
+                var listing = Listing(externalId: $"due-{i}", title: $"Senior .NET Developer {i}");
+                listing.FirstSeenAt = listing.LastSeenAt = DateTimeOffset.UtcNow;
+                db.Listings.Add(listing);
+            }
+            await db.SaveChangesAsync();
+        }
+
+        await PollAsync(app);
+
+        using (var scope = app.CreateScope())
+            Assert.Equal(25, await scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>().Listings.CountAsync(l => l.DetailsReadAt != null));
+        Assert.Single(_logs.Starting("Reading advert details failed"));
+        Assert.Single(_logs.Starting("Analysis rebuilt in"));
+        Assert.Equal("rebuilt", Assert.Single(_logs.Starting("Polling finished in"))["Analysis"]);
+    }
+
     /// <summary>The app's own services, with the fake board in place of Reed and Adzuna.</summary>
-    private async Task<ServiceProvider> AppAsync(FakeBoard board, bool companiesHouse = false)
+    /// <param name="reedDetails">Answers Reed's details calls; turns on the details step, which needs a Reed key.</param>
+    private async Task<ServiceProvider> AppAsync(FakeBoard board, bool companiesHouse = false, HttpMessageHandler? reedDetails = null)
     {
         var settings = new Dictionary<string, string?> { ["ConnectionStrings:RoleRadar"] = $"Data Source={_file}" };
         if (companiesHouse) settings["CompaniesHouse:ApiKey"] = "test-key";
+        if (reedDetails is not null) settings["Reed:ApiKey"] = "test-key";
         var services = new ServiceCollection().AddLogging(b => b.AddProvider(_logs));
         services.AddRoleRadar(new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), runIngestionWorker: false);
         services.RemoveAll<IJobSource>();
         services.AddSingleton<IJobSource>(board);
         services.ConfigureAll<HttpClientFactoryOptions>(o => o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = new NoNetwork()));
         if (companiesHouse) services.AddHttpClient<CompaniesHouseClient>().ConfigurePrimaryHttpMessageHandler(() => new FakeCompaniesHouse());
+        if (reedDetails is not null) services.AddHttpClient<ReedJobSource>().ConfigurePrimaryHttpMessageHandler(() => reedDetails);
         var provider = services.BuildServiceProvider();
         await provider.InitialiseRoleRadarAsync();
         return provider;
@@ -140,6 +170,20 @@ public sealed class PollingRefreshTests : IDisposable
                         ? """{"items":[{"title":"WIDGET CO LIMITED","company_number":"07654321","company_status":"active","date_of_creation":"2011-03-04"}]}"""
                         : """{"items":[]}"""),
             });
+    }
+
+    /// <summary>Reed answering this many details calls, then failing with an error nothing catches.</summary>
+    private sealed class ReedBreakingAfter(int answers) : HttpMessageHandler
+    {
+        private int _calls;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Interlocked.Increment(ref _calls) > answers
+                ? throw new InvalidOperationException("Reed broke part-way through")
+                : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"jobId":1,"jobTitle":"Senior .NET Developer","jobDescription":"<p>A .NET role.</p>"}"""),
+                });
     }
 
     private sealed class NoNetwork : HttpMessageHandler

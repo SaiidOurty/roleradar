@@ -58,28 +58,28 @@ public sealed class IngestionWorker(
             // The follow-up steps are nice-to-haves: each one failing is logged and the rest still run.
             await StepAsync("Recording market history", () => sp.GetRequiredService<MarketHistoryService>().RecordAsync(ct), ct);
             // Checked after the fetch so new advertisers are covered.
-            await StepAsync("Companies House checks", async () =>
-            {
-                if (await sp.GetRequiredService<Companies.CompanyCheckService>().RunAsync(ct) > 0) changed = true;
-            }, ct);
+            await DataStepAsync("Companies House checks", async () => await sp.GetRequiredService<Companies.CompanyCheckService>().RunAsync(ct) > 0);
             // Reads each new advert's full details once.
-            await StepAsync("Reading advert details", async () =>
-            {
-                if (await sp.GetRequiredService<AdvertDetailService>().RunAsync(ct) > 0) changed = true;
-            }, ct);
+            await DataStepAsync("Reading advert details", async () => await sp.GetRequiredService<AdvertDetailService>().RunAsync(ct) > 0);
             // The register is republished most working days; a new edition is read once.
-            await StepAsync("Reading the visa sponsor register", async () =>
-            {
-                if (await sp.GetRequiredService<Companies.VisaSponsorService>().RefreshAsync(ct)) changed = true;
-            }, ct);
+            await DataStepAsync("Reading the visa sponsor register", () => sp.GetRequiredService<Companies.VisaSponsorService>().RefreshAsync(ct));
         }
         finally
         {
             // Also after a failure, so whatever did change is shown; not on shutdown.
-            if (changed && !ct.IsCancellationRequested)
-                await StepAsync("Rebuilding the analysis", () => snapshots.RefreshAsync(ct), ct);
+            var analysis = !changed ? "unchanged, not rebuilt"
+                : ct.IsCancellationRequested ? "not rebuilt: shutting down"
+                : await StepAsync("Rebuilding the analysis", () => snapshots.RefreshAsync(ct), ct) ? "rebuilt"
+                : "rebuild failed";
             log.LogInformation("Polling finished in {ElapsedMs} ms; analysis {Analysis}",
-                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, changed ? "rebuilt" : "unchanged, not rebuilt");
+                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, analysis);
+        }
+
+        // A step that changes what the analysis reads. One that fails may have saved part of its work first (they save as
+        // they go), so a failure counts as a change too.
+        async Task DataStepAsync(string name, Func<Task<bool>> step)
+        {
+            if (!await StepAsync(name, async () => { if (await step()) changed = true; }, ct)) changed = true;
         }
     }
 
@@ -89,12 +89,18 @@ public sealed class IngestionWorker(
     /// </summary>
     private static bool ChangedListings(IngestionRun run) => run.SearchesSucceeded > 0 || run.Added + run.Updated > 0;
 
-    private async Task StepAsync(string name, Func<Task> step, CancellationToken ct)
+    /// <summary>Runs one step, logging its failure instead of throwing; returns whether it succeeded.</summary>
+    private async Task<bool> StepAsync(string name, Func<Task> step, CancellationToken ct)
     {
-        try { await step(); }
+        try
+        {
+            await step();
+            return true;
+        }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             log.LogError(ex, "{Step} failed", name);
+            return false;
         }
     }
 }
