@@ -42,6 +42,9 @@ Before writing any of these, use the one that exists:
 | Visa sponsorship wording, pay against the Skilled Worker thresholds | `VisaChecks` (`RoleView.Visa`); show it with `<VisaPanel>` |
 | Cutting free text to a length (never splits a character) | `SourceText.Fit`; adverts are fitted to their columns in `ListingStore` |
 | Whether the site is working (database reachable, new data arriving), beyond being alive | The freshness rule is `DataFreshness` (Core). `SiteHealthService` (Infrastructure) reads the runs and tests the connection. The checks in `Web/Health` only turn the result into a health status and words, served on `/health/details`; `/health` stays liveness-only (see README) |
+| One name for a place ("London, UK" and "Islington" are London); whether a name is a county, region or country | `UkPlace.Name`, `UkPlace.IsBroadArea` |
+| Where a place is: coordinates for a place name, or why it has none | `MarketSnapshot.PointOf` (and `IsLocated`). Located once per name by `PlaceLocationService` under the rules in `PlaceLocator`. A name it gets wrong is fixed by a row in `Places/Data/place-corrections.csv` with a reason and evidence, never by a special case in code |
+| Distance between two places | `GeoDistance.Miles` |
 | Rebuilding the analysed snapshot after the data changes | `MarketSnapshotService.RefreshAsync`. A poll calls it once, at the end, if any step changed data (`IngestionWorker`). A new polling step reports whether it changed anything instead of rebuilding itself |
 | A page part that reads the database but can do without it | The service's `Try…` method returning `OptionalRead<T>` (`SiteStatusService.TryGetAsync`, `MarketHistoryService.TryGetAsync`, `RoleEnricher.TryGetCachedAsync`). Only database failures become "unavailable"; the page shows a short note in its place |
 | Changing the database model | Add a migration and update the snapshot; `MigrationTests` fails until they match |
@@ -50,6 +53,7 @@ Before writing any of these, use the one that exists:
 | A bar in a bar list | `<BarRow>` |
 | Share of adverts stating pay (overall, by skill, by advertiser, by week) | `Insights.PayStated`, `PayStatedBySkill`, `PayStatedByAdvertiser`, `PayHiddenByAdvertiser`, `PayStatedByWeek` |
 | Writing CSV (quoting, formula-injection guard, Excel BOM) | `Csv.Write` |
+| Reading CSV (quoted fields, doubled quotes, line breaks) | `Csv.Read` |
 | Giving the visitor a file to download | `FileDownload.SaveAsync` |
 | Copying text to the visitor's clipboard | `ClipboardCopy.CopyAsync` |
 | Follow-up reminders on applications | `Applications.FollowUp`, `Applications.FollowUpDue` |

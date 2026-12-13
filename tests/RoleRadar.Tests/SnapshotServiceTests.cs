@@ -1,6 +1,7 @@
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Infrastructure.Ingestion;
+using RoleRadar.Infrastructure.Places;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,11 +33,11 @@ public sealed class SnapshotServiceTests : IDisposable
             Options.Create(new RoleRadarOptions()), _clock, NullLogger<MarketSnapshotService>.Instance);
     }
 
-    private async Task AddListingAsync(string id)
+    private async Task AddListingAsync(string id, string location = "Cambridge", string? title = null)
     {
         using var scope = _services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
-        var l = Listing(externalId: id, title: $"Senior .NET Developer {id}");
+        var l = Listing(externalId: id, title: title ?? $"Senior .NET Developer {id}", location: location);
         l.FirstSeenAt = l.LastSeenAt = _clock.Now;
         db.Listings.Add(l);
         await db.SaveChangesAsync();
@@ -88,6 +89,33 @@ public sealed class SnapshotServiceTests : IDisposable
         Assert.Equal(snapshot.Roles.Count, rebuilt["Roles"]);
         Assert.True(snapshot.Roles.Count > 0);
         Assert.IsType<long>(rebuilt["ElapsedMs"]);
+    }
+
+    [Fact]
+    public async Task The_snapshot_carries_the_located_places_and_the_rebuild_logs_how_many_roles_have_one()
+    {
+        await AddListingAsync("A", "Cambridge", "Senior .NET Developer");
+        await AddListingAsync("B", "Gloucestershire", "Data Engineer");   // a different role
+        using (var scope = _services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
+            db.PlaceLocations.AddRange(
+                new PlaceLocationRecord { Key = "cambridge", Name = "Cambridge", Latitude = 52.2, Longitude = 0.12, Outcome = PlaceOutcome.Town, Version = "1.a", CheckedAt = Now },
+                new PlaceLocationRecord { Key = "gloucestershire", Name = "Gloucestershire", Outcome = PlaceOutcome.TooBroad, Version = "1.a", CheckedAt = Now });
+            await db.SaveChangesAsync();
+        }
+        var logs = new LogRecorder();
+        var snapshots = new MarketSnapshotService(_services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new RoleRadarOptions()), _clock, logs.For<MarketSnapshotService>());
+
+        var snapshot = await snapshots.RefreshAsync();
+
+        Assert.Equal(new GeoPoint(52.2, 0.12), snapshot.PointOf("Cambridge"));
+        Assert.Null(snapshot.PointOf("Gloucestershire"));
+        Assert.Single(snapshot.Places);
+        Assert.Equal(2, snapshot.Roles.Count);
+        var rebuilt = Assert.Single(logs.Starting("Analysis rebuilt in"));
+        Assert.Equal((1, 2), ((int)rebuilt["LocatedRoles"]!, (int)rebuilt["RolesWithPlace"]!));
     }
 
     [Fact]
