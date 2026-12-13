@@ -26,6 +26,10 @@
                 }
             </ul>
         }
+        else if (WeeksUnavailable)
+        {
+            <p class="muted small">The week-by-week figures are temporarily unavailable.</p>
+        }
 
         @if (BySkill.Count > 0)
         {
@@ -68,6 +72,8 @@
 @code {
     [Parameter, EditorRequired] public PayStatedSummary Summary { get; set; } = default!;
     [Parameter, EditorRequired] public IReadOnlyList<PayStatedWeek> Weeks { get; set; } = [];
+    /// <summary>The weekly history couldn't be read (the database is down), so say so instead of leaving it out.</summary>
+    [Parameter] public bool WeeksUnavailable { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<PayStatedRow> BySkill { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<AdvertiserReport> MostOpen { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<AdvertiserReport> LeastOpen { get; set; } = [];

@@ -20,13 +20,16 @@
 }
 else
 {
-    var history = _status.History;
-    var runs = _status.RecentRuns;
+    var details = _status.Value;
+    @if (!_status.Available)
+    {
+        <p class="muted" role="status">Some details are temporarily unavailable because the database can't be read. The analysis is still served from memory.</p>
+    }
     <section class="stats">
-        <div class="stat"><span class="stat-value">@_status.Listings</span><span class="stat-label">adverts stored</span></div>
+        <div class="stat"><span class="stat-value">@(details?.Listings.ToString() ?? "–")</span><span class="stat-label">adverts stored</span></div>
         <div class="stat"><span class="stat-value">@_snapshot.Stats.UniqueRoles</span><span class="stat-label">roles in the analysis</span></div>
         <div class="stat"><span class="stat-value">@UiFormat.Ago(_snapshot.GeneratedAt, _now)</span><span class="stat-label">analysis last run (@_snapshot.GeneratedAt.ToString("HH:mm") UTC)</span></div>
-        <div class="stat"><span class="stat-value">@_status.CachedInsights</span><span class="stat-label">AI role explanations cached</span></div>
+        <div class="stat"><span class="stat-value">@(details?.CachedInsights.ToString() ?? "–")</span><span class="stat-label">AI role explanations cached</span></div>
     </section>
 
     <section class="card">
@@ -37,61 +40,70 @@ else
                 <li><span class="dot @(s.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> @s.Source: @(s.IsConfigured ? "connected" : "not configured")</li>
             }
             <li><span class="dot @(Enricher.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Claude (role explanations): @(Enricher.IsConfigured ? "connected" : "not configured")</li>
-            <li><span class="dot @(CompanyChecks.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Companies House: @(CompanyChecks.IsConfigured ? $"connected, {_status.CompaniesFound} of {_status.CompaniesChecked} advertisers matched" : "not configured")</li>
-            <li><span class="dot @(_status.LatestSponsorRead is null ? "info" : "pos")" aria-hidden="true"></span> Visa sponsor register: @(_status.LatestSponsorRead is { } sr ? $"read {sr.ListedOn:d MMM yyyy}, {sr.Organisations:N0} organisations, {sr.Matched} advertisers listed" : "not read yet")</li>
+            <li><span class="dot @(CompanyChecks.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Companies House: @(!CompanyChecks.IsConfigured ? "not configured" : details is null ? "connected" : $"connected, {details.CompaniesFound} of {details.CompaniesChecked} advertisers matched")</li>
+            @if (details is not null)
+            {
+                <li><span class="dot @(details.LatestSponsorRead is null ? "info" : "pos")" aria-hidden="true"></span> Visa sponsor register: @(details.LatestSponsorRead is { } sr ? $"read {sr.ListedOn:d MMM yyyy}, {sr.Organisations:N0} organisations, {sr.Matched} advertisers listed" : "not read yet")</li>
+            }
         </ul>
     </section>
 
-    <section class="card">
-        <h2>Market history</h2>
-        @if (history.Count == 0)
-        {
-            <p class="muted">Ping records one row of market figures a day after fetching adverts. The first one appears after the next fetch.</p>
-        }
-        else
-        {
-            var backfilled = history.Count(d => d.Backfilled);
-            <p>
-                @UiFormat.Count(history.Count, "day") recorded, from @history[0].Day.ToString("d MMM yyyy")
-                to @history[^1].Day.ToString("d MMM yyyy").
-                @if (backfilled > 0)
-                {
-                    <span>@backfilled of them were rebuilt from stored adverts, so they only count adverts still held.</span>
-                }
-            </p>
-            <p class="small"><a href="/api/history" data-enhance-nav="false">Download it as JSON</a></p>
-        }
-    </section>
+    @if (details is not null)
+    {
+        var history = details.History;
+        var runs = details.RecentRuns;
 
-    <section class="card">
-        <h2>Recent fetches</h2>
-        @if (runs.Count == 0)
-        {
-            <p class="muted">No fetches yet@(Sources.Any(s => s.IsConfigured) ? "." : ": no job board is configured, so the site shows demo data.")</p>
-        }
-        else
-        {
-            <div class="table-wrap">
-                <table class="report">
-                    <thead><tr><th>Started (UTC)</th><th class="num">Took</th><th>Sources</th><th class="num">Fetched</th><th class="num">New</th><th class="num">Seen again</th><th>Result</th></tr></thead>
-                    <tbody>
-                        @foreach (var r in runs)
-                        {
-                            <tr>
-                                <td>@r.StartedAt.ToString("d MMM HH:mm")</td>
-                                <td class="num">@(r.FinishedAt is { } f ? $"{(f - r.StartedAt).TotalSeconds:0}s" : "running")</td>
-                                <td>@r.Sources</td>
-                                <td class="num">@r.Fetched</td>
-                                <td class="num">@r.Added</td>
-                                <td class="num">@r.Updated</td>
-                                <td>@UiFormat.RunResult(r)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-    </section>
+        <section class="card">
+            <h2>Market history</h2>
+            @if (history.Count == 0)
+            {
+                <p class="muted">Ping records one row of market figures a day after fetching adverts. The first one appears after the next fetch.</p>
+            }
+            else
+            {
+                var backfilled = history.Count(d => d.Backfilled);
+                <p>
+                    @UiFormat.Count(history.Count, "day") recorded, from @history[0].Day.ToString("d MMM yyyy")
+                    to @history[^1].Day.ToString("d MMM yyyy").
+                    @if (backfilled > 0)
+                    {
+                        <span>@backfilled of them were rebuilt from stored adverts, so they only count adverts still held.</span>
+                    }
+                </p>
+                <p class="small"><a href="/api/history" data-enhance-nav="false">Download it as JSON</a></p>
+            }
+        </section>
+
+        <section class="card">
+            <h2>Recent fetches</h2>
+            @if (runs.Count == 0)
+            {
+                <p class="muted">No fetches yet@(Sources.Any(s => s.IsConfigured) ? "." : ": no job board is configured, so the site shows demo data.")</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="report">
+                        <thead><tr><th>Started (UTC)</th><th class="num">Took</th><th>Sources</th><th class="num">Fetched</th><th class="num">New</th><th class="num">Seen again</th><th>Result</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in runs)
+                            {
+                                <tr>
+                                    <td>@r.StartedAt.ToString("d MMM HH:mm")</td>
+                                    <td class="num">@(r.FinishedAt is { } f ? $"{(f - r.StartedAt).TotalSeconds:0}s" : "running")</td>
+                                    <td>@r.Sources</td>
+                                    <td class="num">@r.Fetched</td>
+                                    <td class="num">@r.Added</td>
+                                    <td class="num">@r.Updated</td>
+                                    <td>@UiFormat.RunResult(r)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
 
     <p class="muted small">Health check: <a href="/health">/health</a> · API: <a href="/api-docs">documentation</a></p>
 }
@@ -100,13 +112,13 @@ else
 
 @code {
     private MarketSnapshot? _snapshot;
-    private SiteStatus? _status;
+    private OptionalRead<SiteStatus?>? _status;
     private DateTimeOffset _now;
 
     protected override async Task OnInitializedAsync()
     {
         _now = Clock.GetUtcNow();
         _snapshot = await Snapshots.GetAsync();
-        _status = await StatusService.GetAsync();
+        _status = await StatusService.TryGetAsync();
     }
 }

@@ -145,6 +145,10 @@ else
                 }
                 <p class="muted small">Generated @UiFormat.Ago(i.GeneratedAt, _now) by @i.Model. AI can be wrong, so check the adverts too.</p>
             }
+            else if (_insightUnavailable)
+            {
+                <p class="muted">The stored explanation is temporarily unavailable. Try again shortly.</p>
+            }
             else if (!Enricher.IsConfigured)
             {
                 <p class="muted">When a Claude API key is added, Ping can read the adverts and name the likely employer, the real stack and anything to check.</p>
@@ -242,6 +246,7 @@ else
     private RoleView? _role;
     private MarketSnapshot? _snapshot;
     private RoleInsight? _insight;
+    private bool _insightUnavailable;
     private DateTimeOffset _now;
     private bool _loaded;
     private bool _busy;
@@ -266,7 +271,9 @@ else
         _now = Clock.GetUtcNow();
         var snapshot = _snapshot = await Snapshots.GetAsync();
         _role = snapshot.Find(Key);
-        _insight = _role is null ? null : await Enricher.GetCachedAsync(_role.Cluster.Key);
+        var stored = _role is null ? null : await Enricher.TryGetCachedAsync(_role.Cluster.Key);
+        _insight = stored?.Value;
+        _insightUnavailable = stored is { Available: false };
         _loaded = true;
     }
 
