@@ -103,10 +103,21 @@ Create a **Docker Compose** resource from this repo. Coolify builds the `web` se
 | `/health/details` | Is the database reachable, and is new data arriving? JSON with each check's status and reason | An uptime monitor (e.g. UptimeRobot) and people |
 
 `/health/details` returns **200** for Healthy and Degraded and **503** for Unhealthy.
-- **Unhealthy:** the database can't be reached, or no fetch has brought in data for 2 × `RoleRadar__IngestEveryHours` + 1 hour (13 hours by default).
-- **Degraded:** data is still fresh, but the latest fetch was Partial or Failed.
+- **Unhealthy:** any of these:
+  - the database can't be reached;
+  - no fetch has brought in data for 2 × `RoleRadar__IngestEveryHours` + 1 hour (13 hours by default);
+  - a check failed or took longer than 5 seconds.
+- **Degraded:** data is still fresh, but the latest fetch was Partial or Failed. Also Degraded: a new site whose first fetch failed, within its first 13 hours.
+- **Healthy:** fresh data from a complete fetch. Also Healthy:
+  - with no job board configured (demo data);
+  - while the first fetch after starting is still due.
 
 A monitor that alerts on the status code therefore **won't alert on Degraded**; those fetches show in the JSON and on `/status`.
+
+Known design decisions, to revisit if they cause trouble:
+- **Partial fetches never alert.** A fetch where at least one search worked counts as new data. A run of partial fetches stays Degraded (200) however long it lasts.
+- **A fetch that found no adverts still counts as fresh data.** Freshness means the fetch worked, not that adverts arrived.
+- **More log lines during problems.** ASP.NET logs every Unhealthy result as an error (`fail:`), and EF logs connection errors too. A monitor polling every 5 minutes therefore adds several `fail:` lines an hour during an outage, and Degraded results are logged as warnings.
 
 ## Data and ethics
 

@@ -19,8 +19,13 @@ public enum FreshnessReason
 {
     /// <summary>No job board is configured: the site serves demo data and never fetches.</summary>
     NoSourceConfigured,
-    /// <summary>No fetch has brought data yet, and the app started less than one stale period ago.</summary>
+    /// <summary>No fetch has been recorded yet, and the app started less than one stale period ago.</summary>
     WaitingForFirstFetch,
+    /// <summary>
+    /// Within the first stale period, fetches have run but none has brought data: the first one failed. Worth a look
+    /// (a wrong API key looks like this), but not yet an alert.
+    /// </summary>
+    FirstFetchFailed,
     /// <summary>No fetch has brought data since the app started, more than one stale period ago.</summary>
     NoDataSinceStart,
     /// <summary>The last data is older than the stale period.</summary>
@@ -42,7 +47,7 @@ public sealed record Freshness(FreshnessReason Reason, TimeSpan PollEvery, TimeS
     public FreshnessLevel Level => Reason switch
     {
         FreshnessReason.Stale or FreshnessReason.NoDataSinceStart => FreshnessLevel.Failing,
-        FreshnessReason.LatestFetchIncomplete => FreshnessLevel.Warning,
+        FreshnessReason.LatestFetchIncomplete or FreshnessReason.FirstFetchFailed => FreshnessLevel.Warning,
         _ => FreshnessLevel.Ok,
     };
 }
@@ -66,7 +71,8 @@ public static class DataFreshness
         var reason = (sourceConfigured, age) switch
         {
             (false, _) => FreshnessReason.NoSourceConfigured,
-            (_, null) => sinceStart <= staleAfter ? FreshnessReason.WaitingForFirstFetch : FreshnessReason.NoDataSinceStart,
+            (_, null) when sinceStart > staleAfter => FreshnessReason.NoDataSinceStart,
+            (_, null) => latest == LatestFetch.None ? FreshnessReason.WaitingForFirstFetch : FreshnessReason.FirstFetchFailed,
             (_, { } a) when a > staleAfter => FreshnessReason.Stale,
             _ when latest != LatestFetch.Complete => FreshnessReason.LatestFetchIncomplete,
             _ => FreshnessReason.Fresh,

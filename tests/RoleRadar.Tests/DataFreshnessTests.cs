@@ -79,6 +79,28 @@ public class DataFreshnessTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(13 * 3600)]
+    public void A_failed_first_fetch_within_the_grace_period_is_a_warning(int startedSecondsAgo)
+    {
+        var f = DataFreshness.Assess(true, LatestFetch.Incomplete, null, Now - TimeSpan.FromSeconds(startedSecondsAgo), Now, SixHours);
+
+        Assert.Equal((FreshnessReason.FirstFetchFailed, FreshnessLevel.Warning), (f.Reason, f.Level));
+    }
+
+    [Fact]
+    public void After_the_grace_period_no_data_is_failing_whether_or_not_fetches_ran()
+    {
+        var started = Now - TimeSpan.FromHours(13) - TimeSpan.FromSeconds(1);
+
+        foreach (var latest in new[] { LatestFetch.None, LatestFetch.Incomplete })
+        {
+            var f = DataFreshness.Assess(true, latest, null, started, Now, SixHours);
+            Assert.Equal((FreshnessReason.NoDataSinceStart, FreshnessLevel.Failing), (f.Reason, f.Level));
+        }
+    }
+
+    [Theory]
     [InlineData(LatestFetch.None, null)]
     [InlineData(LatestFetch.Incomplete, 500.0)]
     public void With_no_job_board_configured_nothing_else_matters(LatestFetch latest, double? dataHoursAgo)

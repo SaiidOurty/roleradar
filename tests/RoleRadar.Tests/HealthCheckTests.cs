@@ -94,6 +94,55 @@ public sealed class HealthCheckTests : IDisposable
         Assert.Equal("No fetch has brought in data since the app started 20 h 0 min ago.", result.Description);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(12)]
+    public async Task A_failed_first_fetch_is_degraded_during_the_grace_period(int startedHoursAgo)
+    {
+        // A new site whose first fetch failed (a wrong API key looks like this): not "waiting", not yet an alert.
+        await RunsAsync((IngestionOutcome.Failed, 0));
+
+        var result = await FreshnessAsync(startedHoursAgo: startedHoursAgo);
+
+        Assert.Equal(HealthStatus.Degraded, result.Status);
+        Assert.Equal($"No fetch has brought in data yet: the latest fetch was Failed; the app started {startedHoursAgo} h 0 min ago.",
+            result.Description);
+        Assert.Equal("Failed", result.Data["latestOutcome"]);
+        Assert.False(result.Data.ContainsKey("lastDataAt"));
+    }
+
+    [Fact]
+    public async Task Partial_fetches_in_a_row_stay_degraded_and_never_turn_unhealthy()
+    {
+        // A known design decision: any fetch where a search worked counts as data, so a run of partial fetches is a
+        // warning in the JSON, never an alert, however long it lasts.
+        await RunsAsync((IngestionOutcome.Partial, 26), (IngestionOutcome.Partial, 20), (IngestionOutcome.Partial, 14),
+            (IngestionOutcome.Partial, 8), (IngestionOutcome.Partial, 2));
+
+        var result = await FreshnessAsync();
+
+        Assert.Equal(HealthStatus.Degraded, result.Status);
+        Assert.Equal("The latest fetch was Partial; the last data arrived 2 h 0 min ago.", result.Description);
+        Assert.Equal(2.0, result.Data["hoursSinceLastData"]);
+    }
+
+    [Fact]
+    public async Task A_complete_fetch_that_found_no_adverts_still_counts_as_fresh_data()
+    {
+        // A known design decision: freshness means "the fetch worked", not "adverts arrived".
+        _store.Context.IngestionRuns.Add(new IngestionRun
+        {
+            StartedAt = Now.AddHours(-2).AddMinutes(-15), FinishedAt = Now.AddHours(-2), Sources = "Reed", Outcome = IngestionOutcome.Complete,
+            SearchesSucceeded = 48, Fetched = 0, Added = 0, Updated = 0,
+        });
+        await _store.Context.SaveChangesAsync();
+
+        var result = await FreshnessAsync();
+
+        Assert.Equal(HealthStatus.Healthy, result.Status);
+        Assert.Equal("Last data 2 h 0 min ago.", result.Description);
+    }
+
     [Fact]
     public async Task With_no_job_board_configured_demo_data_is_healthy()
     {
@@ -215,6 +264,7 @@ public sealed class HealthCheckTests : IDisposable
         _store.Context.IngestionRuns.Add(new IngestionRun
         {
             StartedAt = finishedAt.AddMinutes(-15), FinishedAt = finishedAt, Sources = "Reed", Outcome = outcome,
+            Fetched = outcome == IngestionOutcome.Failed ? 0 : 2800,
             SearchesSucceeded = outcome == IngestionOutcome.Failed ? 0 : 48, SearchesFailed = outcome == IngestionOutcome.Complete ? 0 : 3,
         });
         await _store.Context.SaveChangesAsync();

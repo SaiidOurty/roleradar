@@ -18,8 +18,10 @@ using static RoleRadar.Tests.TestData;
 namespace RoleRadar.Tests;
 
 /// <summary>
-/// The health endpoints over real HTTP: a web server on a free local port, set up with the app's own registration and
-/// mapping (<see cref="HealthEndpoints"/>), so these test what Program.cs runs.
+/// The health endpoints over real HTTP. Most tests run a small web server with only the app's own health registration and
+/// mapping (<see cref="HealthEndpoints"/>), so they can fix the clock and make the database hang. The first test runs the
+/// whole app instead (<see cref="RealApp"/>: Program.cs with its error pages, security headers and every other part of the
+/// pipeline), to show the health responses come through it unchanged.
 /// </summary>
 public sealed class HealthEndpointTests : IDisposable
 {
@@ -27,6 +29,44 @@ public sealed class HealthEndpointTests : IDisposable
     private const string Unreachable = "Host=127.0.0.1;Port=1;Database=nothing;Username=nobody;Password=not-a-real-secret;Timeout=3";
 
     private readonly string _file = Path.Combine(Path.GetTempPath(), $"roleradar-health-{Guid.NewGuid():N}.db");
+
+    [Fact]
+    public async Task The_real_app_answers_503_with_the_report_when_data_is_stale()
+    {
+        // As deployed, with a Reed key so fetching is expected. The worker's first fetch can't reach Reed and is recorded as
+        // Failed, whenever it finishes; the last data is 20 hours old either way, so the answer can't depend on timing.
+        await using var app = await RealApp.StartAsync(new Dictionary<string, string>
+        {
+            ["ConnectionStrings:RoleRadar"] = $"Data Source={_file}",
+            ["Reed:ApiKey"] = "test-key-never-sent",
+        });
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
+            var finished = DateTimeOffset.UtcNow.AddHours(-20);
+            db.IngestionRuns.Add(new IngestionRun { StartedAt = finished.AddMinutes(-15), FinishedAt = finished, Sources = "Reed",
+                Outcome = IngestionOutcome.Complete, Fetched = 2800, SearchesSucceeded = 48 });
+            await db.SaveChangesAsync();
+        }
+
+        var details = await app.Http.GetAsync("/health/details");
+        var body = await details.Content.ReadAsStringAsync();
+        var live = await app.Http.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, details.StatusCode);
+        Assert.Equal("application/json", details.Content.Headers.ContentType?.MediaType);
+        Assert.StartsWith("{\"status\":\"Unhealthy\"", body);   // the report itself, not the not-found page re-executed over it
+        Assert.Equal("nosniff", details.Headers.GetValues("X-Content-Type-Options").Single());   // it went through Program's pipeline
+        Assert.Contains("no-store", details.Headers.CacheControl?.ToString());
+        var report = await ReportAsync(details);
+        Assert.Equal("Healthy", report.Checks[HealthEndpoints.Database].Status);
+        Assert.Equal("Unhealthy", report.Checks[HealthEndpoints.Ingestion].Status);
+        Assert.StartsWith("No new data for 20 h 0 min; it should arrive every 6 h.", report.Checks[HealthEndpoints.Ingestion].Description);
+        foreach (var secret in new[] { "test-key-never-sent", _file, "Data Source", "Exception", "   at " })
+            Assert.DoesNotContain(secret, body);
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        Assert.Equal("Healthy", await live.Content.ReadAsStringAsync());
+    }
 
     [Fact]
     public async Task Liveness_stays_healthy_while_every_check_fails()

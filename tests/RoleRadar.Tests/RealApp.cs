@@ -1,0 +1,113 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http;
+
+namespace RoleRadar.Tests;
+
+/// <summary>
+/// The real app: Program.cs run in this process exactly as <c>dotnet RoleRadar.Web.dll</c> runs it (every registration,
+/// the startup work and the whole middleware pipeline), on a free local port. Settings are passed as command-line
+/// arguments, which override appsettings.json as they would in production.
+/// <para>
+/// Nothing can reach the network: every HttpClient the app makes (job boards, registers, postcodes) fails at once, so
+/// the ingestion worker can run without touching a real service. This uses the hook Microsoft's own test host relies on:
+/// the "HostBuilding"/"HostBuilt" diagnostic events, raised on the thread that builds the host.
+/// </para>
+/// </summary>
+public sealed class RealApp : IAsyncDisposable
+{
+    private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(60);
+    /// <summary>Which RealApp the current thread is starting, so hosts built by other tests running in parallel are left alone.</summary>
+    private static readonly AsyncLocal<RealApp?> Starting = new();
+
+    private readonly TaskCompletionSource<IHost> _built = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private IHost? _host;
+
+    static RealApp() => DiagnosticListener.AllListeners.Subscribe(new HostingObserver());
+
+    private RealApp() { }
+
+    public HttpClient Http { get; private set; } = null!;
+    public IServiceProvider Services => _host!.Services;
+
+    public static async Task<RealApp> StartAsync(IReadOnlyDictionary<string, string> settings)
+    {
+        var app = new RealApp();
+        string[] args =
+        [
+            "--applicationName=RoleRadar.Web",           // finds the static assets manifest, as `dotnet RoleRadar.Web.dll` does
+            $"--contentRoot={AppContext.BaseDirectory}",
+            "--environment=Production",
+            "--urls=http://127.0.0.1:0",
+            "--Logging:LogLevel:Default=None",
+            .. settings.Select(s => $"--{s.Key}={s.Value}"),
+        ];
+        var thread = new Thread(() =>
+        {
+            Starting.Value = app;
+            try
+            {
+                var result = typeof(Program).Assembly.EntryPoint!.Invoke(null, [args]);
+                if (result is Task task) task.GetAwaiter().GetResult();
+                app._exited.TrySetResult();
+            }
+            catch (Exception ex)
+            {
+                app._built.TrySetException(ex);
+                app._exited.TrySetException(ex);
+            }
+        }) { IsBackground = true, Name = "RealApp" };
+        thread.Start();
+
+        app._host = await app._built.Task.WaitAsync(StartLimit);
+        var lifetime = app._host.Services.GetRequiredService<IHostApplicationLifetime>();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using (lifetime.ApplicationStarted.Register(() => started.TrySetResult()))
+            await Task.WhenAny(started.Task, app._exited.Task).WaitAsync(StartLimit);
+        if (app._exited.Task.IsCompleted) await app._exited.Task;   // startup failed: surface why
+
+        var address = app._host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        app.Http = new HttpClient { BaseAddress = new Uri(address) };
+        return app;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Http?.Dispose();
+        if (_host is null) return;
+        // As Ctrl+C would: Program's app.Run() returns, and it disposes the host itself.
+        _host.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+        await _exited.Task.WaitAsync(StartLimit);
+    }
+
+    private sealed class NoNetwork : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            throw new HttpRequestException($"Tests never reach the network ({request.RequestUri?.Host}).");
+    }
+
+    private sealed class HostingObserver : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>
+    {
+        public void OnNext(DiagnosticListener listener)
+        {
+            if (listener.Name == "Microsoft.Extensions.Hosting") listener.Subscribe(this);
+        }
+
+        public void OnNext(KeyValuePair<string, object?> e)
+        {
+            if (Starting.Value is not { } app) return;
+            if (e is { Key: "HostBuilding", Value: IHostBuilder builder })
+                builder.ConfigureServices(s => s.ConfigureAll<HttpClientFactoryOptions>(o =>
+                    o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = new NoNetwork())));
+            else if (e is { Key: "HostBuilt", Value: IHost host })
+                app._built.TrySetResult(host);
+        }
+
+        public void OnCompleted() { }
+        public void OnError(Exception error) { }
+    }
+}

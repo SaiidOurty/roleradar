@@ -37,6 +37,8 @@ public sealed class IngestionFreshnessCheck(SiteHealthService health, AppStartTi
         {
             FreshnessReason.NoSourceConfigured => "No job board is configured, so the site serves demo data and fetches nothing.",
             FreshnessReason.WaitingForFirstFetch => $"Waiting for the first fetch: the app started {Elapsed(f.SinceStart)} ago.",
+            FreshnessReason.FirstFetchFailed =>
+                $"No fetch has brought in data yet: the latest fetch was {report.LatestOutcome}; the app started {Elapsed(f.SinceStart)} ago.",
             FreshnessReason.NoDataSinceStart => $"No fetch has brought in data since the app started {Elapsed(f.SinceStart)} ago.",
             FreshnessReason.Stale => $"No new data for {age}; it should arrive every {f.PollEvery.TotalHours:0.##} h.",
             FreshnessReason.LatestFetchIncomplete => $"The latest fetch was {report.LatestOutcome}; the last data arrived {age} ago.",
