@@ -1,11 +1,13 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using RoleRadar.Infrastructure.Data;
 
 namespace RoleRadar.Infrastructure.Ingestion;
 
-/// <summary>Polls the job boards on a schedule and refreshes the analysed snapshot.</summary>
+/// <summary>Polls the job boards on a schedule and rebuilds the analysed snapshot once per poll, when something changed.</summary>
 public sealed class IngestionWorker(
     IServiceScopeFactory scopes,
     MarketSnapshotService snapshots,
@@ -29,8 +31,13 @@ public sealed class IngestionWorker(
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
+    /// <summary>
+    /// One poll: fetch, then the follow-up steps, then one rebuild of the analysis if any of them changed the data. Building
+    /// it once, at the end, analyses the finished data instead of up to four partly updated versions.
+    /// </summary>
     private async Task PollOnceAsync(CancellationToken ct)
     {
+        var started = Stopwatch.GetTimestamp();
         using var scope = scopes.CreateScope();
         var sp = scope.ServiceProvider;
         var ingestion = sp.GetRequiredService<IngestionService>();
@@ -39,36 +46,61 @@ public sealed class IngestionWorker(
             log.LogInformation("No job board API keys configured; skipping ingestion.");
             return;
         }
-        var run = await ingestion.RunAsync(ct);
-        log.LogInformation("Ingestion finished ({Outcome}): {Added} new, {Updated} seen again; {Succeeded} searches succeeded, {Failed} failed, {Retries} retries",
-            run.Outcome, run.Added, run.Updated, run.SearchesSucceeded, run.SearchesFailed, run.Retries);
-        await snapshots.RefreshAsync(ct);
+        // Until the fetch says otherwise, assume it changed something: if it throws, it may have stored adverts first.
+        var changed = true;
+        try
+        {
+            var run = await ingestion.RunAsync(ct);
+            log.LogInformation("Ingestion finished ({Outcome}): {Added} new, {Updated} seen again; {Succeeded} searches succeeded, {Failed} failed, {Retries} retries",
+                run.Outcome, run.Added, run.Updated, run.SearchesSucceeded, run.SearchesFailed, run.Retries);
+            changed = ChangedListings(run);
 
-        // The follow-up steps are nice-to-haves: each one failing is logged and the rest still run.
-        await StepAsync("Recording market history", () => sp.GetRequiredService<MarketHistoryService>().RecordAsync(ct), ct);
-        // Checked after the fetch so new advertisers are covered; the snapshot is rebuilt to show the results.
-        await StepAsync("Companies House checks", async () =>
+            // The follow-up steps are nice-to-haves: each one failing is logged and the rest still run.
+            await StepAsync("Recording market history", () => sp.GetRequiredService<MarketHistoryService>().RecordAsync(ct), ct);
+            // Checked after the fetch so new advertisers are covered.
+            await DataStepAsync("Companies House checks", async () => await sp.GetRequiredService<Companies.CompanyCheckService>().RunAsync(ct) > 0);
+            // Reads each new advert's full details once.
+            await DataStepAsync("Reading advert details", async () => await sp.GetRequiredService<AdvertDetailService>().RunAsync(ct) > 0);
+            // The register is republished most working days; a new edition is read once.
+            await DataStepAsync("Reading the visa sponsor register", () => sp.GetRequiredService<Companies.VisaSponsorService>().RefreshAsync(ct));
+        }
+        finally
         {
-            if (await sp.GetRequiredService<Companies.CompanyCheckService>().RunAsync(ct) > 0) await snapshots.RefreshAsync(ct);
-        }, ct);
-        // Reads each new advert's full details once; the snapshot is rebuilt to use what they say.
-        await StepAsync("Reading advert details", async () =>
+            // Also after a failure, so whatever did change is shown; not on shutdown.
+            var analysis = !changed ? "unchanged, not rebuilt"
+                : ct.IsCancellationRequested ? "not rebuilt: shutting down"
+                : await StepAsync("Rebuilding the analysis", () => snapshots.RefreshAsync(ct), ct) ? "rebuilt"
+                : "rebuild failed";
+            log.LogInformation("Polling finished in {ElapsedMs} ms; analysis {Analysis}",
+                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, analysis);
+        }
+
+        // A step that changes what the analysis reads. One that fails may have saved part of its work first (they save as
+        // they go), so a failure counts as a change too.
+        async Task DataStepAsync(string name, Func<Task<bool>> step)
         {
-            if (await sp.GetRequiredService<AdvertDetailService>().RunAsync(ct) > 0) await snapshots.RefreshAsync(ct);
-        }, ct);
-        // The register is republished most working days; a new edition is read once and the snapshot rebuilt.
-        await StepAsync("Reading the visa sponsor register", async () =>
-        {
-            if (await sp.GetRequiredService<Companies.VisaSponsorService>().RefreshAsync(ct)) await snapshots.RefreshAsync(ct);
-        }, ct);
+            if (!await StepAsync(name, async () => { if (await step()) changed = true; }, ct)) changed = true;
+        }
     }
 
-    private async Task StepAsync(string name, Func<Task> step, CancellationToken ct)
+    /// <summary>
+    /// Whether a fetch changed the stored adverts: adverts were stored or seen again, or a search worked (which lets old
+    /// adverts be deleted). A fetch where every search failed changed nothing.
+    /// </summary>
+    private static bool ChangedListings(IngestionRun run) => run.SearchesSucceeded > 0 || run.Added + run.Updated > 0;
+
+    /// <summary>Runs one step, logging its failure instead of throwing; returns whether it succeeded.</summary>
+    private async Task<bool> StepAsync(string name, Func<Task> step, CancellationToken ct)
     {
-        try { await step(); }
+        try
+        {
+            await step();
+            return true;
+        }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             log.LogError(ex, "{Step} failed", name);
+            return false;
         }
     }
 }
