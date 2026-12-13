@@ -54,7 +54,7 @@ Job hunting in UK tech means seeing the same vacancy again and again. Three agen
 | Data | EF Core 11, PostgreSQL in production, SQLite locally and in tests |
 | Ingestion | `BackgroundService` + `PeriodicTimer`, typed `HttpClient`s for Reed, Adzuna, Companies House, GOV.UK and postcodes.io |
 | AI | Official Anthropic C# SDK, structured outputs (JSON schema), server-side refusal fallback |
-| Ops | Docker multi-stage build, docker compose with Postgres, GitHub Actions CI, Coolify, `/health` endpoint |
+| Ops | Docker multi-stage build, docker compose with Postgres, GitHub Actions CI, Coolify, `/health` and `/health/details` endpoints |
 
 ```
 src/
@@ -93,7 +93,31 @@ The visa sponsor register needs no key: it is read from GOV.UK whenever live dat
 
 ## Deploy (Coolify)
 
-Create a **Docker Compose** resource from this repo. Coolify builds the `web` service, generates `SERVICE_PASSWORD_POSTGRES` for the database, and routes your domain to port 8080. Set the API keys as environment variables. Health check: `/health`.
+Create a **Docker Compose** resource from this repo. Coolify builds the `web` service, generates `SERVICE_PASSWORD_POSTGRES` for the database, and routes your domain to port 8080. Set the API keys as environment variables.
+
+### Health endpoints
+
+| Endpoint | Answers | Use it for |
+|---|---|---|
+| `/health` | Is the process alive? Always 200 `Healthy` while it runs: it checks nothing outside the app | Docker's HEALTHCHECK, which Coolify and Traefik rely on. Never make it stricter: Traefik stops routing to an unhealthy container, so a job board outage would take the whole site offline |
+| `/health/details` | Is the database reachable, and is new data arriving? JSON with each check's status and reason | An uptime monitor (e.g. UptimeRobot) and people |
+
+`/health/details` returns **200** for Healthy and Degraded and **503** for Unhealthy.
+- **Unhealthy:** any of these:
+  - the database can't be reached;
+  - no fetch has brought in data for 2 × `RoleRadar__IngestEveryHours` + 1 hour (13 hours by default);
+  - a check failed or didn't answer within 5 seconds. This holds even when the database hangs. A request never waits longer. A read stuck on a hung database is shared by the requests that follow, not repeated, and ends when the database driver gives up (about a minute).
+- **Degraded:** data is still fresh, but the latest fetch was Partial or Failed. Also Degraded: a new site whose first fetch failed, within its first 13 hours.
+- **Healthy:** fresh data from a complete fetch. Also Healthy:
+  - with no job board configured (demo data);
+  - while the first fetch after starting is still due.
+
+A monitor that alerts on the status code therefore **won't alert on Degraded**; those fetches show in the JSON and on `/status`.
+
+Known design decisions, to revisit if they cause trouble:
+- **Partial fetches never alert.** A fetch where at least one search worked counts as new data. A run of partial fetches stays Degraded (200) however long it lasts.
+- **A fetch that found no adverts still counts as fresh data.** Freshness means the fetch worked, not that adverts arrived.
+- **More log lines during problems.** ASP.NET logs every Unhealthy result as an error (`fail:`), and EF logs connection errors too. A monitor polling every 5 minutes therefore adds several `fail:` lines an hour during an outage, and Degraded results are logged as warnings.
 
 ## Data and ethics
 

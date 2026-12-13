@@ -46,6 +46,14 @@ public static class UiFormat
         };
     }
 
+    /// <summary>A length of time to the minute: "45 min", "2 h 10 min", "3 d 4 h". Negative times read "0 min".</summary>
+    public static string Elapsed(TimeSpan span) => span switch
+    {
+        { TotalHours: < 1 } => $"{Math.Max(0, (int)span.TotalMinutes)} min",
+        { TotalDays: < 1 } => $"{(int)span.TotalHours} h {span.Minutes} min",
+        _ => $"{(int)span.TotalDays} d {span.Hours} h",
+    };
+
     private static readonly TimeZoneInfo Uk = FindUk();
 
     private static TimeZoneInfo FindUk()

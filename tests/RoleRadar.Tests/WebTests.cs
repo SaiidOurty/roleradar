@@ -47,6 +47,16 @@ public class WebTests
         Assert.Equal("5 weeks ago", UiFormat.Ago(now.AddDays(-35), now));
     }
 
+    [Theory]
+    [InlineData(-90, "0 min")]
+    [InlineData(0, "0 min")]
+    [InlineData(59 * 60, "59 min")]
+    [InlineData(3600 + 10 * 60, "1 h 10 min")]
+    [InlineData(23 * 3600 + 59 * 60, "23 h 59 min")]
+    [InlineData(3 * 86400 + 4 * 3600, "3 d 4 h")]
+    public void Elapsed_time_reads_naturally(int seconds, string expected) =>
+        Assert.Equal(expected, UiFormat.Elapsed(TimeSpan.FromSeconds(seconds)));
+
     [Fact]
     public void Api_parameters_become_the_shared_role_query()
     {

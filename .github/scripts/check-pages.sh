@@ -14,6 +14,10 @@ for page in / "/?category=all" "/?category=python" /insights "/insights?category
             /api/stats /api/categories "/api/roles?mode=remote" "/api/history?category=all" "/feed.xml?verdict=likelyreal"; do
   check 200 "$page"
 done
+# Functional health: the smoke runs serve demo data from a reachable database, so it must report Healthy.
+check 200 /health/details
+if curl -s "$base/health/details" | grep -q '^{"status":"Healthy"'; then echo "ok   /health/details reports Healthy"
+else echo "FAIL /health/details doesn't report Healthy: $(curl -s "$base/health/details")"; failed=1; fi
 for bad in "/api/roles?mode=2" "/api/roles?category=nope" "/feed.xml?ir35=maybe"; do
   check 400 "$bad"
 done
