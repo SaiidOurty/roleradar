@@ -43,6 +43,7 @@ Before writing any of these, use the one that exists:
 | Cutting free text to a length (never splits a character) | `SourceText.Fit`; adverts are fitted to their columns in `ListingStore` |
 | Whether the site is working (database reachable, new data arriving), beyond being alive | The freshness rule is `DataFreshness` (Core). `SiteHealthService` (Infrastructure) reads the runs and tests the connection. The checks in `Web/Health` only turn the result into a health status and words, served on `/health/details`; `/health` stays liveness-only (see README) |
 | Rebuilding the analysed snapshot after the data changes | `MarketSnapshotService.RefreshAsync`. A poll calls it once, at the end, if any step changed data (`IngestionWorker`). A new polling step reports whether it changed anything instead of rebuilding itself |
+| A page part that reads the database but can do without it | The service's `Try…` method returning `OptionalRead<T>` (`SiteStatusService.TryGetAsync`, `MarketHistoryService.TryGetAsync`, `RoleEnricher.TryGetCachedAsync`). Only database failures become "unavailable"; the page shows a short note in its place |
 | Changing the database model | Add a migration and update the snapshot; `MigrationTests` fails until they match |
 | "1 role" / "3 roles" | `UiFormat.Count`, `UiFormat.Plural` |
 | Money, money differences, "3 days ago", "2 h 10 min", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Elapsed`, `Percent` |

@@ -49,6 +49,10 @@ public sealed class MarketHistoryService(
             today.ToString("yyyy-MM-dd"), all.LiveRoles, all.NewRoles, measured.Count - 1);
     }
 
+    /// <summary>As <see cref="GetAsync"/>, or unavailable (no days) while the database can't be read.</summary>
+    public Task<OptionalRead<IReadOnlyList<MarketDay>>> TryGetAsync(int days, string? category = null, CancellationToken ct = default) =>
+        OptionalRead<IReadOnlyList<MarketDay>>.FromAsync(() => GetAsync(days, category, ct), [], log, "Market history");
+
     /// <param name="category">A category key, or null for the whole market.</param>
     public async Task<IReadOnlyList<MarketDay>> GetAsync(int days, string? category = null, CancellationToken ct = default)
     {

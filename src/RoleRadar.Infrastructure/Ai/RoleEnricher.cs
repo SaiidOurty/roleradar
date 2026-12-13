@@ -73,6 +73,10 @@ public sealed class RoleEnricher(
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ApiKey);
 
+    /// <summary>As <see cref="GetCachedAsync"/>, or unavailable while the database can't be read.</summary>
+    public Task<OptionalRead<RoleInsight?>> TryGetCachedAsync(string clusterKey, CancellationToken ct = default) =>
+        OptionalRead<RoleInsight?>.FromAsync(() => GetCachedAsync(clusterKey, ct), null, log, "Stored role explanation");
+
     public async Task<RoleInsight?> GetCachedAsync(string clusterKey, CancellationToken ct = default) =>
         await db.RoleInsights.AsNoTracking().FirstOrDefaultAsync(i => i.ClusterKey == clusterKey, ct);
 
