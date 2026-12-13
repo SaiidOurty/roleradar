@@ -24,6 +24,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Places\Data\*.csv" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="RoleRadar.Tests" />
   </ItemGroup>
 

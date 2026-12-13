@@ -11,13 +11,18 @@ public sealed record PlaceCandidate(string Name, string? OtherName, string Type,
 /// <summary>A UK council district (local authority) from the ONS list: code, name, centre and area in km².</summary>
 public sealed record UkDistrict(string Code, string Name, GeoPoint Centre, double AreaKm2);
 
-/// <summary>A person's reviewed decision for a name the rules can't place, with why and how they know.</summary>
-public sealed record PlaceCorrection(string Name, GeoPoint Point, string Reason, string Evidence);
+/// <summary>
+/// A person's reviewed decision for a name, with why and how they know: where it is, or that it should have no
+/// coordinates (null) because the adverts don't say which of several places it is, or it isn't in the UK.
+/// </summary>
+public sealed record PlaceCorrection(string Name, GeoPoint? Point, string Reason, string Evidence);
 
 /// <summary>How a place name was located, or why it wasn't.</summary>
 public enum PlaceOutcome
 {
     Corrected,
+    /// <summary>A person reviewed it and decided it should have no coordinates.</summary>
+    ReviewedNoPlace,
     Town,
     District,
     Ambiguous,
@@ -32,6 +37,9 @@ public sealed record PlaceMatch(PlaceOutcome Outcome, GeoPoint? Point)
 {
     public bool Located => Point is not null;
 
+    /// <summary>A person's decision (see <see cref="PlaceCorrection"/>), not the rules'.</summary>
+    public bool Reviewed => Outcome is PlaceOutcome.Corrected or PlaceOutcome.ReviewedNoPlace;
+
     /// <summary>
     /// How far to trust it: a person's correction, then a city or town, then a district centre. Stored coordinates are
     /// only ever replaced by a result at least as trustworthy.
@@ -44,6 +52,13 @@ public sealed record PlaceMatch(PlaceOutcome Outcome, GeoPoint? Point)
         _ => 0,
     };
 
+    /// <summary>
+    /// Whether this result should replace what's stored. A person's decision always does. Otherwise stored coordinates
+    /// are only replaced by coordinates at least as trustworthy, never by an ambiguous, unfound or weaker answer.
+    /// </summary>
+    public bool Replaces(PlaceMatch? stored) =>
+        stored is null || Reviewed || !stored.Located || (Located && Confidence >= stored.Confidence);
+
     public static PlaceMatch Corrected(GeoPoint point) => new(PlaceOutcome.Corrected, point);
     public static PlaceMatch Town(GeoPoint point) => new(PlaceOutcome.Town, point);
     public static PlaceMatch District(GeoPoint point) => new(PlaceOutcome.District, point);
@@ -54,7 +69,7 @@ public sealed record PlaceMatch(PlaceOutcome Outcome, GeoPoint? Point)
 /// Gives a place name (as <see cref="UkPlace.Name"/> writes it) coordinates, or a reason it has none. A wrong place is
 /// worse than none: anything a person would have to guess stays unlocated. In order:
 /// <list type="number">
-/// <item>A reviewed correction wins.</item>
+/// <item>A reviewed correction wins: its coordinates, or none when a person decided the name can't be placed.</item>
 /// <item>A council district: the city or town of that name inside it if there is one, otherwise the district's centre,
 /// unless the district is too large (over <see cref="MaxDistrictAreaKm2"/>) for its centre to mean anything.</item>
 /// <item>A county, region or country is too broad.</item>
@@ -78,7 +93,8 @@ public static partial class PlaceLocator
 
     public static PlaceMatch Locate(string name, PlaceCorrection? correction, UkDistrict? district, IReadOnlyList<PlaceCandidate> candidates)
     {
-        if (correction is not null) return PlaceMatch.Corrected(correction.Point);
+        if (correction is not null)
+            return correction.Point is { } point ? PlaceMatch.Corrected(point) : PlaceMatch.Unlocated(PlaceOutcome.ReviewedNoPlace);
 
         var key = Key(name);
         var towns = candidates

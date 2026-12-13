@@ -135,6 +135,37 @@ public sealed class PlaceLocatorTests
     }
 
     [Fact]
+    public void A_reviewed_decision_can_also_be_that_a_name_gets_no_coordinates()
+    {
+        // Alford, Aberdeenshire is the only town of the name, but the adverts mean Alford, Lincolnshire; where a person
+        // can't tell at all (Normanton), they record that the name stays unplaced, which the rules alone wouldn't do.
+        var normanton = new PlaceCorrection("Normanton", null, "Wakefield town or a Derby suburb", "No county in the advert");
+
+        var match = PlaceLocator.Locate("Normanton", normanton, null, [new("Normanton", null, "Town", null, "Wakefield", new(53.7, -1.42))]);
+
+        Assert.Equal((PlaceOutcome.ReviewedNoPlace, null), (match.Outcome, match.Point));
+        Assert.True(match.Reviewed);
+    }
+
+    [Fact]
+    public void Stored_coordinates_are_only_replaced_by_a_person_or_by_something_at_least_as_trustworthy()
+    {
+        var town = PlaceMatch.Town(new(51.2, -0.8));
+        var district = PlaceMatch.District(new(51.1, -0.6));
+
+        Assert.True(town.Replaces(null));
+        Assert.True(town.Replaces(district));
+        Assert.True(PlaceMatch.Town(new(51.3, -0.8)).Replaces(town));   // same trust: the newer answer
+        Assert.False(district.Replaces(town));
+        Assert.False(PlaceMatch.Unlocated(PlaceOutcome.Ambiguous).Replaces(town));
+        Assert.False(PlaceMatch.Unlocated(PlaceOutcome.NotFound).Replaces(district));
+        Assert.False(town.Replaces(PlaceMatch.Corrected(new(52, 0))));
+        Assert.True(PlaceMatch.Unlocated(PlaceOutcome.NotFound).Replaces(PlaceMatch.Unlocated(PlaceOutcome.NeedsReview)));
+        Assert.True(PlaceMatch.Unlocated(PlaceOutcome.ReviewedNoPlace).Replaces(town));   // a person's "no" wins
+        Assert.True(PlaceMatch.Corrected(new(53.26, 0.18)).Replaces(town));
+    }
+
+    [Fact]
     public void Names_are_compared_ignoring_case_dots_hyphens_apostrophes_and_ampersands()
     {
         Assert.Equal(PlaceLocator.Key("Newcastle upon Tyne"), PlaceLocator.Key("Newcastle Upon Tyne"));
