@@ -199,7 +199,8 @@ public sealed class PlaceLocationServiceTests : IDisposable
         Assert.Equal(0, (await Stored("Chester Le Street")).SharesNameWith);   // the only place of the name
         var flagged = Assert.Single(_logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("Farnham"));
         Assert.Contains("4 other places", flagged.Message);
-        Assert.All(_logs.Starting("Places:"), summary => Assert.Equal(1, (int)summary["ToReview"]!));
+        Assert.Contains("Village in Dorset", flagged.Message);
+        Assert.All(_logs.Starting("Places:"), summary => Assert.Equal((1, "Farnham"), ((int)summary["ToReview"]!, (string)summary["Review"]!)));
 
         // Reviewed: a confirming correction row, with its reason and evidence, takes it off the list.
         var reviewed = Reference("v2", "Farnham,51.2148,-0.7990,\"Farnham, Surrey\",Advert says Farnham Surrey");

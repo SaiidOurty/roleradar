@@ -95,8 +95,8 @@ public sealed class PlaceLocationService(
             {
                 if (match.Point != before?.Point) changed++;
                 if (match.NeedsReview && before?.NeedsReview != true)
-                    log.LogWarning("Place {Name}: chose the town, but {Others} other places share the name; confirm it, or name the right one, in the corrections file",
-                        name, match.SharesNameWith);
+                    log.LogWarning("Place {Name}: chose the town, but {Others} other places share the name ({Alternatives}); confirm it, or name the right one, in the corrections file",
+                        name, match.SharesNameWith, string.Join("; ", match.Alternatives));
                 record.Name = name;
                 record.Latitude = match.Point?.Latitude;
                 record.Longitude = match.Point?.Longitude;
@@ -128,8 +128,9 @@ public sealed class PlaceLocationService(
         var unlocated = results.Where(r => !r.Match.Located)
             .GroupBy(r => r.Outcome).OrderByDescending(g => g.Count())
             .Select(g => $"{g.Key} {g.Count()} ({string.Join(", ", g.Take(3).Select(r => r.Name))})");
-        log.LogInformation("Places: {Located} of {Names} place names located ({ToReview} towns sharing their name to review); checked {Checked}, {Left} left for next poll; unlocated: {Unlocated}",
-            results.Count(r => r.Match.Located), names.Count, results.Count(r => r.Match.NeedsReview), checkedNow, leftDue,
-            string.Join("; ", unlocated) is { Length: > 0 } u ? u : "none");
+        var toReview = results.Where(r => r.Match.NeedsReview).Select(r => r.Name).Order().ToList();
+        log.LogInformation("Places: {Located} of {Names} place names located; checked {Checked}, {Left} left for next poll; unlocated: {Unlocated}; {ToReview} towns sharing their name to review: {Review}",
+            results.Count(r => r.Match.Located), names.Count, checkedNow, leftDue,
+            string.Join("; ", unlocated) is { Length: > 0 } u ? u : "none", toReview.Count, toReview.Count > 0 ? string.Join(", ", toReview) : "none");
     }
 }

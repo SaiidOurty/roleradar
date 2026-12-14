@@ -95,6 +95,7 @@ public sealed class PlaceLocatorTests
         var farnham = Locate("Farnham");
 
         Assert.Equal((PlaceOutcome.Town, 4), (farnham.Outcome, farnham.SharesNameWith));
+        Assert.Contains("Village in Dorset", farnham.Alternatives);
         Assert.Equal(0, Locate("Cambridge").SharesNameWith);   // a council district: the ONS list confirms it
         Assert.Equal(0, Locate("Chester Le Street").SharesNameWith);   // the only place of the name
         Assert.Equal(0, Locate("Farnham", new PlaceCorrection("Farnham", new(51.21, -0.8), "Farnham, Surrey", "evidence")).SharesNameWith);

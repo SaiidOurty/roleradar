@@ -43,6 +43,9 @@ public sealed record PlaceMatch(PlaceOutcome Outcome, GeoPoint? Point)
     /// </summary>
     public int SharesNameWith { get; init; }
 
+    /// <summary>The places sharing the name, described for the reviewer ("Village in Dorset"). Only set as the match is made.</summary>
+    public IReadOnlyList<string> Alternatives { get; init; } = [];
+
     /// <summary>A town chosen although other places share its name: still placed, but listed for a person to check.</summary>
     public bool NeedsReview => Outcome == PlaceOutcome.Town && SharesNameWith > 0;
 
@@ -132,8 +135,11 @@ public static partial class PlaceLocator
         var best = towns.Min(c => TownRanks[c.Type]);
         var top = towns.Where(c => TownRanks[c.Type] == best).ToList();
         if (top.Count != 1) return PlaceMatch.Unlocated(PlaceOutcome.Ambiguous);
-        var namedSo = candidates.Count(c => Key(c.Name) == key || (c.OtherName is { } other && Key(other) == key));
-        return PlaceMatch.Town(top[0].Point) with { SharesNameWith = namedSo - 1 };
+        var others = candidates
+            .Where(c => c != top[0] && (Key(c.Name) == key || (c.OtherName is { } other && Key(other) == key)))
+            .Select(c => (c.County ?? c.District) is { } area ? $"{c.Type} in {area}" : c.Type)
+            .ToList();
+        return PlaceMatch.Town(top[0].Point) with { SharesNameWith = others.Count, Alternatives = others };
     }
 
     /// <summary>
