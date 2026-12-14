@@ -22,4 +22,10 @@ public sealed class RoleRadarOptions
     /// fall back to the request's own address, which a client controls through the Host header.
     /// </summary>
     public string? PublicUrl { get; set; }
+
+    /// <summary>
+    /// How many calls to postcodes.io visitors' place lookups may make per minute, across the app. Answers found
+    /// locally don't count. Past it, a lookup says "busy, try again" and roles are shown without distances.
+    /// </summary>
+    public int VisitorLookupsPerMinute { get; set; } = 30;
 }

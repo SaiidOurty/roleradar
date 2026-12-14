@@ -1,5 +1,5 @@
 {
- "_source": "postcodes.io /places?limit=100&q=<name>, recorded 2026-12-13, trimmed to the fields Role Radar reads. Contains OS data (OS Open Names) (c) Crown copyright and database right, Open Government Licence v3.0.",
+ "_source": "postcodes.io /places?limit=100&q=<name>, recorded 2026-12-13 (Richmond 2026-12-14), trimmed to the fields Role Radar reads. Contains OS data (OS Open Names) (c) Crown copyright and database right, Open Government Licence v3.0.",
  "responses": {
   "Cambridge": {
    "status": 200,
@@ -2593,6 +2593,99 @@
   "Switzerland": {
    "status": 200,
    "result": []
+  },
+  "Richmond": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Richmond",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 54.40410497079422,
+     "longitude": -1.7372839530192437
+    },
+    {
+     "name_1": "Richmond",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Sheffield",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.36430863258904,
+     "longitude": -1.4026271881159722
+    },
+    {
+     "name_1": "Richmond Hill",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Doncaster",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.522539043705386,
+     "longitude": -1.1620252592827138
+    },
+    {
+     "name_1": "Richmond Hill",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Norwich",
+     "county_unitary": "Norfolk",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.621039687374356,
+     "longitude": 1.3012163268906436
+    },
+    {
+     "name_1": "Richmond Park",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Rotherham",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.42898378746936,
+     "longitude": -1.3993282068605322
+    },
+    {
+     "name_1": "Richmond Hill",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Leeds",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.7933419772789,
+     "longitude": -1.5157616210476974
+    },
+    {
+     "name_1": "Richmond's Green",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "Uttlesford",
+     "county_unitary": "Essex",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 51.93638269091596,
+     "longitude": 0.35984776328722823
+    },
+    {
+     "name_1": "Richmond upon Thames",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": "Richmond upon Thames",
+     "county_unitary": "Greater London",
+     "region": "London",
+     "country": "England",
+     "latitude": 51.459594651444604,
+     "longitude": -0.30637969483974087
+    }
+   ]
   }
  }
 }
