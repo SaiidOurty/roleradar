@@ -18,17 +18,21 @@ public sealed class PlaceLocationRecord
     public double? Longitude { get; set; }
     public PlaceOutcome Outcome { get; set; }
 
+    /// <summary>For a town matched by name: how many other places share that name (see <see cref="PlaceMatch.SharesNameWith"/>).</summary>
+    public int SharesNameWith { get; set; }
+
     /// <summary>The <see cref="PlaceReferenceData.Version"/> the result was decided under.</summary>
     public string Version { get; set; } = "";
     public DateTimeOffset CheckedAt { get; set; }
 
-    public PlaceMatch Match => new(Outcome, Latitude is { } lat && Longitude is { } lon ? new GeoPoint(lat, lon) : null);
+    public PlaceMatch Match => new(Outcome, Latitude is { } lat && Longitude is { } lon ? new GeoPoint(lat, lon) : null) { SharesNameWith = SharesNameWith };
 }
 
 /// <summary>
 /// Gives the place names in stored adverts coordinates, once each (see <see cref="PlaceLocator"/>). Located names are
 /// only looked at again when the rules or reference files change; unlocated ones are retried weekly, since the place
-/// data can change. Stored coordinates are never replaced by an ambiguous, unfound or weaker result.
+/// data can change. Stored coordinates are never replaced by an ambiguous, unfound or weaker result. A town chosen while
+/// other places share its name is logged once, and counted in each poll's summary, until a correction row confirms it.
 /// </summary>
 public sealed class PlaceLocationService(
     RoleRadarDbContext db,
@@ -90,10 +94,14 @@ public sealed class PlaceLocationService(
             if (match.Replaces(before))
             {
                 if (match.Point != before?.Point) changed++;
+                if (match.NeedsReview && before?.NeedsReview != true)
+                    log.LogWarning("Place {Name}: chose the town, but {Others} other places share the name; confirm it, or name the right one, in the corrections file",
+                        name, match.SharesNameWith);
                 record.Name = name;
                 record.Latitude = match.Point?.Latitude;
                 record.Longitude = match.Point?.Longitude;
                 record.Outcome = match.Outcome;
+                record.SharesNameWith = match.SharesNameWith;
             }
             else
             {
@@ -120,7 +128,8 @@ public sealed class PlaceLocationService(
         var unlocated = results.Where(r => !r.Match.Located)
             .GroupBy(r => r.Outcome).OrderByDescending(g => g.Count())
             .Select(g => $"{g.Key} {g.Count()} ({string.Join(", ", g.Take(3).Select(r => r.Name))})");
-        log.LogInformation("Places: {Located} of {Names} place names located; checked {Checked}, {Left} left for next poll; unlocated: {Unlocated}",
-            results.Count(r => r.Match.Located), names.Count, checkedNow, leftDue, string.Join("; ", unlocated) is { Length: > 0 } u ? u : "none");
+        log.LogInformation("Places: {Located} of {Names} place names located ({ToReview} towns sharing their name to review); checked {Checked}, {Left} left for next poll; unlocated: {Unlocated}",
+            results.Count(r => r.Match.Located), names.Count, results.Count(r => r.Match.NeedsReview), checkedNow, leftDue,
+            string.Join("; ", unlocated) is { Length: > 0 } u ? u : "none");
     }
 }
