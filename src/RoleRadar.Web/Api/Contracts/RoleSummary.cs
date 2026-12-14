@@ -32,9 +32,11 @@ public sealed record RoleSummary(
     string WorkMode,
     int? OfficeDays,
     bool Contract,
-    string Ir35)
+    string Ir35,
+    DistanceDto? Distance = null)
 {
-    public static RoleSummary From(RoleView r)
+    /// <param name="distance">How far it is from the search's <c>near</c> place, when one was given.</param>
+    public static RoleSummary From(RoleView r, DistanceDto? distance = null)
     {
         var c = r.Cluster;
         var salary = c.DisclosedSalary is { } d ? new SalaryBand(d.Min, d.Max, false)
@@ -44,6 +46,6 @@ public sealed record RoleSummary(
             c.Posters, c.AgencyPosterCount, c.RepostCount, salary, c.FirstAdvertisedAt, c.LastSeenAt,
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor,
             r.Visa?.Wording.ToString(), r.Visa?.Pay.ToString(), c.Applications?.Total,
-            c.Arrangement.Mode.ToString(), c.Arrangement.OfficeDays, c.Arrangement.Contract, c.Arrangement.Ir35.ToString());
+            c.Arrangement.Mode.ToString(), c.Arrangement.OfficeDays, c.Arrangement.Contract, c.Arrangement.Ir35.ToString(), distance);
     }
 }

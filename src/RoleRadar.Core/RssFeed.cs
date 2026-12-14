@@ -8,7 +8,8 @@ public static class RssFeed
 {
     public const int MaxItems = 50;
 
-    public static XDocument Build(IEnumerable<RoleView> roles, Uri siteRoot, RoleQuery query, DateTimeOffset now)
+    /// <param name="pointOf">Where the roles' places are (<see cref="MarketSnapshot.PointOf"/>); needed only with a <c>near</c> place.</param>
+    public static XDocument Build(IEnumerable<RoleView> roles, Uri siteRoot, RoleQuery query, DateTimeOffset now, Func<string, GeoPoint?>? pointOf = null)
     {
         var self = new UriBuilder(new Uri(siteRoot, "feed.xml")) { Query = query.ToQueryString() }.Uri;
         var area = Categories.Find(query.Category)?.Name ?? "UK tech";
@@ -19,8 +20,9 @@ public static class RssFeed
         if (query.Contract is { } contract) title += contract ? ", contract" : ", permanent";
         if (query.Ir35 is { } status) title += status == Ir35.Outside ? " outside IR35" : " inside IR35";
         if (query.Verdict is { } verdict) title += ", " + verdict.Label().ToLowerInvariant();
+        if (query.Near is { } near) title += $", within {query.RadiusMiles} miles of {(near.IsPostcodeDistrict ? $"the {near.Label} area" : near.Label)}";
 
-        var items = query.Apply(roles)
+        var items = query.Apply(roles, pointOf)
             .OrderByDescending(r => r.Cluster.FirstAdvertisedAt)
             .Take(MaxItems)
             .Select(r =>
@@ -29,7 +31,10 @@ public static class RssFeed
                 var c = r.Cluster;
                 var salary = c.DisclosedSalary is { } d ? $"£{d.Min:N0}–£{d.Max:N0}"
                     : r.EstimatedSalary is { } e ? $"around £{e.P25:N0}–£{e.P75:N0} (estimated)" : "salary not stated";
-                var summary = $"{c.Location} · {salary} · {c.Listings.Count} advert(s) from {c.Posters.Count} advertiser(s) · " +
+                var where = query.Near is null ? c.Location
+                    : RoleQuery.IsRemote(r) ? $"{c.Location} · Remote"
+                    : query.DistanceTo(r, pointOf!) is { } d2 ? $"{d2.Place} · {d2.Text} away in a straight line" : $"{c.Location} · location not precise";
+                var summary = $"{where} · {salary} · {c.Listings.Count} advert(s) from {c.Posters.Count} advertiser(s) · " +
                               $"signal score {r.Signal.Score}/100";
                 return new XElement("item",
                     new XElement("title", $"{c.Title} ({r.Signal.Score})"),
