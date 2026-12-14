@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddSingleton<PostcodeCache>();
         services.AddHttpClient<PostcodeTowns>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddHttpClient<PlaceSearchClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddHttpClient<PostcodeDistrictClient>(c => c.Timeout = TimeSpan.FromSeconds(10));
         services.AddSingleton(_ => PlaceReferenceData.Load());   // read once from the embedded files
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<ReedJobSource>());
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<AdzunaJobSource>());
@@ -63,6 +64,10 @@ public static class DependencyInjection
         services.AddScoped<AdvertDetailService>();
         services.AddScoped<VisaSponsorService>();
         services.AddScoped<PlaceLocationService>();
+        services.AddSingleton(_ => PostcodeDistricts.Load());   // read once from the embedded file
+        services.AddSingleton<VisitorLookupCache>();             // shared by every visitor
+        services.AddSingleton<VisitorCallBudget>();
+        services.AddScoped<VisitorLocationService>();
         services.AddScoped<RoleEnricher>();
         services.AddScoped<SiteStatusService>();
         services.AddSingleton<SiteHealthService>();   // holds the reads in flight, shared by every request

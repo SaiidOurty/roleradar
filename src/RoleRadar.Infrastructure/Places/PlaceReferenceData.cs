@@ -56,7 +56,8 @@ public sealed class PlaceReferenceData
 
     private static IEnumerable<string> Lines(string text) => text.Split('\n');
 
-    private static string Resource(string file)
+    /// <summary>One of the files in Places/Data, embedded in this assembly.</summary>
+    internal static string Resource(string file)
     {
         var assembly = typeof(PlaceReferenceData).Assembly;
         var name = assembly.GetManifestResourceNames().Single(n => n.EndsWith("." + file, StringComparison.Ordinal));
