@@ -70,6 +70,7 @@ public static class DependencyInjection
         if (runIngestionWorker)
         {
             services.AddHostedService<IngestionWorker>();
+            // Deliberately tied to runIngestionWorker: tests that turn off background work must not get a rebuild they didn't start.
             services.AddHostedService<SnapshotWarmUp>();   // the first snapshot without waiting for a poll or a visitor
         }
         return services;
