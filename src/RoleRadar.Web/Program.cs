@@ -51,6 +51,9 @@ if (!builder.Environment.IsDevelopment() &&
     builder.Configuration.GetConnectionString("RoleRadar")?.Contains("Password=roleradar-local", StringComparison.OrdinalIgnoreCase) == true)
     throw new InvalidOperationException("The database is using the local default password. Set SERVICE_PASSWORD_POSTGRES.");
 
+// No analysis and its last rebuild just failed: 503 with Retry-After instead of a generic error (#54).
+builder.Services.AddExceptionHandler<SnapshotUnavailableHandler>();
+
 var app = builder.Build();
 
 await app.Services.InitialiseRoleRadarAsync();
@@ -59,7 +62,12 @@ app.UseForwardedHeaders();
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseExceptionHandler(new ExceptionHandlerOptions
+    {
+        ExceptionHandlingPath = "/Error",
+        CreateScopeForErrors = true,
+        StatusCodeSelector = SnapshotUnavailableHandler.StatusFor,
+    });
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
