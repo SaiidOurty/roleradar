@@ -72,6 +72,30 @@ public sealed class NearbyRolesEndpointTests : IAsyncLifetime
         Assert.Contains("feed.xml?near=PE1&amp;radius=5", feed.ToString());   // the self link carries the district only
     }
 
+    [Fact]
+    public async Task The_role_list_takes_a_place_from_a_link_and_shows_distances()
+    {
+        var page = WebUtility.HtmlDecode(await _app.Http.GetStringAsync("/?near=PE1"));
+
+        Assert.Contains("Using the PE1 area", page);
+        Assert.Contains("straight-line distances", page);
+        Assert.Matches(@"(about \d+ miles?|under 1 mile) · Peterborough", page);
+        Assert.Contains("<option value=\"nearest\"", page);
+        Assert.Matches(@"\d+ roles? without a precise location", page);
+        Assert.Matches(@"feed\.xml\?[^""]*near=PE1&radius=25", page);   // the RSS link for this search
+    }
+
+    [Fact]
+    public async Task A_link_with_a_full_postcode_is_replaced_by_its_districts()
+    {
+        using var response = await _app.Http.GetAsync("/?near=PE1%201AA");
+        var page = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal("?near=PE1", response.RequestMessage!.RequestUri!.Query);   // redirected
+        Assert.Contains("Using the PE1 area", page);
+        Assert.DoesNotContain("1AA", page);
+    }
+
     [Theory]
     [InlineData("/api/roles?near=PE1%201AA", HttpStatusCode.BadRequest, "send PE1, not a full postcode")]
     [InlineData("/feed.xml?near=PE1%201AA", HttpStatusCode.BadRequest, "send PE1, not a full postcode")]

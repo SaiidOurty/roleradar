@@ -4,6 +4,8 @@ using RoleRadar.Core;
 using RoleRadar.Web;
 using RoleRadar.Web.Components.Shared;
 
+using static RoleRadar.Tests.TestData;
+
 namespace RoleRadar.Tests;
 
 /// <summary>Display formatting and API parameter parsing in the web project.</summary>
@@ -84,6 +86,18 @@ public class WebTests
 
         Assert.Null(query);
         Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsAssignableFrom<IStatusCodeHttpResult>(error).StatusCode);
+    }
+
+    [Fact]
+    public void A_card_says_how_far_a_role_is_or_why_it_cant()
+    {
+        var office = Role(Listing(location: "Cambridge"), Listing(location: "Ely"));
+        var remote = Role(Listing(location: "Remote"));
+
+        Assert.Equal("about 12 miles · Ely", UiFormat.PlacesFrom(office, new RoleDistance("Ely", 12.3)));
+        Assert.Equal("under 1 mile · Cambridge", UiFormat.PlacesFrom(office, new RoleDistance("Cambridge", 0.2)));
+        Assert.Equal("Cambridge +1 · location not precise", UiFormat.PlacesFrom(office, null));
+        Assert.Equal("Remote", UiFormat.PlacesFrom(remote, new RoleDistance("Leeds", 3)));
     }
 
     [Fact]

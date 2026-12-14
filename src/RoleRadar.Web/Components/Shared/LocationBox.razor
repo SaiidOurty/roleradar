@@ -1,0 +1,83 @@
+@* Where the visitor is: a town, city or postcode in, a place to measure distances from out. Shows what was used ("Using the CB2 area"), never what was typed. *@
+@using RoleRadar.Infrastructure.Places
+@inject VisitorLocationService Places
+@inject NavigationManager Nav
+
+<div class="location-box">
+    @if (Location is null)
+    {
+        <form class="location-form" @onsubmit="SubmitAsync">
+            <label class="visually-hidden" for="near">Town, city or postcode</label>
+            <input id="near" type="text" autocomplete="off" maxlength="@VisitorPlaceInput.MaxLength" placeholder="Near: town, city or postcode" @bind="_text" />
+            <button type="submit" class="btn btn--ghost btn--small" disabled="@_busy"><Icon Name="pin" Size="16" />Find roles near</button>
+        </form>
+    }
+    else
+    {
+        <p class="location-used">
+            <Icon Name="pin" Size="16" />
+            <span>@Location.Description <span class="muted">· straight-line distances</span></span>
+            <button type="button" class="link-button" @onclick="ClearAsync">Change</button>
+        </p>
+    }
+    @if (_message is not null)
+    {
+        <p class="location-message" role="status">@_message</p>
+    }
+    @if (_choices.Count > 0)
+    {
+        <div class="chips" role="group" aria-label="Which place do you mean?">
+            @foreach (var choice in _choices)
+            {
+                <button type="button" class="chip chip--choice" @onclick="() => UseAsync(choice)">@choice</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public VisitorLocation? Location { get; set; }
+    [Parameter] public EventCallback<VisitorLocation?> LocationChanged { get; set; }
+
+    /// <summary>The <c>near</c> value from the page's address: a label from a link, used once.</summary>
+    [Parameter] public string? FromLink { get; set; }
+
+    private string _text = "";
+    private string? _message;
+    private IReadOnlyList<string> _choices = [];
+    private bool _busy;
+    private string? _linkRead;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.IsNullOrWhiteSpace(FromLink) || FromLink == _linkRead) return;
+        _linkRead = FromLink;
+        // Links carry districts only: an address with a full postcode is replaced by its district's, so the rest of
+        // the postcode leaves the address bar and is never written into the page.
+        if (VisitorPlaceInput.Parse(FromLink).Input is { WasFullPostcode: true, District: { } district })
+            Nav.NavigateTo(Nav.GetUriWithQueryParameter("near", district), replace: true);
+        else
+            await UseAsync(FromLink);
+    }
+
+    private Task SubmitAsync() => UseAsync(_text);
+
+    private async Task UseAsync(string text)
+    {
+        _busy = true;
+        var lookup = await Places.ResolveAsync(text);
+        _busy = false;
+        // What was typed stays in the box to correct, unless it was a full postcode, which is never shown back.
+        if (lookup.Found || lookup.WasFullPostcode) _text = "";
+        _message = lookup.Found ? (lookup.WasFullPostcode ? "Only the postcode district was used; the rest of your postcode isn't kept." : null) : lookup.Message;
+        _choices = lookup.Choices;
+        if (lookup.Location is { } location) await LocationChanged.InvokeAsync(location);
+    }
+
+    private async Task ClearAsync()
+    {
+        _message = null;
+        _choices = [];
+        await LocationChanged.InvokeAsync(null);
+    }
+}
