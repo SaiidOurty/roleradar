@@ -8,6 +8,9 @@ namespace RoleRadar.Infrastructure.Places;
 /// <summary>A place name's stored location: coordinates, or the reason it has none, and the rules version that decided it.</summary>
 public sealed class PlaceLocationRecord
 {
+    /// <summary>The Key column's length. A name's key can be longer than the name ("&amp;" becomes " and ").</summary>
+    public const int MaxKeyLength = 200;
+
     /// <summary>The name in one form (<see cref="PlaceLocator.Key"/>), so "St. Albans" and "St Albans" share a row.</summary>
     public string Key { get; set; } = "";
     public string Name { get; set; } = "";
@@ -47,6 +50,13 @@ public sealed class PlaceLocationService(
             .Select(UkPlace.Name).OfType<string>()
             .DistinctBy(PlaceLocator.Key).Where(n => PlaceLocator.Key(n).Length > 0)
             .ToList();
+        // A key too long for its column would fail every save, and stop the names after it from ever being stored.
+        var tooLong = names.Where(n => PlaceLocator.Key(n).Length > PlaceLocationRecord.MaxKeyLength).ToList();
+        if (tooLong.Count > 0)
+        {
+            log.LogWarning("Skipped {Count} place names too long to store, such as {Example}", tooLong.Count, tooLong[0]);
+            names = names.Except(tooLong).ToList();
+        }
         var stored = await db.PlaceLocations.ToDictionaryAsync(p => p.Key, ct);
         var due = names.Where(n => IsDue(stored.GetValueOrDefault(PlaceLocator.Key(n)), now)).ToList();
 
