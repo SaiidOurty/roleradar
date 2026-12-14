@@ -60,7 +60,7 @@ public partial class PostcodeDistrictsTests
     public void The_about_page_gives_the_same_credits_as_the_file()
     {
         var about = File.ReadAllText(Path.Combine(RepoRoot(), "src", "RoleRadar.Web", "Components", "Pages", "About.razor"));
-        var credits = Regex.Matches(string.Join(" ", Header), @"Contains [^.]+.").Select(m => m.Value).ToList();
+        var credits = Regex.Matches(string.Join(" ", Header), @"Contains [^.]+\.").Select(m => m.Value).ToList();
 
         Assert.Equal(3, credits.Count);
         Assert.All(credits, credit => Assert.Contains(credit, about));
