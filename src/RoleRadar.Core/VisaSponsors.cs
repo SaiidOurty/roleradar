@@ -1,4 +1,3 @@
-
 namespace RoleRadar.Core;
 
 /// <summary>One organisation on the Home Office register of licensed sponsors (workers).</summary>
