@@ -93,7 +93,10 @@ public sealed class NearbyRolesEndpointTests : IAsyncLifetime
 
         Assert.Equal("?near=PE1", response.RequestMessage!.RequestUri!.Query);   // redirected
         Assert.Contains("Using the PE1 area", page);
-        Assert.DoesNotContain("1AA", page);
+        // The postcode in any form it could be written; not just "1AA", which a random token in the page can contain.
+        var decoded = WebUtility.HtmlDecode(page);
+        foreach (var form in new[] { "PE1 1AA", "PE11AA", "PE1%201AA", "PE1+1AA" })
+            Assert.DoesNotContain(form, decoded, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
