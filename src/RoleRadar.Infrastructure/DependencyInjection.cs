@@ -67,7 +67,11 @@ public static class DependencyInjection
         services.AddScoped<SiteStatusService>();
         services.AddSingleton<SiteHealthService>();   // holds the reads in flight, shared by every request
         services.AddSingleton<MarketSnapshotService>();
-        if (runIngestionWorker) services.AddHostedService<IngestionWorker>();
+        if (runIngestionWorker)
+        {
+            services.AddHostedService<IngestionWorker>();
+            services.AddHostedService<SnapshotWarmUp>();   // the first snapshot without waiting for a poll or a visitor
+        }
         return services;
     }
 
