@@ -22,6 +22,7 @@ public sealed class PostgresIntegrationTests : IDisposable
     private const string BeforeOutcome = "20261212000000_ClearZeroApplicationCounts";
     private const string Outcome = "20261212120000_AddIngestionRunOutcome";
     private const string PlaceLocations = "20261213120000_AddPlaceLocations";
+    private const string SharedNameCount = "20261214120000_AddPlaceSharedNameCount";
 
     private readonly string? _database = Postgres.Available ? Postgres.CreateDatabase() : null;
 
@@ -33,7 +34,7 @@ public sealed class PostgresIntegrationTests : IDisposable
         await db.Database.MigrateAsync();
 
         Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(PlaceLocations, (await db.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.Equal(SharedNameCount, (await db.Database.GetAppliedMigrationsAsync()).Last());
         Assert.False(db.Database.HasPendingModelChanges());
         await db.Database.MigrateAsync();   // a second start finds nothing to do
     }
@@ -104,6 +105,27 @@ public sealed class PostgresIntegrationTests : IDisposable
         Assert.Equal(["Cambridge"], await Rows(db, "SELECT \"Location\" FROM listings"));
         await migrator.MigrateAsync();
         Assert.Empty(await Rows(db, "SELECT \"Key\" FROM place_locations"));
+    }
+
+    [PostgresFact]
+    public async Task The_shared_name_count_is_added_as_0_to_stored_places_and_removed_again_without_touching_them()
+    {
+        await using var db = Context();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(PlaceLocations);
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO place_locations ("Key", "Name", "Latitude", "Longitude", "Outcome", "Version", "CheckedAt")
+            VALUES ('farnham', 'Farnham', 51.21, -0.8, 'Town', '1.abc', now())
+            """);
+
+        await migrator.MigrateAsync();
+        Assert.Equal(["farnham 0 Town"], await Rows(db, "SELECT \"Key\" || ' ' || \"SharesNameWith\" || ' ' || \"Outcome\" FROM place_locations"));
+
+        // Rolling back drops only the column: the stored place stays, and migrating forward again works.
+        await migrator.MigrateAsync(PlaceLocations);
+        Assert.Empty(await Rows(db, "SELECT column_name::text FROM information_schema.columns WHERE table_name = 'place_locations' AND column_name = 'SharesNameWith'"));
+        Assert.Equal(["farnham 51.21"], await Rows(db, "SELECT \"Key\" || ' ' || \"Latitude\" FROM place_locations"));
+        await migrator.MigrateAsync();
     }
 
     [PostgresFact]

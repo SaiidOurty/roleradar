@@ -37,6 +37,18 @@ public sealed record PlaceMatch(PlaceOutcome Outcome, GeoPoint? Point)
 {
     public bool Located => Point is not null;
 
+    /// <summary>
+    /// For a town chosen by name alone (not confirmed by a council district or a person): how many other places share
+    /// its exact name. Above 0, a person should check the adverts mean that town (see <see cref="NeedsReview"/>).
+    /// </summary>
+    public int SharesNameWith { get; init; }
+
+    /// <summary>The places sharing the name, described for the reviewer ("Village in Dorset"). Only set as the match is made.</summary>
+    public IReadOnlyList<string> Alternatives { get; init; } = [];
+
+    /// <summary>A town chosen although other places share its name: still placed, but listed for a person to check.</summary>
+    public bool NeedsReview => Outcome == PlaceOutcome.Town && SharesNameWith > 0;
+
     /// <summary>A person's decision (see <see cref="PlaceCorrection"/>), not the rules'.</summary>
     public bool Reviewed => Outcome is PlaceOutcome.Corrected or PlaceOutcome.ReviewedNoPlace;
 
@@ -74,13 +86,15 @@ public sealed record PlaceMatch(PlaceOutcome Outcome, GeoPoint? Point)
 /// unless the district is too large (over <see cref="MaxDistrictAreaKm2"/>) for its centre to mean anything.</item>
 /// <item>A county, region or country is too broad.</item>
 /// <item>Otherwise the one city or town of exactly that name. Two of them are ambiguous; only villages, suburbs or
-/// hamlets of that name need a person to review them; no exact match is not found.</item>
+/// hamlets of that name need a person to review them; no exact match is not found. When other places share the
+/// chosen town's name, it is still placed, and <see cref="PlaceMatch.SharesNameWith"/> lists it for review.</item>
 /// </list>
 /// </summary>
 public static partial class PlaceLocator
 {
     /// <summary>Bump when these rules change, so stored results are checked again under the new ones.</summary>
-    public const int RulesVersion = 1;
+    /// <remarks>2: town matches record how many other places share their name (#42).</remarks>
+    public const int RulesVersion = 2;
 
     /// <summary>A district larger than this (km²) has a centre too far from most of it to place a job by.</summary>
     public const double MaxDistrictAreaKm2 = 1500;
@@ -120,7 +134,12 @@ public static partial class PlaceLocator
         }
         var best = towns.Min(c => TownRanks[c.Type]);
         var top = towns.Where(c => TownRanks[c.Type] == best).ToList();
-        return top.Count == 1 ? PlaceMatch.Town(top[0].Point) : PlaceMatch.Unlocated(PlaceOutcome.Ambiguous);
+        if (top.Count != 1) return PlaceMatch.Unlocated(PlaceOutcome.Ambiguous);
+        var others = candidates
+            .Where(c => c != top[0] && (Key(c.Name) == key || (c.OtherName is { } other && Key(other) == key)))
+            .Select(c => (c.County ?? c.District) is { } area ? $"{c.Type} in {area}" : c.Type)
+            .ToList();
+        return PlaceMatch.Town(top[0].Point) with { SharesNameWith = others.Count, Alternatives = others };
     }
 
     /// <summary>

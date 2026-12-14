@@ -88,6 +88,21 @@ public sealed class PlaceLocatorTests
     }
 
     [Fact]
+    public void A_town_chosen_while_other_places_share_its_name_says_how_many_so_a_person_can_review_it()
+    {
+        // Farnham, Surrey is the only town of the name, but villages in Dorset, Suffolk, Essex and North Yorkshire share it:
+        // the town is still chosen (no change to which names get coordinates), and the four others are counted.
+        var farnham = Locate("Farnham");
+
+        Assert.Equal((PlaceOutcome.Town, 4), (farnham.Outcome, farnham.SharesNameWith));
+        Assert.Contains("Village in Dorset", farnham.Alternatives);
+        Assert.Equal(0, Locate("Cambridge").SharesNameWith);   // a council district: the ONS list confirms it
+        Assert.Equal(0, Locate("Chester Le Street").SharesNameWith);   // the only place of the name
+        Assert.Equal(0, Locate("Farnham", new PlaceCorrection("Farnham", new(51.21, -0.8), "Farnham, Surrey", "evidence")).SharesNameWith);
+        Assert.Equal(0, Locate("Royston").SharesNameWith);   // ambiguous: no coordinates, nothing to review here
+    }
+
+    [Fact]
     public void Two_towns_of_the_same_name_are_ambiguous_and_get_no_coordinates()
     {
         // Royston, Hertfordshire and Royston, Barnsley are both towns.

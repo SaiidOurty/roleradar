@@ -24,9 +24,9 @@ public sealed class PlaceLocationServiceTests : IDisposable
         JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "postcodes-io-places.json"))).RootElement.GetProperty("responses");
 
     // A small slice of the real files, so tests can make a second version of them.
-    private static PlaceReferenceData Reference(string hash = "v1") => new(
+    private static PlaceReferenceData Reference(string hash = "v1", params string[] corrections) => new(
         ["code,name,latitude,longitude,area_km2", "E07000207,Elmbridge,51.3610,-0.3944,95.5", "E06000065,North Yorkshire,54.0937,-1.5503,8051.1"],
-        ["name,latitude,longitude,reason,evidence", "Royston,,,Can't tell which Royston,Advert says only Royston"],
+        ["name,latitude,longitude,reason,evidence", "Royston,,,Can't tell which Royston,Advert says only Royston", .. corrections],
         hash);
 
     /// <summary>Answers place searches from the recordings; a name not recorded has no matches.</summary>
@@ -184,6 +184,30 @@ public sealed class PlaceLocationServiceTests : IDisposable
         Assert.Equal((2, 4), ((int)summary["Located"]!, (int)summary["Names"]!));
         Assert.Contains("TooBroad 1 (Gloucestershire)", (string)summary["Unlocated"]!);
         Assert.Contains("DistrictTooLarge 1 (North Yorkshire)", (string)summary["Unlocated"]!);
+    }
+
+    [Fact]
+    public async Task A_town_sharing_its_name_is_listed_for_review_until_a_person_confirms_it()
+    {
+        await AdvertisedIn("Farnham", "Chester-le-Street");
+
+        await Service(new FakePlaces()).RunAsync();
+        await Service(new FakePlaces()).RunAsync();                  // nothing due
+        await Service(new FakePlaces(), Reference("v1b")).RunAsync();   // every name re-checked: still flagged, not warned again
+
+        Assert.Equal(4, (await Stored("Farnham")).SharesNameWith);
+        Assert.Equal(0, (await Stored("Chester Le Street")).SharesNameWith);   // the only place of the name
+        var flagged = Assert.Single(_logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("Farnham"));
+        Assert.Contains("4 other places", flagged.Message);
+        Assert.Contains("Village in Dorset", flagged.Message);
+        Assert.All(_logs.Starting("Places:"), summary => Assert.Equal((1, "Farnham"), ((int)summary["ToReview"]!, (string)summary["Review"]!)));
+
+        // Reviewed: a confirming correction row, with its reason and evidence, takes it off the list.
+        var reviewed = Reference("v2", "Farnham,51.2148,-0.7990,\"Farnham, Surrey\",Advert says Farnham Surrey");
+        await Service(new FakePlaces(), reviewed).RunAsync();
+
+        Assert.Equal((PlaceOutcome.Corrected, 0), ((await Stored("Farnham")).Outcome, (await Stored("Farnham")).SharesNameWith));
+        Assert.Equal(0, (int)_logs.Starting("Places:")[^1]["ToReview"]!);
     }
 
     public void Dispose() => _store.Dispose();
