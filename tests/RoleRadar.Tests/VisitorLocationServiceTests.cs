@@ -44,6 +44,19 @@ public sealed class VisitorLocationServiceTests : IDisposable
     private IServiceScopeFactory Scopes() =>
         new ServiceCollection().AddScoped(_ => _store.NewContext()).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
 
+    /// <summary>
+    /// A recorded name that only a search can answer: no correction row and not a council district. Farnham was this
+    /// until #60 confirmed it with a correction (#65).
+    /// </summary>
+    private const string Searched = "Chester Le Street";
+
+    [Fact]
+    public void The_name_these_tests_search_for_has_no_local_answer()
+    {
+        Assert.True(Reference.CorrectionFor(Searched) is null, $"{Searched} now has a correction row: pick another recorded name that needs a search.");
+        Assert.Null(Reference.DistrictFor(Searched));
+    }
+
     private Task<VisitorLookup> Resolve(string text) => Service().ResolveAsync(text);
 
     [Theory]
@@ -193,11 +206,11 @@ public sealed class VisitorLocationServiceTests : IDisposable
     public async Task Successful_lookups_are_kept_and_failures_are_not()
     {
         _http.Fail = true;
-        Assert.Equal(VisitorLookupStatus.Unavailable, (await Resolve("Farnham")).Status);
+        Assert.Equal(VisitorLookupStatus.Unavailable, (await Resolve(Searched)).Status);
         _http.Fail = false;
 
-        Assert.True((await Resolve("Farnham")).Found);
-        Assert.True((await Resolve("farnham")).Found);
+        Assert.True((await Resolve(Searched)).Found);
+        Assert.True((await Resolve(Searched.ToLowerInvariant())).Found);
         Assert.Equal(2, _http.Requests.Count);   // the failure, then one search: the third answer came from the cache
         Assert.Equal(1, _cache.Count);
     }
@@ -215,7 +228,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
     public async Task Past_the_call_limit_a_visitor_is_asked_to_try_again_but_local_answers_still_work()
     {
         _options.VisitorLookupsPerMinute = 2;
-        Assert.True((await Resolve("Farnham")).Found);
+        Assert.True((await Resolve(Searched)).Found);
         Assert.True((await Resolve("Richmond")).Found);
 
         var busy = await Resolve("Royston");
@@ -223,7 +236,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
         Assert.Contains("busy", busy.Message);
         Assert.True((await Resolve("CB2 1TN")).Found);     // the shipped file
         Assert.True((await Resolve("Hull")).Found);        // a correction
-        Assert.True((await Resolve("Farnham")).Found);     // the cache
+        Assert.True((await Resolve(Searched)).Found);     // the cache
         Assert.Equal("Elmbridge", (await Resolve("Elmbridge")).Location!.Label);   // a district's centre, from the file
         Assert.Equal(2, _http.Requests.Count);
 
