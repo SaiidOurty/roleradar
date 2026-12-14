@@ -151,13 +151,17 @@ public class RetryHandlerTests
     [Fact]
     public async Task Shutting_down_during_a_wait_stops_at_once()
     {
+        // On a clock that never moves, the 20 s wait can only end by cancellation: shutting down is the one way out.
+        // (Timed with a stopwatch instead, this was flaky when the machine was busy: the cancel itself ran late.)
         var board = new Board(RetryAfter(new RetryConditionHeaderValue(TimeSpan.FromSeconds(20))), Status(HttpStatusCode.OK));
-        using var shutdown = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
-        var clock = Stopwatch.StartNew();
+        var clock = new FrozenClock();
+        using var shutdown = new CancellationTokenSource();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Client(board).SendAsync(Get(), shutdown.Token));
+        var sending = Client(board, clock: clock).SendAsync(Get(), shutdown.Token);
+        await clock.Waiting.WaitAsync(TestLimit);
+        await shutdown.CancelAsync();
 
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(3), $"took {clock.ElapsedMilliseconds} ms");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sending.WaitAsync(TestLimit));
         Assert.Equal(1, board.Calls);
     }
 
@@ -176,10 +180,12 @@ public class RetryHandlerTests
     [Fact]
     public async Task The_clients_overall_timeout_ends_the_retries()
     {
-        // Each attempt may take 150 ms, but the whole call only 250 ms: the second attempt is cut off and no third starts.
-        var board = new Board(Hang, Hang, Hang);
-        var http = Client(board, attemptTimeout: TimeSpan.FromMilliseconds(150));
-        http.Timeout = TimeSpan.FromMilliseconds(250);
+        // The first attempt fails at once and the second hangs. Each attempt may take 5 s but the whole call only 1 s, so
+        // only the client's overall timeout can end the second attempt, and no third starts. (Racing a 150 ms attempt
+        // limit against a 250 ms overall one was flaky when the machine was busy.)
+        var board = new Board(Status(HttpStatusCode.ServiceUnavailable), Hang, Status(HttpStatusCode.OK));
+        var http = Client(board, attemptTimeout: TimeSpan.FromSeconds(5));
+        http.Timeout = TimeSpan.FromSeconds(1);
 
         var thrown = await Assert.ThrowsAsync<TaskCanceledException>(() => http.SendAsync(Get()));
 
@@ -191,6 +197,30 @@ public class RetryHandlerTests
         new(new RetryHandler(baseDelay: TimeSpan.FromMilliseconds(1), attemptTimeout: attemptTimeout ?? TimeSpan.FromSeconds(5), clock: clock) { InnerHandler = board });
 
     private static HttpRequestMessage Get() => new(HttpMethod.Get, Url);
+
+    /// <summary>How long a test waits for something that should happen at once, so a bug fails it rather than hanging it.</summary>
+    private static readonly TimeSpan TestLimit = TimeSpan.FromSeconds(15);
+
+    /// <summary>A clock that never moves: a wait on it ends only by cancellation. <see cref="Waiting"/> completes when one starts.</summary>
+    private sealed class FrozenClock : TimeProvider
+    {
+        private readonly TaskCompletionSource _waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Waiting => _waiting.Task;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            _waiting.TrySetResult();
+            return new NeverFires();
+        }
+
+        private sealed class NeverFires : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => default;
+        }
+    }
 
     private static Func<HttpRequestMessage, HttpResponseMessage> Status(HttpStatusCode status) => _ => new HttpResponseMessage(status);
 
