@@ -1,18 +1,34 @@
 ﻿@page "/Error"
 @using System.Diagnostics
+@using Microsoft.AspNetCore.Diagnostics
+@using RoleRadar.Infrastructure.Ingestion
 
-<PageTitle>Something went wrong · Role Radar</PageTitle>
+@if (Unavailable)
+{
+    <PageTitle>Temporarily unavailable · Role Radar</PageTitle>
 
-<PageHero Title="Something went wrong" Pose="PingPose.Oops" Tint="peach"
-          Lead="Ping tripped over that request. Try again in a moment; the roles are still here.">
-    <div class="actions">
-        <a class="btn" href="/">Back to the roles</a>
-    </div>
-    @if (ShowRequestId)
-    {
-        <p class="small after-lead">Reference: <code>@RequestId</code></p>
-    }
-</PageHero>
+    <PageHero Title="Temporarily unavailable" Pose="PingPose.Sleep" Tint="peach"
+              Lead="Ping can't reach the job market data just now, so the roles can't be shown. Try again in a minute.">
+        <div class="actions">
+            <a class="btn" href="/">Try again</a>
+        </div>
+    </PageHero>
+}
+else
+{
+    <PageTitle>Something went wrong · Role Radar</PageTitle>
+
+    <PageHero Title="Something went wrong" Pose="PingPose.Oops" Tint="peach"
+              Lead="Ping tripped over that request. Try again in a moment; the roles are still here.">
+        <div class="actions">
+            <a class="btn" href="/">Back to the roles</a>
+        </div>
+        @if (ShowRequestId)
+        {
+            <p class="small after-lead">Reference: <code>@RequestId</code></p>
+        }
+    </PageHero>
+}
 
 @code {
     [CascadingParameter]
@@ -22,6 +38,9 @@
     public string? RequestId { get; set; }
 
     private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    /// <summary>The analysis can't be built just now (#54): say so, rather than "something went wrong".</summary>
+    private bool Unavailable => HttpContext?.Features.Get<IExceptionHandlerFeature>()?.Error is SnapshotUnavailableException;
 
     protected override void OnInitialized()
     {
