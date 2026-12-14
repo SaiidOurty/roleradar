@@ -52,6 +52,7 @@ public sealed class NearbyRolesEndpointTests : IAsyncLifetime
 
         // Remote roles follow, without a distance; roles with no located place (Oxford, Nottingham, …) are left out.
         Assert.All(roles.Except(located), r => Assert.Equal("Remote", r.GetProperty("workMode").GetString()));
+        Assert.DoesNotContain(located, r => r.GetProperty("workMode").GetString() == "Remote");   // remote roles show no distance (#67)
         Assert.NotEmpty(roles.Except(located));
         Assert.DoesNotContain(roles, r => r.GetProperty("location").GetString() == "Oxford");
         Assert.Contains(await RolesAsync("/api/roles?near=PE1&radius=100&unlocated=true"), r => r.GetProperty("location").GetString() == "Oxford");

@@ -50,6 +50,13 @@ public class RoleDistanceFilterTests
     }
 
     [Fact]
+    public void A_remote_role_has_no_distance_even_when_its_place_is_located()
+    {
+        Assert.NotNull(PointOf("Leeds"));
+        Assert.Null(new RoleQuery(Near: Cambridge).DistanceTo(RemoteInLeeds, PointOf));
+    }
+
+    [Fact]
     public void Remote_roles_can_be_left_out()
     {
         var query = new RoleQuery(Near: Cambridge, Radius: 100, IncludeRemote: false);
