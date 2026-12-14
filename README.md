@@ -74,6 +74,8 @@ dotnet run --project src/RoleRadar.Web        # http://localhost:5167, SQLite, d
 dotnet test
 ```
 
+The local SQLite file (`src/RoleRadar.Web/roleradar.db`) is created once and never gets tables added later, because only PostgreSQL uses migrations. After pulling a change that adds a table (for example F1.1's `place_locations`), delete that file and let the app recreate it. It only holds local data. If you skip this, the analysis fails with a "no such table" error.
+
 With PostgreSQL and live data:
 
 ```bash
