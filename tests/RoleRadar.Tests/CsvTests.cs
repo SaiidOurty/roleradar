@@ -17,6 +17,14 @@ public class CsvTests
         Assert.Equal("plain,\"a, b\",\"say \"\"hi\"\"\",\"two\nlines\",\r\n", csv[1..]);
     }
 
+    [Fact]
+    public void Reading_returns_what_writing_wrote()
+    {
+        var rows = Csv.Read(Csv.Write([["plain", "a, b", "say \"hi\"", ""]]).TrimStart('\uFEFF').Split("\r\n")).ToList();
+
+        Assert.Equal(["plain", "a, b", "say \"hi\"", ""], rows[0]);
+    }
+
     [Theory]
     [InlineData("=HYPERLINK(\"http://evil\")")]
     [InlineData("+44 20 7946 0000")]

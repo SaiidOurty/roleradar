@@ -53,6 +53,14 @@ public static class UkPlace
         return towns.Count == 1 || parts.Count(IsCounty) > 0 ? towns[0] : towns[^1];
     }
 
+    /// <summary>
+    /// A name too broad to stand for one place: a country, nation, county or region ("Essex", "South West England",
+    /// "Tyne and Wear"). Some council districts share these patterns ("Bath and North East Somerset"), so check for a
+    /// district first.
+    /// </summary>
+    public static bool IsBroadArea(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && (Countries.Contains(name.Trim()) || IsCounty(name.Trim()));
+
     private static string Tidy(string part)
     {
         var p = part.Trim().TrimEnd('.');

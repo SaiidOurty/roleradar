@@ -57,6 +57,8 @@ public sealed class IngestionWorker(
 
             // The follow-up steps are nice-to-haves: each one failing is logged and the rest still run.
             await StepAsync("Recording market history", () => sp.GetRequiredService<MarketHistoryService>().RecordAsync(ct), ct);
+            // Each new place name is located once; unlocated ones are retried weekly.
+            await DataStepAsync("Locating places", async () => await sp.GetRequiredService<Places.PlaceLocationService>().RunAsync(ct) > 0);
             // Checked after the fetch so new advertisers are covered.
             await DataStepAsync("Companies House checks", async () => await sp.GetRequiredService<Companies.CompanyCheckService>().RunAsync(ct) > 0);
             // Reads each new advert's full details once.

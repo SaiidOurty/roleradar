@@ -124,6 +124,7 @@ Known design decisions, to revisit if they cause trouble:
 - Adverts come from the official Reed API (and Adzuna's, when configured). LinkedIn and Indeed are **not** scraped.
 - Only short snippets are stored, and every advert links back to its source.
 - Company and sponsor data come from Companies House and the Home Office register, both public under the Open Government Licence. Matches are exact-name only, so a missing badge never counts against a role.
+- Place coordinates come from Ordnance Survey's Open Names (searched through postcodes.io) and the Office for National Statistics list of council districts (`Places/Data/uk-districts.csv`). Both are under the Open Government Licence v3.0. They contain OS data © Crown copyright and database right 2024, and ONS data © Crown copyright. Names the rules can't settle were reviewed by hand once; each decision and its evidence is in `Places/Data/place-corrections.csv`.
 - A low score is a prompt to check, not proof that a role is fake. A visa sponsor badge means the employer *can* sponsor, not that it will for that role.
 
 ## Licence

@@ -51,11 +51,19 @@ public sealed class MarketSnapshotService(
             var listings = await db.Listings.AsNoTracking().Where(l => l.LastSeenAt >= cutoff).ToListAsync(ct);
             var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.PosterKey, ct);
             var sponsors = await db.VisaSponsors.AsNoTracking().ToDictionaryAsync(s => s.Key, ct);
+            var places = await db.PlaceLocations.AsNoTracking().Where(p => p.Latitude != null && p.Longitude != null)
+                .ToDictionaryAsync(p => p.Key, p => new GeoPoint(p.Latitude!.Value, p.Longitude!.Value), ct);
             var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies,
-                sponsors: sponsors.Count == 0 ? null : sponsors) with { LiveSince = now.AddDays(-options.Value.LiveWindowDays) };
+                sponsors: sponsors.Count == 0 ? null : sponsors) with
+            {
+                LiveSince = now.AddDays(-options.Value.LiveWindowDays),
+                Places = places,
+            };
             _snapshot = snapshot;
-            log.LogInformation("Analysis rebuilt in {ElapsedMs} ms: {Adverts} adverts, {Roles} roles",
-                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, listings.Count, snapshot.Roles.Count);
+            var withPlace = snapshot.Roles.Where(r => r.Cluster.Locations.Count > 0).ToList();
+            log.LogInformation("Analysis rebuilt in {ElapsedMs} ms: {Adverts} adverts, {Roles} roles; {LocatedRoles} of {RolesWithPlace} roles with a place located",
+                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, listings.Count, snapshot.Roles.Count,
+                withPlace.Count(r => snapshot.IsLocated(r.Cluster)), withPlace.Count);
             return snapshot;
         }
         finally

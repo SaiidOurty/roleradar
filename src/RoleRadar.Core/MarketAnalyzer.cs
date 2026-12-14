@@ -35,6 +35,18 @@ public sealed record MarketSnapshot(
 
     public bool IsLive(RoleCluster cluster) => cluster.LastSeenAt >= LiveSince;
 
+    /// <summary>
+    /// Coordinates of the place names that have them, by <see cref="PlaceLocator.Key"/>. Set by whoever builds the
+    /// snapshot from the stored locations; empty when none are known.
+    /// </summary>
+    public IReadOnlyDictionary<string, GeoPoint> Places { get; init; } = new Dictionary<string, GeoPoint>();
+
+    /// <summary>Where a place name (as <see cref="RoleCluster.Locations"/> lists it) is, if known.</summary>
+    public GeoPoint? PointOf(string place) => Places.TryGetValue(PlaceLocator.Key(place), out var point) ? point : null;
+
+    /// <summary>Whether at least one of the role's places has coordinates.</summary>
+    public bool IsLocated(RoleCluster cluster) => cluster.Locations.Any(place => PointOf(place) is not null);
+
     /// <summary>True when the roles are the synthetic demo dataset, not real adverts.</summary>
     public bool IsDemo => Roles.Any(r => r.Cluster.Listings.Any(l => l.Source == JobSource.Demo));
 

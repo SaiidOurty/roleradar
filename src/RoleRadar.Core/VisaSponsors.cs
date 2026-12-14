@@ -1,4 +1,3 @@
-using System.Text;
 
 namespace RoleRadar.Core;
 
@@ -64,7 +63,7 @@ public static class VisaSponsors
     public static Dictionary<string, VisaSponsor> Index(IEnumerable<string> csvLines, DateOnly listedOn = default)
     {
         var index = new Dictionary<string, VisaSponsor>(StringComparer.Ordinal);
-        foreach (var fields in Records(csvLines).Skip(1))
+        foreach (var fields in Csv.Read(csvLines).Skip(1))
         {
             if (fields.Count < 5) continue;
             var name = fields[0].Trim();
@@ -87,34 +86,5 @@ public static class VisaSponsors
     {
         var parts = System.Text.RegularExpressions.Regex.Split(name, @"\s+(?:t/a|trading as)\s+", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         return parts.Length > 1 ? parts.Prepend(name) : parts;
-    }
-
-    /// <summary>CSV records, honouring quoted fields with commas, doubled quotes and line breaks.</summary>
-    public static IEnumerable<List<string>> Records(IEnumerable<string> lines)
-    {
-        var fields = new List<string>();
-        var field = new StringBuilder();
-        var quoted = false;
-        foreach (var line in lines)
-        {
-            for (var i = 0; i < line.Length; i++)
-            {
-                var ch = line[i];
-                if (quoted)
-                {
-                    if (ch != '"') field.Append(ch);
-                    else if (i + 1 < line.Length && line[i + 1] == '"') { field.Append('"'); i++; }
-                    else quoted = false;
-                }
-                else if (ch == '"') quoted = true;
-                else if (ch == ',') { fields.Add(field.ToString()); field.Clear(); }
-                else field.Append(ch);
-            }
-            if (quoted) { field.Append(' '); continue; }   // a quoted field runs on to the next line
-            fields.Add(field.ToString());
-            field.Clear();
-            yield return fields;
-            fields = [];
-        }
     }
 }

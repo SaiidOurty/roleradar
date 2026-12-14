@@ -1,0 +1,2598 @@
+{
+ "_source": "postcodes.io /places?limit=100&q=<name>, recorded 2026-12-13, trimmed to the fields Role Radar reads. Contains OS data (OS Open Names) (c) Crown copyright and database right, Open Government Licence v3.0.",
+ "responses": {
+  "Cambridge": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Cambridge",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": "Broadland",
+     "county_unitary": "Norfolk",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.76936025028927,
+     "longitude": 1.2452642439754489
+    },
+    {
+     "name_1": "Cambridge",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Stroud",
+     "county_unitary": "Gloucestershire",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.73074600749948,
+     "longitude": -2.364370364117743
+    },
+    {
+     "name_1": "Cambridge",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Leeds",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.900862590614196,
+     "longitude": -1.6818849693732243
+    },
+    {
+     "name_1": "Cambridge",
+     "name_2": null,
+     "local_type": "City",
+     "district_borough": "Cambridge",
+     "county_unitary": "Cambridgeshire",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.20486192890536,
+     "longitude": 0.11968029299055458
+    },
+    {
+     "name_1": "Cambridge Town",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Southend-on-Sea",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 51.52986989042153,
+     "longitude": 0.7830351122235358
+    },
+    {
+     "name_1": "Cambridge Batch",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "North Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.42421766200456,
+     "longitude": -2.690593499835133
+    },
+    {
+     "name_1": "Little Cambridge",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "Uttlesford",
+     "county_unitary": "Essex",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 51.919499559772156,
+     "longitude": 0.34610610273538883
+    }
+   ]
+  },
+  "Oxford": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Oxford",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "City of Stoke-on-Trent",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 53.07576670430586,
+     "longitude": -2.1859289102146597
+    },
+    {
+     "name_1": "Oxford",
+     "name_2": null,
+     "local_type": "City",
+     "district_borough": "Oxford",
+     "county_unitary": "Oxfordshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.75197737680995,
+     "longitude": -1.2576470506267874
+    },
+    {
+     "name_1": "Oxford Spires Park",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": "Cherwell",
+     "county_unitary": "Oxfordshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.83073366992028,
+     "longitude": -1.3097418885195933
+    }
+   ]
+  },
+  "Luton": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Luton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "East Devon",
+     "county_unitary": "Devon",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.817427496778535,
+     "longitude": -3.303580880674903
+    },
+    {
+     "name_1": "Luton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "Teignbridge",
+     "county_unitary": "Devon",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.581908613489226,
+     "longitude": -3.5533225674388746
+    },
+    {
+     "name_1": "Luton",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": null,
+     "county_unitary": "Luton",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 51.87954366660566,
+     "longitude": -0.417449760320863
+    },
+    {
+     "name_1": "Luton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Medway",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.37276286592302,
+     "longitude": 0.5430334477907864
+    }
+   ]
+  },
+  "Sunderland": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Sunderland",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Cumberland",
+     "region": "North West",
+     "country": "England",
+     "latitude": 54.70732674090843,
+     "longitude": -3.275485410588783
+    },
+    {
+     "name_1": "Sunderland",
+     "name_2": null,
+     "local_type": "City",
+     "district_borough": "Sunderland",
+     "county_unitary": null,
+     "region": "North East",
+     "country": "England",
+     "latitude": 54.902164538633755,
+     "longitude": -1.3838031038907666
+    },
+    {
+     "name_1": "Sunderland",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Lancaster",
+     "county_unitary": "Lancashire",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.99896811237422,
+     "longitude": -2.875936114891076
+    },
+    {
+     "name_1": "North Sunderland",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Northumberland",
+     "region": "North East",
+     "country": "England",
+     "latitude": 55.57632143431176,
+     "longitude": -1.6678246152019423
+    },
+    {
+     "name_1": "Sunderland Bridge",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "County Durham",
+     "region": "North East",
+     "country": "England",
+     "latitude": 54.73316163517268,
+     "longitude": -1.584355400744836
+    }
+   ]
+  },
+  "Farnham": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Farnham",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 54.03987590844846,
+     "longitude": -1.4681154737147621
+    },
+    {
+     "name_1": "Farnham",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Dorset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.935412025328006,
+     "longitude": -2.05971905582354
+    },
+    {
+     "name_1": "Farnham",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "Waverley",
+     "county_unitary": "Surrey",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.21498245273892,
+     "longitude": -0.7989470359129099
+    },
+    {
+     "name_1": "Farnham",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Uttlesford",
+     "county_unitary": "Essex",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 51.90232723629278,
+     "longitude": 0.14176377121477404
+    },
+    {
+     "name_1": "Farnham",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "East Suffolk",
+     "county_unitary": "Suffolk",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.18850912879361,
+     "longitude": 1.4554910445238667
+    },
+    {
+     "name_1": "Farnham Royal",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Buckinghamshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.53766535698676,
+     "longitude": -0.6170004333612503
+    },
+    {
+     "name_1": "Tollard Farnham",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Dorset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.94240705342052,
+     "longitude": -2.0767651462008616
+    },
+    {
+     "name_1": "Farnham Green",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "Uttlesford",
+     "county_unitary": "Essex",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 51.90878878828727,
+     "longitude": 0.1335659103695638
+    },
+    {
+     "name_1": "Farnham Common",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Buckinghamshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.55583654234054,
+     "longitude": -0.6153387190479009
+    }
+   ]
+  },
+  "Royston": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Royston",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Glasgow City",
+     "region": "Scotland",
+     "country": "Scotland",
+     "latitude": 55.86986305209247,
+     "longitude": -4.230177408460663
+    },
+    {
+     "name_1": "Royston",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "Barnsley",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.59843114063703,
+     "longitude": -1.4547555330901156
+    },
+    {
+     "name_1": "Royston",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "North Hertfordshire",
+     "county_unitary": "Hertfordshire",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.048250326666505,
+     "longitude": -0.019988028637756172
+    },
+    {
+     "name_1": "Royston Water",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.910547259488595,
+     "longitude": -3.0983815469670954
+    }
+   ]
+  },
+  "Ashford": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Ashford",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "North Devon",
+     "county_unitary": "Devon",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.097391698551405,
+     "longitude": -4.098680797602715
+    },
+    {
+     "name_1": "Ashford",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "South Hams",
+     "county_unitary": "Devon",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.322510310632644,
+     "longitude": -3.843347813047311
+    },
+    {
+     "name_1": "Ashford",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "Spelthorne",
+     "county_unitary": "Surrey",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.43286590449291,
+     "longitude": -0.46206416704553144
+    },
+    {
+     "name_1": "Ashford",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "New Forest",
+     "county_unitary": "Hampshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 50.92866657504671,
+     "longitude": -1.8061359668222199
+    },
+    {
+     "name_1": "Ashford",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "Ashford",
+     "county_unitary": "Kent",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.14844390030884,
+     "longitude": 0.8710866157606516
+    },
+    {
+     "name_1": "South Ashford",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Ashford",
+     "county_unitary": "Kent",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.13976270108256,
+     "longitude": 0.8704190497433865
+    },
+    {
+     "name_1": "Ashford Carbonell",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Shropshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.3363868090654,
+     "longitude": -2.7024731487569458
+    },
+    {
+     "name_1": "Ashford Bowdler",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Shropshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.33544650751282,
+     "longitude": -2.7123647671334137
+    },
+    {
+     "name_1": "Ashford Hill",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Basingstoke and Deane",
+     "county_unitary": "Hampshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.35363094804714,
+     "longitude": -1.2038154591640562
+    },
+    {
+     "name_1": "Ashford Common",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Spelthorne",
+     "county_unitary": "Surrey",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.42543835850537,
+     "longitude": -0.43422182668059117
+    },
+    {
+     "name_1": "Ashford in the Water",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Derbyshire Dales",
+     "county_unitary": "Derbyshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.228573353047985,
+     "longitude": -1.7114522433649144
+    }
+   ]
+  },
+  "Sutton": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "East Suffolk",
+     "county_unitary": "Suffolk",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.06205840913389,
+     "longitude": 1.365644065461689
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.72082314253641,
+     "longitude": -1.252744177019371
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Doncaster",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.60791781549283,
+     "longitude": -1.1731077652330495
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "East Cambridgeshire",
+     "county_unitary": "Cambridgeshire",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.38803418178323,
+     "longitude": 0.11864364024208164
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Central Bedfordshire",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.11403230592046,
+     "longitude": -0.22775373465902404
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Shropshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.83801828551574,
+     "longitude": -2.953694535428651
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Rushcliffe",
+     "county_unitary": "Nottinghamshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.92917009900332,
+     "longitude": -0.8691055646495167
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "City of Peterborough",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.58110536996764,
+     "longitude": -0.3852482859286199
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "North Kesteven",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.06242751483801,
+     "longitude": -0.6873506919892529
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "North Norfolk",
+     "county_unitary": "Norfolk",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.75801111375491,
+     "longitude": 1.5341965373195225
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Sir Benfro - Pembrokeshire",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 51.80273062618157,
+     "longitude": -5.032788658899836
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "South Hams",
+     "county_unitary": "Devon",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.2679410421838,
+     "longitude": -3.822351829096178
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Lewes",
+     "county_unitary": "East Sussex",
+     "region": "South East",
+     "country": "England",
+     "latitude": 50.77647642822103,
+     "longitude": 0.11699185100874802
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Cornwall",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.524112932765746,
+     "longitude": -4.412781583942766
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "St. Helens",
+     "county_unitary": null,
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.436017105222994,
+     "longitude": -2.709223404193296
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": null,
+     "county_unitary": "Shropshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.476405120615404,
+     "longitude": -2.400964586437717
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Dover",
+     "county_unitary": "Kent",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.194304323849785,
+     "longitude": 1.3416994407486462
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Chichester",
+     "county_unitary": "West Sussex",
+     "region": "South East",
+     "country": "England",
+     "latitude": 50.92766676310606,
+     "longitude": -0.6082158174701631
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.10192999009592,
+     "longitude": -2.541713541779786
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "West Oxfordshire",
+     "county_unitary": "Oxfordshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.75393402657147,
+     "longitude": -1.396922326994897
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": "Sutton",
+     "county_unitary": "Greater London",
+     "region": "London",
+     "country": "England",
+     "latitude": 51.36397284258376,
+     "longitude": -0.19348184790705497
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Shropshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.69334958707634,
+     "longitude": -2.7331965727601912
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Stafford",
+     "county_unitary": "Staffordshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.795768552192456,
+     "longitude": -2.349305605695836
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": null,
+     "county_unitary": "Shropshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.882457118701616,
+     "longitude": -2.497147801214086
+    },
+    {
+     "name_1": "Sutton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Slough",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.49526941863356,
+     "longitude": -0.530596506297172
+    },
+    {
+     "name_1": "Sutton Gault",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "East Cambridgeshire",
+     "county_unitary": "Cambridgeshire",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.39834394802768,
+     "longitude": 0.09260505508745148
+    },
+    {
+     "name_1": "Sutton Grange",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 54.161300466350255,
+     "longitude": -1.567376464404859
+    },
+    {
+     "name_1": "Sutton Howgrave",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 54.2068319791421,
+     "longitude": -1.5156635129413163
+    },
+    {
+     "name_1": "Full Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "East Riding of Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.988569894356644,
+     "longitude": -0.8685759972718204
+    },
+    {
+     "name_1": "Little Sutton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Cheshire West and Chester",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.28347879592186,
+     "longitude": -2.9493222506777115
+    },
+    {
+     "name_1": "Sutton Green",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Cheshire West and Chester",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.274313258844145,
+     "longitude": -2.937542056159294
+    },
+    {
+     "name_1": "Great Sutton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Cheshire West and Chester",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.274355102503684,
+     "longitude": -2.9367931627482418
+    },
+    {
+     "name_1": "Guilden Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Cheshire West and Chester",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.20725155068432,
+     "longitude": -2.8287829457375806
+    },
+    {
+     "name_1": "Sutton Weaver",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Cheshire West and Chester",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.308303331293295,
+     "longitude": -2.6832118277711006
+    },
+    {
+     "name_1": "Sutton Green",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Wrecsam - Wrexham",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 53.02641356726472,
+     "longitude": -2.887500647173087
+    },
+    {
+     "name_1": "Sutton Heath",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "St. Helens",
+     "county_unitary": null,
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.43288785000562,
+     "longitude": -2.7462888055467434
+    },
+    {
+     "name_1": "Sutton Leach",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "St. Helens",
+     "county_unitary": null,
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.426747200206485,
+     "longitude": -2.7156757859463063
+    },
+    {
+     "name_1": "Sutton Maddock",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Shropshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.6114705284146,
+     "longitude": -2.4059786860063954
+    },
+    {
+     "name_1": "Sutton Hill",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Telford and Wrekin",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.63158464680397,
+     "longitude": -2.437680093718974
+    },
+    {
+     "name_1": "Sutton Cheney",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Hinckley and Bosworth",
+     "county_unitary": "Leicestershire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.601317935495416,
+     "longitude": -1.3843229491530136
+    },
+    {
+     "name_1": "Sutton Bonington",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Rushcliffe",
+     "county_unitary": "Nottinghamshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.818696650935976,
+     "longitude": -1.2481100703292465
+    },
+    {
+     "name_1": "Sutton Scarsdale",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "North East Derbyshire",
+     "county_unitary": "Derbyshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.21317314338444,
+     "longitude": -1.341792905978553
+    },
+    {
+     "name_1": "Sutton Marsh",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "County of Herefordshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.095592054400015,
+     "longitude": -2.663941223245974
+    },
+    {
+     "name_1": "Sutton Lakes",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "County of Herefordshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.11931744654552,
+     "longitude": -2.6704718321070136
+    },
+    {
+     "name_1": "Sutton Farm",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Wyre Forest",
+     "county_unitary": "Worcestershire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.37758311121675,
+     "longitude": -2.2727347495744694
+    },
+    {
+     "name_1": "Kings Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "West Northamptonshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.022587518102526,
+     "longitude": -1.276057650619349
+    },
+    {
+     "name_1": "Sutton Waldron",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Dorset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.94278416371083,
+     "longitude": -2.1989157780990825
+    },
+    {
+     "name_1": "Sutton Veny",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Wiltshire",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.178697121853816,
+     "longitude": -2.1479004115110567
+    },
+    {
+     "name_1": "Sutton End",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Wiltshire",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.1874282342821,
+     "longitude": -2.191311796743383
+    },
+    {
+     "name_1": "Sutton Benger",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Wiltshire",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.506277921147955,
+     "longitude": -2.079253808100711
+    },
+    {
+     "name_1": "Sutton Holms",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Dorset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.8880326734632,
+     "longitude": -1.913398003427209
+    },
+    {
+     "name_1": "Sutton Scotney",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Winchester",
+     "county_unitary": "Hampshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.15371896575412,
+     "longitude": -1.3378318440494326
+    },
+    {
+     "name_1": "Sutton Courtenay",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Vale of White Horse",
+     "county_unitary": "Oxfordshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.640140924441496,
+     "longitude": -1.2774796812234261
+    },
+    {
+     "name_1": "Long Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Hart",
+     "county_unitary": "Hampshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.22006250091163,
+     "longitude": -0.9414198199807654
+    },
+    {
+     "name_1": "Sutton End",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "Chichester",
+     "county_unitary": "West Sussex",
+     "region": "South East",
+     "country": "England",
+     "latitude": 50.940523596217986,
+     "longitude": -0.602693756550711
+    },
+    {
+     "name_1": "Sutton Poyntz",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Dorset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.65341389764668,
+     "longitude": -2.4187866252389996
+    },
+    {
+     "name_1": "Sutton Ings",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "City of Kingston upon Hull",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.76986982426488,
+     "longitude": -0.29458079698419964
+    },
+    {
+     "name_1": "Sutton Bridge",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "South Holland",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.76901443296286,
+     "longitude": 0.18866913111391687
+    },
+    {
+     "name_1": "Long Sutton",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "South Holland",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.78567992724892,
+     "longitude": 0.12159952899439697
+    },
+    {
+     "name_1": "Sutton Crosses",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": "South Holland",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.76761047736508,
+     "longitude": 0.12043918968486825
+    },
+    {
+     "name_1": "Little Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "South Holland",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.778666180278876,
+     "longitude": 0.15356735515952616
+    },
+    {
+     "name_1": "Sutton Common",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "East Suffolk",
+     "county_unitary": "Suffolk",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.080185982273285,
+     "longitude": 1.3865267965515962
+    },
+    {
+     "name_1": "Sutton Street",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "East Suffolk",
+     "county_unitary": "Suffolk",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.05353663732414,
+     "longitude": 1.3626395039837051
+    },
+    {
+     "name_1": "Sutton Abinger",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Guildford",
+     "county_unitary": "Surrey",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.201372897350765,
+     "longitude": -0.4315530846906913
+    },
+    {
+     "name_1": "Sutton Green",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Woking",
+     "county_unitary": "Surrey",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.280709771715365,
+     "longitude": -0.5585158389943811
+    },
+    {
+     "name_1": "Chart Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Maidstone",
+     "county_unitary": "Kent",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.22355130693648,
+     "longitude": 0.5708771526584873
+    },
+    {
+     "name_1": "Sutton Valence",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Maidstone",
+     "county_unitary": "Kent",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.21326409391231,
+     "longitude": 0.5915828787664309
+    },
+    {
+     "name_1": "Sutton Bassett",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "North Northamptonshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.505811799693085,
+     "longitude": -0.8645746561551588
+    },
+    {
+     "name_1": "Sutton Mallet",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.12834783200142,
+     "longitude": -2.8969980440449388
+    },
+    {
+     "name_1": "Sutton Bingham",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.89681434012172,
+     "longitude": -2.646116923131705
+    },
+    {
+     "name_1": "Long Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.02670266174321,
+     "longitude": -2.7607831609631814
+    },
+    {
+     "name_1": "Alston Sutton",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": null,
+     "county_unitary": "Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.26004395462158,
+     "longitude": -2.840500052906789
+    },
+    {
+     "name_1": "Bishop Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Bath and North East Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.335285697435786,
+     "longitude": -2.594486437529835
+    },
+    {
+     "name_1": "Sutton Montis",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.01983628569407,
+     "longitude": -2.536664119931342
+    },
+    {
+     "name_1": "Sutton Mandeville",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Wiltshire",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.06087616935468,
+     "longitude": -2.021353520946888
+    },
+    {
+     "name_1": "Sutton Row",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Wiltshire",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.054839116387164,
+     "longitude": -2.0350047977431727
+    },
+    {
+     "name_1": "Sutton cum Lound",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Bassetlaw",
+     "county_unitary": "Nottinghamshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.35426999227189,
+     "longitude": -0.9817625537751704
+    },
+    {
+     "name_1": "Sutton on Trent",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Newark and Sherwood",
+     "county_unitary": "Nottinghamshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.18430735130435,
+     "longitude": -0.8095795037416166
+    },
+    {
+     "name_1": "Sutton Forest Side",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Ashfield",
+     "county_unitary": "Nottinghamshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.12992701251484,
+     "longitude": -1.2465015911944834
+    },
+    {
+     "name_1": "Sutton in Ashfield",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "Ashfield",
+     "county_unitary": "Nottinghamshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.12962995922054,
+     "longitude": -1.2550107995672817
+    },
+    {
+     "name_1": "Sutton upon Derwent",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "East Riding of Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.91152281228768,
+     "longitude": -0.9243687621077673
+    },
+    {
+     "name_1": "Sutton on Hull",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "City of Kingston upon Hull",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.78007886493133,
+     "longitude": -0.3045329649459538
+    },
+    {
+     "name_1": "Royal Sutton Coldfield",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "Birmingham",
+     "county_unitary": null,
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.56310392680514,
+     "longitude": -1.8231253770357405
+    },
+    {
+     "name_1": "Sutton St Edmund",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "South Holland",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.70011670054165,
+     "longitude": 0.024084717819457868
+    },
+    {
+     "name_1": "Sutton St Michael",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "County of Herefordshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.11035364354983,
+     "longitude": -2.6968404625340154
+    },
+    {
+     "name_1": "Sutton St James",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "South Holland",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.744908506659236,
+     "longitude": 0.06847384819203552
+    },
+    {
+     "name_1": "Sutton at Hone",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Dartford",
+     "county_unitary": "Kent",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.411798740128475,
+     "longitude": 0.23547193719080411
+    },
+    {
+     "name_1": "Sutton St Nicholas",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "County of Herefordshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.10733910360824,
+     "longitude": -2.685024800077546
+    },
+    {
+     "name_1": "Bishop's Sutton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Winchester",
+     "county_unitary": "Hampshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.08449831335174,
+     "longitude": -1.1354874394749155
+    },
+    {
+     "name_1": "Sutton Lane Ends",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Cheshire East",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.236341411068736,
+     "longitude": -2.1091961917047266
+    },
+    {
+     "name_1": "Sutton on Sea",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "East Lindsey",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.31394955840427,
+     "longitude": 0.2824194906255509
+    },
+    {
+     "name_1": "Sutton-in-Craven",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.89293340673495,
+     "longitude": -1.9925532302406752
+    },
+    {
+     "name_1": "Sutton on the Hill",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "South Derbyshire",
+     "county_unitary": "Derbyshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.90107157118001,
+     "longitude": -1.6534807565091814
+    },
+    {
+     "name_1": "Sutton-under-Brailes",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Stratford-on-Avon",
+     "county_unitary": "Warwickshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.03406097739106,
+     "longitude": -1.5629441451291506
+    },
+    {
+     "name_1": "Sutton-under-Whitestonecliffe",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 54.23869884066411,
+     "longitude": -1.26459526341467
+    },
+    {
+     "name_1": "Sutton in the Elms",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Harborough",
+     "county_unitary": "Leicestershire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 52.54125940938927,
+     "longitude": -1.2366676582711422
+    },
+    {
+     "name_1": "Sutton-on-the-Forest",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 54.074699862462495,
+     "longitude": -1.114879536771293
+    }
+   ]
+  },
+  "Romford": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Romford",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Dorset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.88396406567809,
+     "longitude": -1.897285320897176
+    },
+    {
+     "name_1": "Romford",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": "Havering",
+     "county_unitary": "Greater London",
+     "region": "London",
+     "country": "England",
+     "latitude": 51.580703263836426,
+     "longitude": 0.1849768794009651
+    },
+    {
+     "name_1": "Romford",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Tunbridge Wells",
+     "county_unitary": "Kent",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.1448129967906,
+     "longitude": 0.34126039543162945
+    }
+   ]
+  },
+  "Halton": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Halton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Leeds",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.795369462694524,
+     "longitude": -1.4722295074456617
+    },
+    {
+     "name_1": "Halton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Hastings",
+     "county_unitary": "East Sussex",
+     "region": "South East",
+     "country": "England",
+     "latitude": 50.86642567609154,
+     "longitude": 0.5955897041167194
+    },
+    {
+     "name_1": "Halton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Buckinghamshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.779960752474075,
+     "longitude": -0.7378663021323488
+    },
+    {
+     "name_1": "Halton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Wrecsam - Wrexham",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 52.950547698060234,
+     "longitude": -3.0418559185119487
+    },
+    {
+     "name_1": "Halton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Lancaster",
+     "county_unitary": "Lancashire",
+     "region": "North West",
+     "country": "England",
+     "latitude": 54.07683542233286,
+     "longitude": -2.7645054483115383
+    },
+    {
+     "name_1": "Halton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Northumberland",
+     "region": "North East",
+     "country": "England",
+     "latitude": 55.00512588813215,
+     "longitude": -2.00464432711402
+    },
+    {
+     "name_1": "Halton Moor",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Leeds",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.794492707418975,
+     "longitude": -1.481409654465846
+    },
+    {
+     "name_1": "Halton Village",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Halton",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.33225778064897,
+     "longitude": -2.69116285387699
+    },
+    {
+     "name_1": "Halton Lea",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Halton",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.32680736252643,
+     "longitude": -2.6963447546417476
+    },
+    {
+     "name_1": "Halton View",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Halton",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.369646076375204,
+     "longitude": -2.7149284147399855
+    },
+    {
+     "name_1": "Halton Brook",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Halton",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.33040843812786,
+     "longitude": -2.709136636690526
+    },
+    {
+     "name_1": "East Halton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "North Lincolnshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.65724353013198,
+     "longitude": -0.27702096302660045
+    },
+    {
+     "name_1": "Halton Holegate",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "East Lindsey",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.16510419628697,
+     "longitude": 0.11808378322820391
+    },
+    {
+     "name_1": "Halton Fenside",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "East Lindsey",
+     "county_unitary": "Lincolnshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.15040180338046,
+     "longitude": 0.12328229752663104
+    },
+    {
+     "name_1": "West Halton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "North Lincolnshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.67779626106841,
+     "longitude": -0.6286606618523721
+    },
+    {
+     "name_1": "Halton Shields",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Northumberland",
+     "region": "North East",
+     "country": "England",
+     "latitude": 55.013022362265254,
+     "longitude": -1.9753566524263353
+    },
+    {
+     "name_1": "Halton Green",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "Lancaster",
+     "county_unitary": "Lancashire",
+     "region": "North West",
+     "country": "England",
+     "latitude": 54.08091050907021,
+     "longitude": -2.7409493696738867
+    },
+    {
+     "name_1": "Halton West",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.98481653346397,
+     "longitude": -2.2406492116990475
+    },
+    {
+     "name_1": "Halton Gill",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 54.18366721526774,
+     "longitude": -2.1839603091039446
+    },
+    {
+     "name_1": "Halton East",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "North Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.981814006272245,
+     "longitude": -1.9350661994128842
+    },
+    {
+     "name_1": "Halton-Lea-Gate",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Northumberland",
+     "region": "North East",
+     "country": "England",
+     "latitude": 54.9219725803047,
+     "longitude": -2.5457129597074446
+    }
+   ]
+  },
+  "Brighton": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Brighton",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": null,
+     "county_unitary": "The City of Brighton and Hove",
+     "region": "South East",
+     "country": "England",
+     "latitude": 50.822371438402534,
+     "longitude": -0.13768177679228039
+    },
+    {
+     "name_1": "Brighton",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Cornwall",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.35196696376128,
+     "longitude": -4.947410720377765
+    },
+    {
+     "name_1": "New Brighton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Sir y Fflint - Flintshire",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 53.27760857110426,
+     "longitude": -3.1880272968071566
+    },
+    {
+     "name_1": "New Brighton",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Wrecsam - Wrexham",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 53.050225677739576,
+     "longitude": -3.08491171048307
+    },
+    {
+     "name_1": "New Brighton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Wirral",
+     "county_unitary": null,
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.43414879292654,
+     "longitude": -3.0434290650807907
+    },
+    {
+     "name_1": "New Brighton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Wakefield",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.678031276603136,
+     "longitude": -1.5086975427905926
+    },
+    {
+     "name_1": "New Brighton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Havant",
+     "county_unitary": "Hampshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 50.86045736070371,
+     "longitude": -0.9320623186092071
+    },
+    {
+     "name_1": "Brighton Hill",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Basingstoke and Deane",
+     "county_unitary": "Hampshire",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.24171934395971,
+     "longitude": -1.1163992852502636
+    },
+    {
+     "name_1": "Pentre Cythrel",
+     "name_2": "New Brighton",
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Sir y Fflint - Flintshire",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 53.180954890891556,
+     "longitude": -3.1174479517003264
+    },
+    {
+     "name_1": "New Brighton",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Leeds",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.74688756217524,
+     "longitude": -1.6082015056831638
+    },
+    {
+     "name_1": "Brighton and Hove",
+     "name_2": null,
+     "local_type": "City",
+     "district_borough": null,
+     "county_unitary": "The City of Brighton and Hove",
+     "region": "South East",
+     "country": "England",
+     "latitude": 50.82361617810156,
+     "longitude": -0.14355303116800583
+    },
+    {
+     "name_1": "Brighton le Sands",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Sefton",
+     "county_unitary": null,
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.48379697668194,
+     "longitude": -3.040050993949889
+    }
+   ]
+  },
+  "Newcastle": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Newcastle",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Fife",
+     "region": "Scotland",
+     "country": "Scotland",
+     "latitude": 56.19416413294057,
+     "longitude": -3.2108247849205687
+    },
+    {
+     "name_1": "Newcastle",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Shropshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.43471744407194,
+     "longitude": -3.106237583859594
+    },
+    {
+     "name_1": "Newcastle",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Sir Fynwy - Monmouthshire",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 51.85190082864368,
+     "longitude": -2.8027452330657723
+    },
+    {
+     "name_1": "Newcastle",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Pen-y-bont ar Ogwr - Bridgend",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 51.50818364169811,
+     "longitude": -3.583444618576753
+    },
+    {
+     "name_1": "Little Newcastle",
+     "name_2": "Castell-newydd-bach",
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Sir Benfro - Pembrokeshire",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 51.922610375497975,
+     "longitude": -4.939630198569198
+    },
+    {
+     "name_1": "Newcastle Emlyn",
+     "name_2": "Castell Newydd Emlyn",
+     "local_type": "Town",
+     "district_borough": null,
+     "county_unitary": "Sir Gaerfyrddin - Carmarthenshire",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 52.03709904448169,
+     "longitude": -4.469416001538017
+    },
+    {
+     "name_1": "Newcastle Helix",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": "Newcastle upon Tyne",
+     "county_unitary": null,
+     "region": "North East",
+     "country": "England",
+     "latitude": 54.973080551569716,
+     "longitude": -1.6254524177866254
+    },
+    {
+     "name_1": "Newcastle upon Tyne",
+     "name_2": null,
+     "local_type": "City",
+     "district_borough": "Newcastle upon Tyne",
+     "county_unitary": null,
+     "region": "North East",
+     "country": "England",
+     "latitude": 54.9780110141699,
+     "longitude": -1.6101889813875834
+    },
+    {
+     "name_1": "Newcastle Great Park",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Newcastle upon Tyne",
+     "county_unitary": null,
+     "region": "North East",
+     "country": "England",
+     "latitude": 55.022283090544846,
+     "longitude": -1.6601707540157489
+    },
+    {
+     "name_1": "Newcastle-under-Lyme",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "Newcastle-under-Lyme",
+     "county_unitary": "Staffordshire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 53.011160553279666,
+     "longitude": -2.228008641897638
+    }
+   ]
+  },
+  "Newark": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Newark",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Orkney Islands",
+     "region": "Scotland",
+     "country": "Scotland",
+     "latitude": 59.266035001961484,
+     "longitude": -2.4928071092787274
+    },
+    {
+     "name_1": "Newark",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "City of Peterborough",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.595189769001436,
+     "longitude": -0.21222341632228905
+    },
+    {
+     "name_1": "Newark-on-Trent",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": "Newark and Sherwood",
+     "county_unitary": "Nottinghamshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.07582135722767,
+     "longitude": -0.807722107917372
+    }
+   ]
+  },
+  "Elmbridge": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Elmbridge",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Gloucester",
+     "county_unitary": "Gloucestershire",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.873276686201685,
+     "longitude": -2.212107207081351
+    },
+    {
+     "name_1": "Elmbridge",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": "Wychavon",
+     "county_unitary": "Worcestershire",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.30809739047968,
+     "longitude": -2.1465373713773634
+    },
+    {
+     "name_1": "Elmbridge Village",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Waverley",
+     "county_unitary": "Surrey",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.14079957310846,
+     "longitude": -0.5171474926822767
+    }
+   ]
+  },
+  "Waverley": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Waverley",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Midlothian",
+     "region": "Scotland",
+     "country": "Scotland",
+     "latitude": 55.87622699916925,
+     "longitude": -3.099620433639603
+    },
+    {
+     "name_1": "Waverley",
+     "name_2": null,
+     "local_type": "Other Settlement",
+     "district_borough": "Rotherham",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.38067805577772,
+     "longitude": -1.3695807562620539
+    },
+    {
+     "name_1": "Waverley Park",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Glasgow City",
+     "region": "Scotland",
+     "country": "Scotland",
+     "latitude": 55.82837363736733,
+     "longitude": -4.290984341596145
+    }
+   ]
+  },
+  "Rushmoor": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Rushmoor",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Telford and Wrekin",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.71754073384621,
+     "longitude": -2.5715701981660906
+    },
+    {
+     "name_1": "Rushmoor",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Waverley",
+     "county_unitary": "Surrey",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.1603598157572,
+     "longitude": -0.7581784277724459
+    }
+   ]
+  },
+  "Newport": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Uttlesford",
+     "county_unitary": "Essex",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 51.98384789059474,
+     "longitude": 0.21437572956814716
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Great Yarmouth",
+     "county_unitary": "Norfolk",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 52.69125048774606,
+     "longitude": 1.7053363261038117
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Highland",
+     "region": "Scotland",
+     "country": "Scotland",
+     "latitude": 58.19529905707292,
+     "longitude": -3.4886136684844247
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Middlesbrough",
+     "region": "North East",
+     "country": "England",
+     "latitude": 54.570125283152734,
+     "longitude": -1.2576383870159185
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "East Riding of Yorkshire",
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.76171217342775,
+     "longitude": -0.7017778482429403
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": null,
+     "county_unitary": "Telford and Wrekin",
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.768818257365396,
+     "longitude": -2.3784805955095436
+    },
+    {
+     "name_1": "Trefdraeth",
+     "name_2": "Newport",
+     "local_type": "Town",
+     "district_borough": null,
+     "county_unitary": "Sir Benfro - Pembrokeshire",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 52.01628401024702,
+     "longitude": -4.832677335582413
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "North Devon",
+     "county_unitary": "Devon",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.07182398966589,
+     "longitude": -4.047461904197978
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": null,
+     "county_unitary": "Somerset",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.00949862968305,
+     "longitude": -2.9741123131663447
+    },
+    {
+     "name_1": "Casnewydd",
+     "name_2": "Newport",
+     "local_type": "City",
+     "district_borough": null,
+     "county_unitary": "Casnewydd - Newport",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 51.58790249835841,
+     "longitude": -2.996742137027374
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Stroud",
+     "county_unitary": "Gloucestershire",
+     "region": "South West",
+     "country": "England",
+     "latitude": 51.67548077567638,
+     "longitude": -2.4370599209760164
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Cornwall",
+     "region": "South West",
+     "country": "England",
+     "latitude": 50.64395952540641,
+     "longitude": -4.365632640906151
+    },
+    {
+     "name_1": "Newport",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": null,
+     "county_unitary": "Isle of Wight",
+     "region": "South East",
+     "country": "England",
+     "latitude": 50.70023025824728,
+     "longitude": -1.293671298388181
+    },
+    {
+     "name_1": "Newport Pagnell",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": null,
+     "county_unitary": "Milton Keynes",
+     "region": "South East",
+     "country": "England",
+     "latitude": 52.0868100557538,
+     "longitude": -0.7222518858529298
+    },
+    {
+     "name_1": "Newport-on-Tay",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": null,
+     "county_unitary": "Fife",
+     "region": "Scotland",
+     "country": "Scotland",
+     "latitude": 56.440173581106166,
+     "longitude": -2.9414155195546496
+    }
+   ]
+  },
+  "Bangor": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Bangor",
+     "name_2": null,
+     "local_type": "City",
+     "district_borough": null,
+     "county_unitary": "Gwynedd - Gwynedd",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 53.227956477349196,
+     "longitude": -4.1282067708757095
+    },
+    {
+     "name_1": "Bangor Uchaf",
+     "name_2": "Upper Bangor",
+     "local_type": "Suburban Area",
+     "district_borough": null,
+     "county_unitary": "Gwynedd - Gwynedd",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 53.22950939373175,
+     "longitude": -4.133872428607909
+    },
+    {
+     "name_1": "Capel Bangor",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Sir Ceredigion - Ceredigion",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 52.40271190523642,
+     "longitude": -3.976234952460615
+    },
+    {
+     "name_1": "Bangor's Green",
+     "name_2": null,
+     "local_type": "Hamlet",
+     "district_borough": "West Lancashire",
+     "county_unitary": "Lancashire",
+     "region": "North West",
+     "country": "England",
+     "latitude": 53.57568136462173,
+     "longitude": -2.9388972705960934
+    },
+    {
+     "name_1": "Maes-bangor",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Sir Ceredigion - Ceredigion",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 52.403833044498064,
+     "longitude": -3.964539018381963
+    },
+    {
+     "name_1": "Bangor-is-y-coed",
+     "name_2": "Bangor-on-Dee",
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Wrecsam - Wrexham",
+     "region": "Wales",
+     "country": "Wales",
+     "latitude": 53.003430923692505,
+     "longitude": -2.910827676192744
+    }
+   ]
+  },
+  "Leeds": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Leeds",
+     "name_2": null,
+     "local_type": "City",
+     "district_borough": "Leeds",
+     "county_unitary": null,
+     "region": "Yorkshire and the Humber",
+     "country": "England",
+     "latitude": 53.800702634926814,
+     "longitude": -1.5502635354357506
+    },
+    {
+     "name_1": "Leeds",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Maidstone",
+     "county_unitary": "Kent",
+     "region": "South East",
+     "country": "England",
+     "latitude": 51.24669501230548,
+     "longitude": 0.6069326657404819
+    },
+    {
+     "name_1": "New Leeds",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": null,
+     "county_unitary": "Aberdeenshire",
+     "region": "Scotland",
+     "country": "Scotland",
+     "latitude": 57.58170183998019,
+     "longitude": -2.0079959044728044
+    }
+   ]
+  },
+  "Saltley": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Saltley",
+     "name_2": null,
+     "local_type": "Suburban Area",
+     "district_borough": "Birmingham",
+     "county_unitary": null,
+     "region": "West Midlands",
+     "country": "England",
+     "latitude": 52.48621637334555,
+     "longitude": -1.851560500950763
+    }
+   ]
+  },
+  "St. Albans": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "St Albans",
+     "name_2": null,
+     "local_type": "City",
+     "district_borough": "St. Albans",
+     "county_unitary": "Hertfordshire",
+     "region": "Eastern",
+     "country": "England",
+     "latitude": 51.75230777860174,
+     "longitude": -0.3390895688318523
+    },
+    {
+     "name_1": "Bestwood St Albans",
+     "name_2": null,
+     "local_type": "Village",
+     "district_borough": "Gedling",
+     "county_unitary": "Nottinghamshire",
+     "region": "East Midlands",
+     "country": "England",
+     "latitude": 53.031715097153516,
+     "longitude": -1.1548666668490295
+    }
+   ]
+  },
+  "Chester Le Street": {
+   "status": 200,
+   "result": [
+    {
+     "name_1": "Chester-le-Street",
+     "name_2": null,
+     "local_type": "Town",
+     "district_borough": null,
+     "county_unitary": "County Durham",
+     "region": "North East",
+     "country": "England",
+     "latitude": 54.85897383066538,
+     "longitude": -1.5741685394616323
+    }
+   ]
+  },
+  "Belfast": {
+   "status": 200,
+   "result": []
+  },
+  "Switzerland": {
+   "status": 200,
+   "result": []
+  }
+ }
+}

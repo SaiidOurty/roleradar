@@ -39,6 +39,7 @@ public sealed class PollingRefreshTests : IDisposable
         var ours = OurEntries();
         var at = ours.IndexOf(rebuilt);
         Assert.True(at > ours.FindIndex(e => e.Message.StartsWith("Market history:")), "rebuilt before the follow-up steps");
+        Assert.InRange(ours.FindIndex(e => e.Message.StartsWith("Places:")), 0, at - 1);   // places located, then the rebuild
         Assert.StartsWith("Polling finished in", ours[at + 1].Message);   // the last thing the poll did
         using var scope = app.CreateScope();
         Assert.Equal(await scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>().Listings.CountAsync(), rebuilt["Adverts"]);

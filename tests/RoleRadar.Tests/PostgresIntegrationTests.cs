@@ -21,6 +21,7 @@ public sealed class PostgresIntegrationTests : IDisposable
 {
     private const string BeforeOutcome = "20261212000000_ClearZeroApplicationCounts";
     private const string Outcome = "20261212120000_AddIngestionRunOutcome";
+    private const string PlaceLocations = "20261213120000_AddPlaceLocations";
 
     private readonly string? _database = Postgres.Available ? Postgres.CreateDatabase() : null;
 
@@ -32,7 +33,7 @@ public sealed class PostgresIntegrationTests : IDisposable
         await db.Database.MigrateAsync();
 
         Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(Outcome, (await db.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.Equal(PlaceLocations, (await db.Database.GetAppliedMigrationsAsync()).Last());
         Assert.False(db.Database.HasPendingModelChanges());
         await db.Database.MigrateAsync();   // a second start finds nothing to do
     }
@@ -74,6 +75,35 @@ public sealed class PostgresIntegrationTests : IDisposable
         Assert.Empty(await Rows(db, "SELECT column_name FROM information_schema.columns WHERE table_name = 'ingestion_runs' AND column_name = 'Outcome'"));
         Assert.Equal(2, (await Rows(db, "SELECT \"Id\"::text FROM ingestion_runs")).Count);
         await migrator.MigrateAsync();
+    }
+
+    [PostgresFact]
+    public async Task The_place_locations_table_is_added_alongside_existing_data_and_removed_again_without_touching_it()
+    {
+        await using var db = Context();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(Outcome);
+        db.Listings.Add(Listing(location: "Cambridge"));   // the adverts table is the same before and after this migration
+        await db.SaveChangesAsync();
+
+        await migrator.MigrateAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO place_locations ("Key", "Name", "Latitude", "Longitude", "Outcome", "Version", "CheckedAt")
+            VALUES ('cambridge', 'Cambridge', 52.2, 0.12, 'Town', '1.abc', now()), ('switzerland', 'Switzerland', NULL, NULL, 'NotFound', '1.abc', now())
+            """);
+        Assert.Equal(["Key character varying(200) NO", "Latitude double precision YES", "Outcome character varying(24) NO"], await Rows(db, """
+            SELECT column_name || ' ' || data_type || coalesce('(' || character_maximum_length || ')', '') || ' ' || is_nullable
+            FROM information_schema.columns
+            WHERE table_name = 'place_locations' AND column_name IN ('Key', 'Latitude', 'Outcome')
+            ORDER BY column_name
+            """));
+
+        // Rolling back drops only the new table: the adverts are untouched, and migrating forward again works.
+        await migrator.MigrateAsync(Outcome);
+        Assert.Empty(await Rows(db, "SELECT table_name::text FROM information_schema.tables WHERE table_name = 'place_locations'"));
+        Assert.Equal(["Cambridge"], await Rows(db, "SELECT \"Location\" FROM listings"));
+        await migrator.MigrateAsync();
+        Assert.Empty(await Rows(db, "SELECT \"Key\" FROM place_locations"));
     }
 
     [PostgresFact]
