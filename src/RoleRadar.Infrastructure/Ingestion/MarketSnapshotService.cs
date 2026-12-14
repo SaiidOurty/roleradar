@@ -3,83 +3,162 @@ using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace RoleRadar.Infrastructure.Ingestion;
 
 /// <summary>
-/// Holds the latest analysed snapshot and serves it instantly. Analysis runs after each
-/// ingestion and, because ages and "live" depend on the clock, in the background once the
-/// snapshot is older than <see cref="MaxAge"/>. Only the very first request waits.
+/// Holds the latest analysed snapshot and serves it instantly. Analysis runs after each ingestion and, because ages and
+/// "live" depend on the clock, in the background once the snapshot is older than <see cref="MaxAge"/>. The warm-up
+/// (<see cref="SnapshotWarmUp"/>) builds the first one at startup; a request only waits if it comes before that is done.
 /// </summary>
+/// <remarks>
+/// Rebuilds that requests start (the first one, and background ones) are shared: concurrent callers wait on the same
+/// one, and it runs until the app stops, whatever happens to the caller that started it. After any rebuild fails, those
+/// aren't tried again for <see cref="RetryFailedAfter"/>: a stale snapshot keeps being served, and with none a request
+/// fails at once with <see cref="SnapshotUnavailableException"/>. The worker's <see cref="RefreshAsync"/> always runs.
+/// </remarks>
 public sealed class MarketSnapshotService(
     IServiceScopeFactory scopes,
     IOptions<RoleRadarOptions> options,
     TimeProvider clock,
-    ILogger<MarketSnapshotService> log)
+    ILogger<MarketSnapshotService> log,
+    IHostApplicationLifetime? lifetime = null)
 {
     public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(30);
+
+    /// <summary>After a failed rebuild, how long requests wait before starting another one.</summary>
+    public static readonly TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(1);
+
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Lock _sync = new();
+    private readonly CancellationToken _stopping = lifetime?.ApplicationStopping ?? CancellationToken.None;
     private volatile MarketSnapshot? _snapshot;
-    private int _refreshing;
+    private Task<MarketSnapshot>? _shared;                        // guarded by _sync
+    private (DateTimeOffset At, Exception Error)? _lastFailure;   // guarded by _sync
 
     public async Task<MarketSnapshot> GetAsync(CancellationToken ct = default)
     {
         if (_snapshot is { } current)
         {
-            if (clock.GetUtcNow() - current.GeneratedAt >= MaxAge) StartBackgroundRefresh();
+            if (!IsFresh(current) && Backoff() is null) _ = RefreshInBackgroundAsync();
             return current;
         }
-        return await RefreshAsync(ct);
+        if (Backoff() is { } failed) throw new SnapshotUnavailableException(failed.RetryAt, failed.Error);
+        // The caller's token ends only its own wait: the rebuild carries on for everyone else.
+        return await SharedRebuild().WaitAsync(ct);
     }
 
     /// <summary>
-    /// Re-analyses the stored listings and swaps in the result. One analysis runs at a time. Each one logs how long it
-    /// took and how much it analysed, whatever asked for it.
+    /// Re-analyses the stored listings and swaps in the result, always: the worker calls this after a poll that changed
+    /// the data. One analysis runs at a time. Each one logs how long it took and how much it analysed.
     /// </summary>
     public async Task<MarketSnapshot> RefreshAsync(CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
-        try
+        try { return await RebuildAsync(ct); }
+        finally { _gate.Release(); }
+    }
+
+    private bool IsFresh(MarketSnapshot snapshot) => clock.GetUtcNow() - snapshot.GeneratedAt < MaxAge;
+
+    /// <summary>The last failure and when requests may try again, while that is still ahead; otherwise null.</summary>
+    private (DateTimeOffset RetryAt, Exception Error)? Backoff()
+    {
+        lock (_sync)
         {
-            var started = Stopwatch.GetTimestamp();
-            var now = clock.GetUtcNow();
-            using var scope = scopes.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
-            var cutoff = now.AddDays(-options.Value.HistoryDays);
-            var listings = await db.Listings.AsNoTracking().Where(l => l.LastSeenAt >= cutoff).ToListAsync(ct);
-            var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.PosterKey, ct);
-            var sponsors = await db.VisaSponsors.AsNoTracking().ToDictionaryAsync(s => s.Key, ct);
-            var places = await db.PlaceLocations.AsNoTracking().Where(p => p.Latitude != null && p.Longitude != null)
-                .ToDictionaryAsync(p => p.Key, p => new GeoPoint(p.Latitude!.Value, p.Longitude!.Value), ct);
-            var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies,
-                sponsors: sponsors.Count == 0 ? null : sponsors) with
-            {
-                LiveSince = now.AddDays(-options.Value.LiveWindowDays),
-                Places = places,
-            };
-            _snapshot = snapshot;
-            var withPlace = snapshot.Roles.Where(r => r.Cluster.Locations.Count > 0).ToList();
-            log.LogInformation("Analysis rebuilt in {ElapsedMs} ms: {Adverts} adverts, {Roles} roles; {LocatedRoles} of {RolesWithPlace} roles with a place located",
-                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, listings.Count, snapshot.Roles.Count,
-                withPlace.Count(r => snapshot.IsLocated(r.Cluster)), withPlace.Count);
-            return snapshot;
-        }
-        finally
-        {
-            _gate.Release();
+            return _lastFailure is { } failure && failure.At + RetryFailedAfter > clock.GetUtcNow()
+                ? (failure.At + RetryFailedAfter, failure.Error)
+                : null;
         }
     }
 
-    private void StartBackgroundRefresh()
+    /// <summary>The rebuild in progress for requests, or a new one; it stops only when the app does.</summary>
+    private Task<MarketSnapshot> SharedRebuild()
     {
-        if (Interlocked.Exchange(ref _refreshing, 1) == 1) return;
-        _ = Task.Run(async () =>
+        lock (_sync)
         {
-            try { await RefreshAsync(); }
-            catch (Exception ex) { log.LogError(ex, "Background snapshot refresh failed; serving the previous snapshot"); }
-            finally { Volatile.Write(ref _refreshing, 0); }
-        });
+            if (_shared is { IsCompleted: false } running) return running;
+            return _shared = Task.Run(SharedRebuildAsync);
+        }
     }
+
+    private async Task<MarketSnapshot> SharedRebuildAsync()
+    {
+        await _gate.WaitAsync(_stopping);
+        try
+        {
+            // Another rebuild (the worker's, or a shared one just finished) may have made this one unnecessary.
+            if (_snapshot is { } current && IsFresh(current)) return current;
+            return await RebuildAsync(_stopping);
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task RefreshInBackgroundAsync()
+    {
+        try { await SharedRebuild(); }
+        catch { /* logged by RebuildAsync, or the app is stopping; the previous snapshot is still served */ }
+    }
+
+    /// <summary>One rebuild; the caller holds <see cref="_gate"/>. Records a failure for the backoff, or clears it.</summary>
+    private async Task<MarketSnapshot> RebuildAsync(CancellationToken ct)
+    {
+        try
+        {
+            var snapshot = await AnalyseAsync(ct);
+            lock (_sync) _lastFailure = null;
+            return snapshot;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;   // shutting down, or the worker's poll was cancelled: not a failure
+        }
+        catch (Exception ex)
+        {
+            var at = clock.GetUtcNow();
+            lock (_sync) _lastFailure = (at, ex);
+            log.LogError(ex, "Rebuilding the analysis failed ({Served}); requests won't try again before {RetryAt:u}",
+                _snapshot is null ? "no analysis to serve yet" : "serving the previous one", at + RetryFailedAfter);
+            throw;
+        }
+    }
+
+    private async Task<MarketSnapshot> AnalyseAsync(CancellationToken ct)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var now = clock.GetUtcNow();
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
+        var cutoff = now.AddDays(-options.Value.HistoryDays);
+        var listings = await db.Listings.AsNoTracking().Where(l => l.LastSeenAt >= cutoff).ToListAsync(ct);
+        var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.PosterKey, ct);
+        var sponsors = await db.VisaSponsors.AsNoTracking().ToDictionaryAsync(s => s.Key, ct);
+        var places = await db.PlaceLocations.AsNoTracking().Where(p => p.Latitude != null && p.Longitude != null)
+            .ToDictionaryAsync(p => p.Key, p => new GeoPoint(p.Latitude!.Value, p.Longitude!.Value), ct);
+        var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies,
+            sponsors: sponsors.Count == 0 ? null : sponsors) with
+        {
+            LiveSince = now.AddDays(-options.Value.LiveWindowDays),
+            Places = places,
+        };
+        _snapshot = snapshot;
+        var withPlace = snapshot.Roles.Where(r => r.Cluster.Locations.Count > 0).ToList();
+        log.LogInformation("Analysis rebuilt in {ElapsedMs} ms: {Adverts} adverts, {Roles} roles; {LocatedRoles} of {RolesWithPlace} roles with a place located",
+            (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, listings.Count, snapshot.Roles.Count,
+            withPlace.Count(r => snapshot.IsLocated(r.Cluster)), withPlace.Count);
+        return snapshot;
+    }
+}
+
+/// <summary>
+/// No snapshot exists and the last rebuild failed less than <see cref="MarketSnapshotService.RetryFailedAfter"/> ago:
+/// thrown at once rather than waiting for the database again. <see cref="RetryAt"/> is when a request may try again.
+/// </summary>
+public sealed class SnapshotUnavailableException(DateTimeOffset retryAt, Exception lastFailure)
+    : Exception("The analysis is temporarily unavailable: the last rebuild failed.", lastFailure)
+{
+    public DateTimeOffset RetryAt { get; } = retryAt;
 }
