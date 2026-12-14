@@ -162,7 +162,7 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
         {
             e.ToTable("place_locations");
             e.HasKey(x => x.Key);
-            e.Property(x => x.Key).HasMaxLength(200);
+            e.Property(x => x.Key).HasMaxLength(Places.PlaceLocationRecord.MaxKeyLength);
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(24);
             e.Property(x => x.Version).HasMaxLength(40);

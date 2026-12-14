@@ -159,6 +159,21 @@ public sealed class PlaceLocationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_name_whose_key_would_not_fit_its_column_is_skipped_and_the_rest_are_still_located()
+    {
+        // "&" becomes " and " in the key, so a name that fits the adverts' 200-character location can make a longer key.
+        var oversized = "Ash" + string.Concat(Enumerable.Repeat(" & Ash", 30));
+        Assert.True(oversized.Length <= 200 && PlaceLocator.Key(oversized).Length > PlaceLocationRecord.MaxKeyLength);
+        await AdvertisedIn(oversized, "Cambridge");
+
+        await Service(new FakePlaces()).RunAsync();
+
+        var stored = await _store.NewContext().PlaceLocations.AsNoTracking().ToListAsync();
+        Assert.Equal(["cambridge"], stored.Select(p => p.Key));
+        Assert.Contains(_logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("too long"));
+    }
+
+    [Fact]
     public async Task Each_poll_logs_how_many_place_names_are_located_and_why_the_rest_are_not()
     {
         await AdvertisedIn("Cambridge", "Elmbridge", "Gloucestershire", "North Yorkshire");
