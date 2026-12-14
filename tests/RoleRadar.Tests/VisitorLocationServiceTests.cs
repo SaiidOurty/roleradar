@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
@@ -37,7 +38,11 @@ public sealed class VisitorLocationServiceTests : IDisposable
     private VisitorLocationService Service() => new(Districts, Reference,
         new PlaceSearchClient(new HttpClient(_http), _logs.For<PlaceSearchClient>()) { PauseBetweenCalls = TimeSpan.Zero },
         new PostcodeDistrictClient(new HttpClient(_http), _logs.For<PostcodeDistrictClient>()),
-        _cache, Budget, Db, _logs.For<VisitorLocationService>());
+        _cache, Budget, Scopes(), _logs.For<VisitorLocationService>());
+
+    /// <summary>Gives the service this test's database, as the app's scopes would.</summary>
+    private IServiceScopeFactory Scopes() =>
+        new ServiceCollection().AddScoped(_ => _store.NewContext()).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
 
     private Task<VisitorLookup> Resolve(string text) => Service().ResolveAsync(text);
 
@@ -167,7 +172,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
             new PlaceSearchClient(new HttpClient(_http), _logs.For<PlaceSearchClient>()) { PauseBetweenCalls = TimeSpan.Zero },
             new PostcodeDistrictClient(new HttpClient(_http), _logs.For<PostcodeDistrictClient>()),
             new VisitorLookupCache(), new VisitorCallBudget(_clock, Options.Create(new RoleRadarOptions { VisitorLookupsPerMinute = 600 })),
-            Db, _logs.For<VisitorLocationService>());
+            Scopes(), _logs.For<VisitorLocationService>());
     }
 
     [Theory]

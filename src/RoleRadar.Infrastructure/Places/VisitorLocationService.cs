@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
@@ -18,6 +19,10 @@ namespace RoleRadar.Infrastructure.Places;
 /// Privacy: a full postcode is cut to its district before anything here sees it (<see cref="VisitorPlaceInput"/>), so
 /// only the district is ever looked up, cached or logged.
 /// </para>
+/// <para>
+/// Stored places are read in a scope of their own, so a page that keeps this service for a whole visit never shares a
+/// database context between lookups.
+/// </para>
 /// </summary>
 public sealed class VisitorLocationService(
     PostcodeDistricts districts,
@@ -26,7 +31,7 @@ public sealed class VisitorLocationService(
     PostcodeDistrictClient northernIreland,
     VisitorLookupCache cache,
     VisitorCallBudget budget,
-    RoleRadarDbContext db,
+    IServiceScopeFactory scopes,
     ILogger<VisitorLocationService> log)
 {
     public async Task<VisitorLookup> ResolveAsync(string? text, CancellationToken ct = default)
@@ -96,7 +101,8 @@ public sealed class VisitorLocationService(
         var key = PlaceLocator.Key(name);
         try
         {
-            var stored = await db.PlaceLocations.AsNoTracking()
+            await using var scope = scopes.CreateAsyncScope();
+            var stored = await scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>().PlaceLocations.AsNoTracking()
                 .Where(p => p.Key == key && p.Latitude != null && p.Longitude != null)
                 .Select(p => new { p.Name, p.Latitude, p.Longitude })
                 .FirstOrDefaultAsync(ct);
