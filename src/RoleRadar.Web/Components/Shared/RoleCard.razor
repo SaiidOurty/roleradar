@@ -7,7 +7,14 @@
             <p class="role-stack"><span class="visually-hidden">Stack: </span>@stack</p>
         }
         <div class="role-meta">
-            <span title="@string.Join(", ", Role.Cluster.Locations)"><Icon Name="pin" />@UiFormat.Places(Role.Cluster)</span>
+            @if (Measured)
+            {
+                <span class="role-distance" title="Straight-line distance to the role's nearest place (@string.Join(", ", Role.Cluster.Locations)), not a commute"><Icon Name="pin" />@UiFormat.PlacesFrom(Role, Distance)</span>
+            }
+            else
+            {
+                <span title="@string.Join(", ", Role.Cluster.Locations)"><Icon Name="pin" />@UiFormat.Places(Role.Cluster)</span>
+            }
             <span><Icon Name="pound" />@UiFormat.SalaryWithBasis(Role)</span>
             @if (WorkLine(Role.Cluster.Arrangement) is { Length: > 0 } work)
             {
@@ -55,6 +62,12 @@
     [Parameter] public AppliedMatch? Applied { get; set; }
 
     [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+
+    /// <summary>The visitor gave a place: show how far the role is instead of where.</summary>
+    [Parameter] public bool Measured { get; set; }
+
+    /// <summary>How far it is from the visitor's place; null when remote or none of its places is located.</summary>
+    [Parameter] public RoleDistance? Distance { get; set; }
 
     /// <summary>"Hybrid, 2 days in office · Contract, outside IR35"; empty when the adverts don't say.</summary>
     private static string WorkLine(WorkArrangement a) =>

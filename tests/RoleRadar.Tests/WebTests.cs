@@ -1,7 +1,10 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http;
 using RoleRadar.Core;
 using RoleRadar.Web;
 using RoleRadar.Web.Components.Shared;
+
+using static RoleRadar.Tests.TestData;
 
 namespace RoleRadar.Tests;
 
@@ -83,6 +86,44 @@ public class WebTests
 
         Assert.Null(query);
         Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsAssignableFrom<IStatusCodeHttpResult>(error).StatusCode);
+    }
+
+    [Fact]
+    public void A_card_says_how_far_a_role_is_or_why_it_cant()
+    {
+        var office = Role(Listing(location: "Cambridge"), Listing(location: "Ely"));
+        var remote = Role(Listing(location: "Remote"));
+
+        Assert.Equal("about 12 miles · Ely", UiFormat.PlacesFrom(office, new RoleDistance("Ely", 12.3)));
+        Assert.Equal("under 1 mile · Cambridge", UiFormat.PlacesFrom(office, new RoleDistance("Cambridge", 0.2)));
+        Assert.Equal("Cambridge +1 · location not precise", UiFormat.PlacesFrom(office, null));
+        Assert.Equal("Remote", UiFormat.PlacesFrom(remote, new RoleDistance("Leeds", 3)));
+    }
+
+    [Fact]
+    public void Distance_parameters_join_the_query_and_near_is_looked_up_afterwards()
+    {
+        var (query, error) = new RoleFilter { Near = "CB2", Radius = 10, Remote = false, Unlocated = true }.Parse();
+
+        Assert.Null(error);
+        Assert.Equal(new RoleQuery(Radius: 10, IncludeRemote: false, IncludeUnlocated: true), query);
+        Assert.Equal(new RoleQuery(), new RoleFilter { Near = "Cambridge" }.Parse().Query);
+    }
+
+    [Theory]
+    [InlineData("CB2 1TN", null, null, "send CB2, not a full postcode")]
+    [InlineData("cb21tn", null, null, "send CB2, not a full postcode")]
+    [InlineData("CB2", 7, null, "radius must be 5, 10, 25, 50, 100")]
+    [InlineData(null, 10, null, "need near")]
+    [InlineData(null, null, false, "need near")]
+    public void Bad_distance_parameters_are_a_400_that_says_why(string? near, int? radius, bool? remote, string says)
+    {
+        var (query, error) = new RoleFilter { Near = near, Radius = radius, Remote = remote }.Parse();
+
+        Assert.Null(query);
+        var problem = Assert.IsType<ProblemHttpResult>(error);
+        Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+        Assert.Contains(says, problem.ProblemDetails.Detail);
     }
 
     [Theory]

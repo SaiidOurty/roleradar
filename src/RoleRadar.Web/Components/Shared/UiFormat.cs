@@ -108,6 +108,15 @@ public static class UiFormat
     public static string Places(RoleCluster c) =>
         c.Locations.Count switch { 0 => "Location not stated", 1 => c.Locations[0], var n => $"{c.Locations[0]} +{n - 1}" };
 
+    /// <summary>
+    /// Where a role is, once the visitor has given a place: "about 12 miles · Cambridge" (to its nearest located place),
+    /// "Remote", or its places with "location not precise" when none of them has a location.
+    /// </summary>
+    public static string PlacesFrom(RoleView role, RoleDistance? distance) =>
+        RoleQuery.IsRemote(role) ? "Remote"
+        : distance is not null ? $"{distance.Text} · {distance.Place}"
+        : $"{Places(role.Cluster)} · location not precise";
+
     public static string Poster(PosterType p) => p switch
     {
         PosterType.Agency => "Agency",

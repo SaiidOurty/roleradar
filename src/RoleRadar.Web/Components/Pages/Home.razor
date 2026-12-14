@@ -3,6 +3,7 @@
 @inject MarketSnapshotService Snapshots
 @inject TimeProvider Clock
 @inject AppliedStore Applied
+@inject NavigationManager Nav
 
 <PageTitle>Role Radar · one real role, not six adverts</PageTitle>
 
@@ -67,6 +68,20 @@
 
             <CategoryNav Current="@_category" Path="/" Fragment="roles" Label="Show roles in" />
 
+            <div class="location-row">
+                <LocationBox Location="_near" LocationChanged="OnLocationChanged" FromLink="@NearQuery" />
+                @if (_near is not null)
+                {
+                    <select @bind="_radius" @bind:after="ApplyFilters" aria-label="Distance">
+                        @foreach (var miles in RoleQuery.RadiusOptions)
+                        {
+                            <option value="@miles">Within @miles miles</option>
+                        }
+                    </select>
+                    <label class="check"><input type="checkbox" @bind="_includeRemote" @bind:after="ApplyFilters" /> Include remote roles</label>
+                }
+            </div>
+
             <div class="filters" role="search" aria-label="Filter roles">
                 <input type="search" placeholder="Search titles, e.g. junior, senior, contract, React" @bind="_query" @bind:event="oninput" @bind:after="OnQueryTypedAsync" aria-label="Search roles" />
                 <select @bind="_verdict" @bind:after="ApplyFilters" aria-label="Filter by verdict">
@@ -76,6 +91,10 @@
                     <option value="@Verdict.TreatWithCaution">Treat with caution</option>
                 </select>
                 <select @bind="_sort" @bind:after="ApplyFilters" aria-label="Sort roles">
+                    @if (_near is not null)
+                    {
+                        <option value="nearest">Nearest first</option>
+                    }
                     <option value="score">Best signal first</option>
                     <option value="newest">Newest first</option>
                     <option value="posters">Most adverts first</option>
@@ -105,6 +124,13 @@
 
             <p class="result-count" aria-live="polite">
                 <span>@UiFormat.Count(_visible.Count, "role")</span>
+                @if (_unlocatedLeftOut > 0)
+                {
+                    <span class="muted">
+                        @UiFormat.Count(_unlocatedLeftOut, "role") without a precise location @(_unlocatedLeftOut == 1 ? "isn't" : "aren't") shown.
+                        <button type="button" class="link-button" @onclick="IncludeUnlocated">Show @(_unlocatedLeftOut == 1 ? "it" : "them")</button>
+                    </span>
+                }
                 <a class="rss" href="@FeedUrl" data-enhance-nav="false" title="Get new roles matching this search in any RSS reader"><Icon Name="rss" Size="16" />RSS for this search</a>
             </p>
 
@@ -120,7 +146,7 @@
             <div class="roles">
                 @foreach (var r in _visible.Take(_shown))
                 {
-                    <RoleCard Role="r" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" />
+                    <RoleCard Role="r" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
                 }
             </div>
 
@@ -208,6 +234,16 @@
     private string _mode = "", _terms = "";
     private bool _hideApplied;
 
+    // Distance (#39): set once the visitor gives a place. Roles with no located place are left out until asked for.
+    private VisitorLocation? _near;
+    private int _radius = RoleQuery.DefaultRadius;
+    private bool _includeRemote = true, _includeUnlocated;
+    private int _unlocatedLeftOut;
+    private Dictionary<string, RoleDistance> _distances = [];
+
+    /// <summary>A place from a link (<c>?near=CB2</c>): the label only, as the RSS and API links carry it.</summary>
+    [SupplyParameterFromQuery(Name = "near")] private string? NearQuery { get; set; }
+
     /// <summary>Applications saved in this browser, matched to roles by key. Empty until the page is interactive.</summary>
     private Dictionary<string, AppliedMatch> _applied = [];
 
@@ -272,7 +308,32 @@
     private void ApplyFilters()
     {
         _shown = PageSize;
-        _visible = Filter().ToList();
+        var query = CurrentQuery;
+        var roles = Shown(_snapshot!.Roles).ToList();
+        _visible = Sorted(query.Apply(roles, _snapshot.PointOf), query).ToList();
+        _unlocatedLeftOut = query.UnlocatedLeftOut(roles, _snapshot.PointOf);
+        _distances = query.Near is null ? []
+            : _visible.Select(r => (r.Cluster.Key, Distance: query.DistanceTo(r, _snapshot.PointOf)))
+                      .Where(x => x.Distance is not null).ToDictionary(x => x.Key, x => x.Distance!);
+    }
+
+    /// <summary>A place is set (nearest first becomes the order) or cleared (back to best signal first).</summary>
+    private void OnLocationChanged(VisitorLocation? location)
+    {
+        _near = location;
+        if (location is not null) _sort = "nearest";
+        else if (_sort == "nearest") _sort = "score";
+        _includeUnlocated = false;
+        ApplyFilters();
+        // The address follows the place, label only, so a copied link or a refresh shows the same roles.
+        if (!string.Equals(location?.Label, NearQuery, StringComparison.OrdinalIgnoreCase))
+            Nav.NavigateTo(Nav.GetUriWithQueryParameter("near", location?.Label), replace: true);
+    }
+
+    private void IncludeUnlocated()
+    {
+        _includeUnlocated = true;
+        ApplyFilters();
     }
 
     /// <summary>The filters on screen, as the same query the API and RSS feed run, so the feed link returns these roles.</summary>
@@ -283,17 +344,24 @@
         Mode: Enum.TryParse<WorkMode>(_mode, out var mode) ? mode : null,
         Contract: _terms switch { "permanent" => false, "contract" or "outside" => true, _ => null },
         Ir35: _terms == "outside" ? Ir35.Outside : null,
-        Verdict: Enum.TryParse<Verdict>(_verdict, out var verdict) ? verdict : null);
+        Verdict: Enum.TryParse<Verdict>(_verdict, out var verdict) ? verdict : null,
+        Near: _near, Radius: _radius, IncludeRemote: _includeRemote, IncludeUnlocated: _includeUnlocated);
 
     private string FeedUrl => "/feed.xml?" + (CurrentQuery with { Category = _category ?? Categories.AllKey }).ToQueryString();
 
-    private IEnumerable<RoleView> Filter()
+    /// <summary>The page's own filters, which the API and feed don't have: live roles only, and hiding roles applied to.</summary>
+    private IEnumerable<RoleView> Shown(IEnumerable<RoleView> roles)
     {
-        var roles = CurrentQuery.Apply(_snapshot!.Roles);
         if (_liveOnly) roles = roles.Where(r => _snapshot!.IsLive(r.Cluster));
         if (_hideApplied) roles = roles.Where(r => !_applied.ContainsKey(r.Cluster.Key));
+        return roles;
+    }
+
+    private IEnumerable<RoleView> Sorted(IEnumerable<RoleView> roles, RoleQuery query)
+    {
         return _sort switch
         {
+            "nearest" when query.Near is not null => query.NearestFirst(roles, _snapshot!.PointOf),
             "newest" => roles.OrderByDescending(r => r.Cluster.FirstAdvertisedAt),
             "posters" => roles.OrderByDescending(r => r.Cluster.Listings.Count),
             _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstAdvertisedAt),
