@@ -11,16 +11,33 @@ namespace RoleRadar.Core;
 /// <param name="Contract">True for contract roles only, false for permanent or unstated only.</param>
 /// <param name="Ir35">Only contracts with this stated IR35 status.</param>
 /// <param name="Verdict">Only roles with this verdict.</param>
+/// <param name="Near">
+/// Only roles within <see cref="RadiusMiles"/> of here, in a straight line to the nearest of a role's located places.
+/// Remote roles are kept whatever the distance (unless <paramref name="IncludeRemote"/> is false); roles with no
+/// located place are left out (unless <paramref name="IncludeUnlocated"/>), and <see cref="UnlocatedLeftOut"/> counts them.
+/// </param>
+/// <param name="Radius">Miles from <paramref name="Near"/>: one of <see cref="RadiusOptions"/>; null for <see cref="DefaultRadius"/>.</param>
 public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null, bool VisaSponsor = false,
-    WorkMode? Mode = null, bool? Contract = null, Ir35? Ir35 = null, Verdict? Verdict = null)
+    WorkMode? Mode = null, bool? Contract = null, Ir35? Ir35 = null, Verdict? Verdict = null,
+    VisitorLocation? Near = null, int? Radius = null, bool IncludeRemote = true, bool IncludeUnlocated = false)
 {
+    public static readonly IReadOnlyList<int> RadiusOptions = [5, 10, 25, 50, 100];
+    public const int DefaultRadius = 25;
+
+    public int RadiusMiles => Radius ?? DefaultRadius;
+
     /// <summary>Longer searches are cut to this: no job title needs more, and it bounds the work per request.</summary>
     public const int MaxQueryLength = 100;
 
     private string? Search => string.IsNullOrWhiteSpace(Q) ? null : (Q.Trim() is { Length: > MaxQueryLength } cut ? cut[..MaxQueryLength] : Q.Trim());
 
-    public IEnumerable<RoleView> Apply(IEnumerable<RoleView> roles)
+    /// <summary>
+    /// The roles these filters keep. <paramref name="pointOf"/> locates a role's place names
+    /// (<see cref="MarketSnapshot.PointOf"/>); it's needed only when <see cref="Near"/> is set.
+    /// </summary>
+    public IEnumerable<RoleView> Apply(IEnumerable<RoleView> roles, Func<string, GeoPoint?>? pointOf = null)
     {
+        if (Near is not null && pointOf is null) throw new ArgumentNullException(nameof(pointOf), "A distance filter needs the places' locations.");
         var search = Search;
         var tokens = search is null ? null : Text.TitleTokens(search);
         return roles.Where(r => r.Signal.Score >= (MinScore ?? 0))
@@ -32,7 +49,33 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
              .Where(r => Verdict is null || r.Signal.Verdict == Verdict)
              .Where(r => search is null ||
                          r.Cluster.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                         (tokens!.Count > 0 && tokens.All(r.Cluster.TitleTokens.Contains)));
+                         (tokens!.Count > 0 && tokens.All(r.Cluster.TitleTokens.Contains)))
+             .Where(r => Near is null || IsNear(r, pointOf!));
+    }
+
+    /// <summary>How far the role is from <see cref="Near"/>; null with no location set, or when none of its places is located.</summary>
+    public RoleDistance? DistanceTo(RoleView role, Func<string, GeoPoint?> pointOf) =>
+        Near is null ? null : RoleDistance.Nearest(role.Cluster, Near.Point, pointOf);
+
+    /// <summary>Roles that match every other filter but were left out because none of their places has a location.</summary>
+    public int UnlocatedLeftOut(IEnumerable<RoleView> roles, Func<string, GeoPoint?> pointOf) =>
+        Near is null || IncludeUnlocated ? 0
+            : (this with { IncludeUnlocated = true }).Apply(roles, pointOf).Count(r => !IsRemote(r) && DistanceTo(r, pointOf) is null);
+
+    /// <summary>Located roles nearest first, then remote roles, then any without a location; best signal first within each.</summary>
+    public IEnumerable<RoleView> NearestFirst(IEnumerable<RoleView> roles, Func<string, GeoPoint?> pointOf) =>
+        roles.Select(r => (Role: r, Distance: IsRemote(r) ? null : DistanceTo(r, pointOf)))
+             .OrderBy(x => x.Distance is not null ? 0 : IsRemote(x.Role) ? 1 : 2)
+             .ThenBy(x => x.Distance?.Miles ?? 0)
+             .ThenByDescending(x => x.Role.Signal.Score)
+             .Select(x => x.Role);
+
+    public static bool IsRemote(RoleView role) => role.Cluster.Arrangement.Mode == WorkMode.Remote;
+
+    private bool IsNear(RoleView role, Func<string, GeoPoint?> pointOf)
+    {
+        if (IsRemote(role)) return IncludeRemote;
+        return DistanceTo(role, pointOf) is { } distance ? distance.Miles <= RadiusMiles : IncludeUnlocated;
     }
 
     /// <summary>These filters as URL parameters (without the "?"), in the form /api/roles and /feed.xml read.</summary>
@@ -47,6 +90,14 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
         if (Contract is { } c) parts.Add($"contract={(c ? "true" : "false")}");
         if (Ir35 is RoleRadar.Core.Ir35.Outside or RoleRadar.Core.Ir35.Inside) parts.Add($"ir35={Ir35.ToString()!.ToLowerInvariant()}");
         if (Verdict is { } v) parts.Add($"verdict={v.ToString().ToLowerInvariant()}");
+        if (Near is { } near)
+        {
+            // Only the label: never a full postcode, which is never kept (see VisitorPlaceInput).
+            parts.Add($"near={Uri.EscapeDataString(near.Label)}");
+            parts.Add($"radius={RadiusMiles}");
+            if (!IncludeRemote) parts.Add("remote=false");
+            if (IncludeUnlocated) parts.Add("unlocated=true");
+        }
         return string.Join('&', parts);
     }
 }
