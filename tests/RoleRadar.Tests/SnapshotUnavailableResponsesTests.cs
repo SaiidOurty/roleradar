@@ -26,7 +26,13 @@ public sealed class SnapshotUnavailableResponsesTests : IDisposable
         // The warm-up's rebuild fails on the unreadable advert, so there is no analysis and the backoff has started.
         await app.Services.GetServices<IHostedService>().OfType<SnapshotWarmUp>().Single().ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(30));
 
-        foreach (var (path, says) in new[] { ("/api/stats", "temporarily unavailable"), ("/feed.xml", "temporarily unavailable"), ("/", "Temporarily unavailable") })
+        // JSON is UTF-8 by definition, so only the text answers name their charset.
+        foreach (var (path, says, type, charset) in new[]
+                 {
+                     ("/api/stats", "temporarily unavailable", "application/problem+json", (string?)null),
+                     ("/feed.xml", "temporarily unavailable", "text/plain", "utf-8"),   // #58
+                     ("/", "Temporarily unavailable", "text/html", "utf-8"),
+                 })
         {
             using var response = await app.Http.GetAsync(path);
             var body = await response.Content.ReadAsStringAsync();
@@ -35,6 +41,7 @@ public sealed class SnapshotUnavailableResponsesTests : IDisposable
             var retryAfter = response.Headers.RetryAfter?.Delta;
             Assert.True(retryAfter > TimeSpan.Zero && retryAfter <= MarketSnapshotService.RetryFailedAfter, $"{path}: Retry-After {retryAfter}");
             Assert.True(body.Contains(says), $"{path}: {body[..Math.Min(body.Length, 300)]}");
+            Assert.Equal((type, charset), (response.Content.Headers.ContentType?.MediaType, response.Content.Headers.ContentType?.CharSet));
             foreach (var secret in new[] { _file, "Data Source", "Exception", "Bogus", "   at " })
                 Assert.DoesNotContain(secret, body);
         }

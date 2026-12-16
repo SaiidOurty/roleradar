@@ -33,6 +33,7 @@ public sealed class SnapshotUnavailableHandler(TimeProvider clock) : IExceptionH
         if (path.StartsWithSegments("/feed.xml"))
         {
             http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            http.Response.ContentType = "text/plain; charset=utf-8";   // a feed reader shows it as text, not as broken XML
             await http.Response.WriteAsync(Message, ct);
             return true;
         }
