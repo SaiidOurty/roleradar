@@ -152,8 +152,7 @@ public static class UiFormat
     /// </summary>
     public static string DescribeSearch(string query)
     {
-        var values = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(query);
-        var read = RoleQueryLink.Read(name => values.TryGetValue(name, out var v) ? v.ToString() : null);
+        var read = RoleQueryLink.ReadQueryString(query);
         var q = read.Query;
         var category = Categories.Find(q.Category)?.Name ?? "UK tech";
         var parts = new List<string>();

@@ -1,9 +1,7 @@
-using Microsoft.AspNetCore.WebUtilities;
 using RoleRadar.Core;
-using RoleRadar.Infrastructure.Ingestion;
 using RoleRadar.Infrastructure.Places;
 
-namespace RoleRadar.Web;
+namespace RoleRadar.Infrastructure.Ingestion;
 
 /// <summary>
 /// The live roles a saved search finds now, and how many are new to the visitor (see <see cref="SavedSearch"/>).
@@ -41,8 +39,7 @@ public sealed class SavedSearchRoles(MarketSnapshotService snapshots, VisitorLoc
     /// <summary>The search with its place looked up; null when the place can't be settled right now.</summary>
     private async Task<RoleQuery?> QueryAsync(string text, CancellationToken ct)
     {
-        var values = QueryHelpers.ParseQuery(text);
-        var read = RoleQueryLink.Read(name => values.TryGetValue(name, out var v) ? v.ToString() : null);
+        var read = RoleQueryLink.ReadQueryString(text);
         if (read.Near is null) return read.Query;
         var lookup = await places.ResolveAsync(read.Near, ct);
         return lookup.Location is { } location ? read.Query with { Near = location } : null;

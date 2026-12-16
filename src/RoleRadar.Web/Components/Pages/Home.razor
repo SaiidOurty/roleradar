@@ -5,7 +5,6 @@
 @inject AppliedStore Applied
 @inject SavedSearchStore Searches
 @inject NavigationManager Nav
-@using Microsoft.AspNetCore.WebUtilities
 
 <PageTitle>Role Radar · one real role, not six adverts</PageTitle>
 
@@ -358,8 +357,7 @@
     private bool ReadLink(string link)
     {
         _linkSeen = link;
-        var values = QueryHelpers.ParseQuery(link);
-        var read = RoleQueryLink.Read(name => values.TryGetValue(name, out var v) ? v.ToString() : null);
+        var read = RoleQueryLink.ReadQueryString(link);
         (_filters, _leftOut) = RoleListFilters.FromLink(read);
 
         if (read.Near is null) _near = null;

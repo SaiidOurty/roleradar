@@ -87,6 +87,18 @@ public class RoleQueryLinkTests
         Assert.Equal("Leeds", read.Near);
     }
 
+    [Fact]
+    public void A_query_string_is_read_as_a_browser_writes_it()
+    {
+        var read = RoleQueryLink.ReadQueryString("?q=senior+react%20dev&MODE=remote&q=ignored&near=Newport%2C%20Isle%20of%20Wight&flag&=x");
+
+        Assert.Empty(read.Problems);
+        Assert.Equal(new RoleQuery(Q: "senior react dev", Mode: WorkMode.Remote, Radius: null), read.Query with { Radius = null });
+        Assert.Equal("Newport, Isle of Wight", read.Near);
+        Assert.Equal(new RoleQuery(), RoleQueryLink.ReadQueryString("").Query);
+        Assert.Equal("100%", RoleQueryLink.ReadQueryString("q=100%").Query.Q);   // a stray % is kept, not an error
+    }
+
     /// <summary>A query string as the page and API see it: one value per name, unescaped.</summary>
     private static Func<string, string?> ValuesOf(string query)
     {
