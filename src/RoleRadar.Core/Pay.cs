@@ -14,6 +14,18 @@ public static class Pay
 
     public static decimal Midpoint((decimal Min, decimal Max) range) => (range.Min + range.Max) / 2;
 
+    /// <summary>
+    /// The pay period the job board states for an advert ("per annum", "per day", "per hour"); null when it doesn't
+    /// say or says something else. Never guessed from the size of the figure.
+    /// </summary>
+    public static PayPeriod? PeriodOf(string? salaryType) => salaryType?.Trim().ToLowerInvariant() switch
+    {
+        "per annum" => PayPeriod.Year,
+        "per day" => PayPeriod.Day,
+        "per hour" => PayPeriod.Hour,
+        _ => null,
+    };
+
     /// <summary>The midpoint of a range when it is an annual salary; null for day rates.</summary>
     public static decimal? AnnualMidpoint((decimal Min, decimal Max)? range) =>
         range is { } r && Midpoint(r) is var mid && mid > DayRateCeiling ? mid : null;
