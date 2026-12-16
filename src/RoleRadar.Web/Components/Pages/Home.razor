@@ -4,6 +4,7 @@
 @inject TimeProvider Clock
 @inject AppliedStore Applied
 @inject NavigationManager Nav
+@using Microsoft.AspNetCore.WebUtilities
 
 <PageTitle>Role Radar · one real role, not six adverts</PageTitle>
 
@@ -66,25 +67,30 @@
                 </div>
             </div>
 
-            <CategoryNav Current="@_category" Path="/" Fragment="roles" Label="Show roles in" />
+            <CategoryNav Current="@_category" Path="/" Fragment="roles" Keep="@SearchParameters" Label="Show roles in" />
 
             <div class="location-row">
                 <LocationBox Location="_near" LocationChanged="OnLocationChanged" FromLink="@NearQuery" />
                 @if (_near is not null)
                 {
-                    <select @bind="_radius" @bind:after="ApplyFilters" aria-label="Distance">
+                    <select @bind="_filters.Radius" @bind:after="FiltersChanged" aria-label="Distance">
                         @foreach (var miles in RoleQuery.RadiusOptions)
                         {
                             <option value="@miles">Within @miles miles</option>
                         }
                     </select>
-                    <label class="check"><input type="checkbox" @bind="_includeRemote" @bind:after="ApplyFilters" /> Include remote roles</label>
+                    <label class="check"><input type="checkbox" @bind="_filters.IncludeRemote" @bind:after="FiltersChanged" /> Include remote roles</label>
                 }
             </div>
 
+            @if (_leftOut.Count > 0)
+            {
+                <p class="muted small" role="status">@UiFormat.LeftOutOfLink(_leftOut)</p>
+            }
+
             <div class="filters" role="search" aria-label="Filter roles">
-                <input type="search" placeholder="Search titles, e.g. junior, senior, contract, React" @bind="_query" @bind:event="oninput" @bind:after="OnQueryTypedAsync" aria-label="Search roles" />
-                <select @bind="_verdict" @bind:after="ApplyFilters" aria-label="Filter by verdict">
+                <input type="search" placeholder="Search titles, e.g. junior, senior, contract, React" @bind="_filters.Query" @bind:event="oninput" @bind:after="OnQueryTypedAsync" aria-label="Search roles" />
+                <select @bind="_filters.Verdict" @bind:after="FiltersChanged" aria-label="Filter by verdict">
                     <option value="">All verdicts</option>
                     <option value="@Verdict.LikelyReal">Likely real</option>
                     <option value="@Verdict.MixedSignals">Mixed signals</option>
@@ -99,13 +105,13 @@
                     <option value="newest">Newest first</option>
                     <option value="posters">Most adverts first</option>
                 </select>
-                <select @bind="_mode" @bind:after="ApplyFilters" aria-label="Filter by working pattern">
+                <select @bind="_filters.Mode" @bind:after="FiltersChanged" aria-label="Filter by working pattern">
                     <option value="">Any working pattern</option>
                     <option value="@WorkMode.Remote">Remote</option>
                     <option value="@WorkMode.Hybrid">Hybrid</option>
                     <option value="@WorkMode.Office">Office-based</option>
                 </select>
-                <select @bind="_terms" @bind:after="ApplyFilters" aria-label="Filter by contract or permanent">
+                <select @bind="_filters.Terms" @bind:after="FiltersChanged" aria-label="Filter by contract or permanent">
                     <option value="">Permanent or contract</option>
                     <option value="permanent">Permanent</option>
                     <option value="contract">Contract</option>
@@ -114,7 +120,7 @@
                 <label class="check"><input type="checkbox" @bind="_liveOnly" @bind:after="ApplyFilters" /> Live roles only</label>
                 @if (_snapshot?.Sponsors is not null)
                 {
-                    <label class="check" title="Advertised by the employer itself, which is on the Home Office register of licensed Skilled Worker sponsors"><input type="checkbox" @bind="_sponsorsOnly" @bind:after="ApplyFilters" /> Visa sponsors only</label>
+                    <label class="check" title="Advertised by the employer itself, which is on the Home Office register of licensed Skilled Worker sponsors"><input type="checkbox" @bind="_filters.SponsorsOnly" @bind:after="FiltersChanged" /> Visa sponsors only</label>
                 }
                 @if (_applied.Count > 0)
                 {
@@ -226,18 +232,27 @@
     private RoleView? _example;
     private DateTimeOffset _now;
     private bool _isDemo;
-    private string _query = "";
-    private string _verdict = "";
     private string _sort = "score";
     private bool _liveOnly = true;
-    private bool _sponsorsOnly;
-    private string _mode = "", _terms = "";
     private bool _hideApplied;
 
     // Distance (#39): set once the visitor gives a place. Roles with no located place are left out until asked for.
     private VisitorLocation? _near;
-    private int _radius = RoleQuery.DefaultRadius;
-    private bool _includeRemote = true, _includeUnlocated;
+
+    /// <summary>The search filters on screen, read from and written to the URL (#72).</summary>
+    private RoleListFilters _filters = new();
+
+    /// <summary>A place from the link that hasn't been looked up (yet, or the lookup is busy): kept in the URL.</summary>
+    private string? _nearLabel;
+
+    /// <summary>A link's place is being looked up: its distance settings stay when it arrives.</summary>
+    private bool _awaitingLink;
+
+    /// <summary>Parameters of the last link read or written, so the page's own URL changes aren't read back.</summary>
+    private string? _linkSeen;
+
+    /// <summary>Values in the link the page couldn't use; shown until a filter changes.</summary>
+    private IReadOnlyList<string> _leftOut = [];
     private int _unlocatedLeftOut;
     private Dictionary<string, RoleDistance> _distances = [];
 
@@ -273,6 +288,7 @@
     protected override void OnParametersSet()
     {
         _category = CategoryLinks.Resolve(CategoryQuery);
+        if (new Uri(Nav.Uri).Query is var link && link != _linkSeen) ReadLink(link);
         if (_snapshot is null) return;
         // A live role that shows several kinds of score change makes the best worked example.
         _example = _snapshot.LiveRolesIn(_category)
@@ -302,8 +318,53 @@
         var typing = _typing = new CancellationTokenSource();
         try { await Task.Delay(250, typing.Token); }
         catch (TaskCanceledException) { return; }
-        ApplyFilters();
+        FiltersChanged();
     }
+
+    /// <summary>The filters from a link: a bad or stale value is left out and named, never an error.</summary>
+    private void ReadLink(string link)
+    {
+        _linkSeen = link;
+        var values = QueryHelpers.ParseQuery(link);
+        var read = RoleQueryLink.Read(name => values.TryGetValue(name, out var v) ? v.ToString() : null);
+        (_filters, _leftOut) = RoleListFilters.FromLink(read);
+
+        if (read.Near is null) _near = null;
+        else if (!string.Equals(read.Near, _near?.Label, StringComparison.OrdinalIgnoreCase))
+        {
+            _near = null;              // the place box looks the link's place up (FromLink)
+            _awaitingLink = true;
+        }
+        _nearLabel = _near?.Label ?? read.Near;
+        if (_near is null && _sort == "nearest") _sort = "score";
+    }
+
+    /// <summary>A search filter changed: show the roles and put the search in the URL.</summary>
+    private void FiltersChanged()
+    {
+        _leftOut = [];
+        _awaitingLink = false;
+        ApplyFilters();
+        WriteLink();
+    }
+
+    /// <summary>
+    /// The search into the address (replacing it, no new history entry), so a refresh or a copied link shows the same
+    /// roles. Only once interactive: while prerendering the address is the one asked for.
+    /// </summary>
+    private void WriteLink()
+    {
+        if (!RendererInfo.IsInteractive) return;
+        var href = CategoryLinks.Href("/", _category, null, SearchParameters);
+        var query = href.IndexOf('?') is var i and >= 0 ? href[i..] : "";
+        if (query == new Uri(Nav.Uri).Query) return;
+        _linkSeen = query;
+        Nav.NavigateTo(href, replace: true);
+    }
+
+    /// <summary>The search's URL parameters other than category, which the category links set themselves.</summary>
+    private (string Name, string? Value)[] SearchParameters =>
+        (CurrentQuery with { Category = null }).ToParameters(_nearLabel).Select(p => (p.Name, (string?)p.Value)).ToArray();
 
     private void ApplyFilters()
     {
@@ -321,33 +382,25 @@
     private void OnLocationChanged(VisitorLocation? location)
     {
         _near = location;
+        _nearLabel = location?.Label;
         if (location is not null) _sort = "nearest";
         else if (_sort == "nearest") _sort = "score";
-        _includeUnlocated = false;
+        if (!_awaitingLink) _filters.IncludeUnlocated = false;   // a link's own choice stays
+        _awaitingLink = false;
         ApplyFilters();
-        // The address follows the place, label only, so a copied link or a refresh shows the same roles.
-        if (!string.Equals(location?.Label, NearQuery, StringComparison.OrdinalIgnoreCase))
-            Nav.NavigateTo(Nav.GetUriWithQueryParameter("near", location?.Label), replace: true);
+        WriteLink();
     }
 
     private void IncludeUnlocated()
     {
-        _includeUnlocated = true;
-        ApplyFilters();
+        _filters.IncludeUnlocated = true;
+        FiltersChanged();
     }
 
     /// <summary>The filters on screen, as the same query the API and RSS feed run, so the feed link returns these roles.</summary>
-    private RoleQuery CurrentQuery => new(
-        Q: _query,
-        Category: _category,
-        VisaSponsor: _sponsorsOnly,
-        Mode: Enum.TryParse<WorkMode>(_mode, out var mode) ? mode : null,
-        Contract: _terms switch { "permanent" => false, "contract" or "outside" => true, _ => null },
-        Ir35: _terms == "outside" ? Ir35.Outside : null,
-        Verdict: Enum.TryParse<Verdict>(_verdict, out var verdict) ? verdict : null,
-        Near: _near, Radius: _radius, IncludeRemote: _includeRemote, IncludeUnlocated: _includeUnlocated);
+    private RoleQuery CurrentQuery => _filters.ToQuery(_category, _near);
 
-    private string FeedUrl => "/feed.xml?" + (CurrentQuery with { Category = _category ?? Categories.AllKey }).ToQueryString();
+    private string FeedUrl => "/feed.xml?" + (CurrentQuery with { Category = _category ?? Categories.AllKey }).ToQueryString(_nearLabel);
 
     /// <summary>The page's own filters, which the API and feed don't have: live roles only, and hiding roles applied to.</summary>
     private IEnumerable<RoleView> Shown(IEnumerable<RoleView> roles)

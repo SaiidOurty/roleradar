@@ -55,6 +55,8 @@ Before writing any of these, use the one that exists:
 | Money, money differences, "3 days ago", "2 h 10 min", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Elapsed`, `Percent` |
 | A role's pay and its period ("£400–£450/day"); the period only when every advert's board states the same one, never guessed | `RoleCluster.SalaryPeriod` (from `Pay.PeriodOf`), shown by `UiFormat.Salary` |
 | A card's place and work lines ("Remote" said once), and the list's "Show the other 47 roles" | `UiFormat.PlaceLine`, `PlaceTitle`, `WorkLine`, `ShowMore` |
+| A role search as URL parameters, and back (page, `/api/roles`, `/feed.xml`, saved searches) | `RoleQuery.ToParameters` / `ToQueryString`, read back by `RoleQueryLink.Read` (bad values named, not guessed) |
+| The roles page's filters ↔ its search and URL; a link's unusable values left out with a notice | `RoleListFilters` (`FromLink`, `ToQuery`), `UiFormat.LeftOutOfLink` |
 | A bar in a bar list | `<BarRow>` |
 | Share of adverts stating pay (overall, by skill, by advertiser, by week) | `Insights.PayStated`, `PayStatedBySkill`, `PayStatedByAdvertiser`, `PayHiddenByAdvertiser`, `PayStatedByWeek` |
 | Writing CSV (quoting, formula-injection guard, Excel BOM) | `Csv.Write` |
