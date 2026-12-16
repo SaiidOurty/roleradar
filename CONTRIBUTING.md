@@ -54,6 +54,8 @@ Before writing any of these, use the one that exists:
 | "1 role" / "3 roles" | `UiFormat.Count`, `UiFormat.Plural` |
 | Money, money differences, "3 days ago", "2 h 10 min", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Elapsed`, `Percent` |
 | A role's pay and its period ("£400–£450/day"); the period only when every advert's board states the same one, never guessed | `RoleCluster.SalaryPeriod` (from `Pay.PeriodOf`), shown by `UiFormat.Salary` |
+| The fewest roles a pay statistic may use | `Pay.MinimumSample` (10) |
+| How live pay is stated (periods, the £2,000 size rule, roles mixing periods, small estimates), logged on each rebuild | `PayQuality.Measure`, logged by `MarketSnapshotService` as "Pay data: …" |
 | A card's place and work lines ("Remote" said once), and the list's "Show the other 47 roles" | `UiFormat.PlaceLine`, `PlaceTitle`, `WorkLine`, `ShowMore` |
 | A role search as URL parameters, and back (page, `/api/roles`, `/feed.xml`, saved searches) | `RoleQuery.ToParameters` / `ToQueryString`, read back by `RoleQueryLink.Read` (bad values named, not guessed) |
 | The roles page's filters ↔ its search and URL; a link's unusable values left out with a notice | `RoleListFilters` (`FromLink`, `ToQuery`), `UiFormat.LeftOutOfLink` |

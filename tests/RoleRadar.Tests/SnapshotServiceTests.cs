@@ -130,6 +130,24 @@ public sealed class SnapshotServiceTests : IDisposable
         Assert.Equal(2, (await _snapshots.GetAsync()).Stats.TotalListings);
     }
 
+    [Fact]
+    public async Task Each_rebuild_logs_how_live_pay_is_stated()
+    {
+        await AddListingAsync("A");
+        var logs = new LogRecorder();
+        var snapshots = new MarketSnapshotService(_services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new RoleRadarOptions()), _clock, logs.For<MarketSnapshotService>());
+
+        await snapshots.RefreshAsync();
+
+        var pay = Assert.Single(logs.Starting("Pay data:"));
+        Assert.Equal(1, pay["Adverts"]);
+        Assert.Equal(1, pay["NoPeriod"]);
+        Assert.Equal(0, pay["PerAnnum"]);
+        Assert.Equal(1, pay["PaidRoles"]);
+        Assert.Equal(Pay.MinimumSample, pay["Minimum"]);
+    }
+
     public void Dispose()
     {
         _services.Dispose();

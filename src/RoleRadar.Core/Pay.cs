@@ -12,6 +12,12 @@ public static class Pay
     /// </summary>
     public const decimal DayRateCeiling = 2_000m;
 
+    /// <summary>
+    /// The fewest roles a pay statistic may be drawn from (F5, #35): below it a figure says more about one
+    /// advertiser than about the market.
+    /// </summary>
+    public const int MinimumSample = 10;
+
     public static decimal Midpoint((decimal Min, decimal Max) range) => (range.Min + range.Max) / 2;
 
     /// <summary>

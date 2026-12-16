@@ -145,12 +145,21 @@ public sealed class MarketSnapshotService(
             Places = places,
         };
         _snapshot = snapshot;
+        LogPayQuality(PayQuality.Measure(snapshot.Roles, snapshot.LiveSince));
         var withPlace = snapshot.Roles.Where(r => r.Cluster.Locations.Count > 0).ToList();
         log.LogInformation("Analysis rebuilt in {ElapsedMs} ms: {Adverts} adverts, {Roles} roles; {LocatedRoles} of {RolesWithPlace} roles with a place located",
             (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, listings.Count, snapshot.Roles.Count,
             withPlace.Count(r => snapshot.IsLocated(r.Cluster)), withPlace.Count);
         return snapshot;
     }
+
+    private void LogPayQuality(PayQuality q) =>
+        log.LogInformation(
+            "Pay data: {Adverts} live adverts state pay ({PerAnnum} per annum, {PerDay} per day, {PerHour} per hour, {Other} other, {NoPeriod} no period); " +
+            "{AtOrBelow} at or below £2,000 and {Above} above; {Disagrees} state a period the size rule gets wrong; " +
+            "{Mixing} of {PaidRoles} live roles with pay mix periods; {SmallEstimates} of {Estimates} estimates use fewer than {Minimum} similar adverts",
+            q.AdvertsWithPay, q.PerAnnum, q.PerDay, q.PerHour, q.OtherPeriod, q.NoPeriod, q.AtOrBelowCutoff, q.AboveCutoff,
+            q.PeriodDisagreesWithSize, q.RolesMixingPeriods, q.RolesWithPay, q.EstimatesBelowMinimum, q.Estimates, Pay.MinimumSample);
 }
 
 /// <summary>
