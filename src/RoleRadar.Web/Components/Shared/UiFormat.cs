@@ -146,6 +146,10 @@ public static class UiFormat
         return string.Join(" · ", new[] { mode, a.ContractText }.Where(s => s.Length > 0));
     }
 
+    /// <summary>The roles page's note when a link had values it couldn't use (they were left out, not an error).</summary>
+    public static string LeftOutOfLink(IReadOnlyList<string> parameters) =>
+        $"This link had filters the page couldn't use, so they were left out: {string.Join(", ", parameters)}.";
+
     /// <summary>The button under a long list: "Show the other 47 roles", or "Show 50 more of 120 roles".</summary>
     public static string ShowMore(int remaining, int pageSize) => remaining switch
     {
