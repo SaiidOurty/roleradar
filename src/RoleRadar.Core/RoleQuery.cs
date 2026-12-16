@@ -53,9 +53,12 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
              .Where(r => Near is null || IsNear(r, pointOf!));
     }
 
-    /// <summary>How far the role is from <see cref="Near"/>; null with no location set, or when none of its places is located.</summary>
+    /// <summary>
+    /// How far the role is from <see cref="Near"/>; null with no location set, for a remote role (it shows "Remote"
+    /// instead), or when none of its places is located.
+    /// </summary>
     public RoleDistance? DistanceTo(RoleView role, Func<string, GeoPoint?> pointOf) =>
-        Near is null ? null : RoleDistance.Nearest(role.Cluster, Near.Point, pointOf);
+        Near is null || IsRemote(role) ? null : RoleDistance.Nearest(role.Cluster, Near.Point, pointOf);
 
     /// <summary>Roles that match every other filter but were left out because none of their places has a location.</summary>
     public int UnlocatedLeftOut(IEnumerable<RoleView> roles, Func<string, GeoPoint?> pointOf) =>
@@ -64,7 +67,7 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
 
     /// <summary>Located roles nearest first, then remote roles, then any without a location; best signal first within each.</summary>
     public IEnumerable<RoleView> NearestFirst(IEnumerable<RoleView> roles, Func<string, GeoPoint?> pointOf) =>
-        roles.Select(r => (Role: r, Distance: IsRemote(r) ? null : DistanceTo(r, pointOf)))
+        roles.Select(r => (Role: r, Distance: DistanceTo(r, pointOf)))
              .OrderBy(x => x.Distance is not null ? 0 : IsRemote(x.Role) ? 1 : 2)
              .ThenBy(x => x.Distance?.Miles ?? 0)
              .ThenByDescending(x => x.Role.Signal.Score)
