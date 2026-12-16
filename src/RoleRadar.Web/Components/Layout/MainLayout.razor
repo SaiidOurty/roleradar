@@ -13,7 +13,15 @@
             <NavLink href="/insights">Insights</NavLink>
             <NavLink href="/advertisers">Advertisers</NavLink>
             <NavLink href="/applied">Applied</NavLink>
-            <SavedSearchNav @rendermode="InteractiveServer" />
+            @if (PageRenderMode.Of(HttpContext) is { } mode)
+            {
+                <SavedSearchNav @rendermode="mode" />
+            }
+            else
+            {
+                @* A static page stays static: a plain link, no live connection to count new roles. *@
+                <NavLink href="/searches">Searches</NavLink>
+            }
             <NavLink href="/about">How it works</NavLink>
         </nav>
         <a class="btn btn--small header-action" href="/check">Check an advert</a>
@@ -70,3 +78,8 @@
     <a href="." class="reload">Reload the page</a>
     <span class="dismiss" role="button" aria-label="Dismiss">✕</span>
 </div>
+
+@code {
+    /// <summary>The request, while the page is rendered on the server (null once interactive).</summary>
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+}
