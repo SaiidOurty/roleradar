@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Places;
 
+using static RoleRadar.Tests.TestData;
+
 namespace RoleRadar.Tests;
 
 /// <summary>The shipped file of Great Britain's postcode-district centres (#38), checked as data.</summary>
@@ -72,13 +74,6 @@ public partial class PostcodeDistrictsTests
     {
         Assert.Matches("^[0-9a-f]{12}$", Data.Version);
         Assert.DoesNotContain(Data.Version, PlaceReferenceData.Load().Version);
-    }
-
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "RoleRadar.slnx"))) dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("RoleRadar.slnx not found above the test output");
     }
 
     [GeneratedRegex("^[A-Z]{1,2}[0-9][A-Z0-9]?$")]
