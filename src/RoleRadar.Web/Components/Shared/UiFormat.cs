@@ -21,9 +21,21 @@ public static class UiFormat
         return (value > 0 ? "+" : "−") + $"£{(hundreds / 10m).ToString("0.#", Gb)}k";
     }
 
+    /// <summary>
+    /// The stated pay, with its period when the adverts state one ("£400–£450/day"); an estimate (always annual, from
+    /// similar roles' salaries) or "Not stated" otherwise.
+    /// </summary>
     public static string Salary(RoleView r) => r.Cluster.DisclosedSalary is { } d
-        ? d.Min == d.Max ? Money(d.Min) : $"{Money(d.Min)}–{Money(d.Max)}"
+        ? (d.Min == d.Max ? Money(d.Min) : $"{Money(d.Min)}–{Money(d.Max)}") + Per(r.Cluster.SalaryPeriod)
         : r.EstimatedSalary is { } e ? $"~{Money(e.P25)}–{Money(e.P75)}" : "Not stated";
+
+    private static string Per(PayPeriod? period) => period switch
+    {
+        PayPeriod.Year => "/year",
+        PayPeriod.Day => "/day",
+        PayPeriod.Hour => "/hour",
+        _ => "",
+    };
 
     /// <summary>The salary, marked "(estimated)" when no advert states one and it was worked out from similar roles.</summary>
     public static string SalaryWithBasis(RoleView r) =>
@@ -107,6 +119,40 @@ public static class UiFormat
     /// <summary>"Leeds" or "Leeds +2" when the same role is listed under several towns.</summary>
     public static string Places(RoleCluster c) =>
         c.Locations.Count switch { 0 => "Location not stated", 1 => c.Locations[0], var n => $"{c.Locations[0]} +{n - 1}" };
+
+    /// <summary>
+    /// The place line on a card: how far the role is once the visitor has given a place, otherwise where it is
+    /// ("Remote" for a remote role advertised with no place, rather than "Location not stated").
+    /// </summary>
+    public static string PlaceLine(RoleView role, bool measured, RoleDistance? distance) =>
+        measured ? PlacesFrom(role, distance)
+        : role.Cluster.Locations.Count == 0 && RoleQuery.IsRemote(role) ? "Remote"
+        : Places(role.Cluster);
+
+    /// <summary>The place line's tooltip: what a distance is measured to, or simply the role's places.</summary>
+    public static string PlaceTitle(RoleView role, bool measured, RoleDistance? distance)
+    {
+        var places = string.Join(", ", role.Cluster.Locations);
+        return measured && distance is not null ? $"Straight-line distance to the role's nearest place ({places}), not a commute" : places;
+    }
+
+    /// <summary>
+    /// "Hybrid, 2 days in office · Contract, outside IR35"; empty when the adverts don't say. "Remote" is left out when the
+    /// place line already says it, so a card says it once.
+    /// </summary>
+    public static string WorkLine(WorkArrangement a, string placeLine)
+    {
+        var mode = a.Mode == WorkMode.Remote && placeLine.StartsWith("Remote", StringComparison.OrdinalIgnoreCase) ? "" : a.ModeText;
+        return string.Join(" · ", new[] { mode, a.ContractText }.Where(s => s.Length > 0));
+    }
+
+    /// <summary>The button under a long list: "Show the other 47 roles", or "Show 50 more of 120 roles".</summary>
+    public static string ShowMore(int remaining, int pageSize) => remaining switch
+    {
+        1 => "Show 1 more role",
+        _ when remaining <= pageSize => $"Show the other {remaining} roles",
+        _ => $"Show {pageSize} more of {remaining} roles",
+    };
 
     /// <summary>
     /// Where a role is, once the visitor has given a place: "about 12 miles · Cambridge" (to its nearest located place),
