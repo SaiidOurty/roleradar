@@ -3,7 +3,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Ingestion;
-using RoleRadar.Web;
 using RoleRadar.Web.Components.Shared;
 
 namespace RoleRadar.Tests;
@@ -74,6 +73,12 @@ public sealed class SavedSearchPagesTests : IAsyncLifetime
         Assert.Contains("href=\"/searches\"", home);
         Assert.Matches(@">\s*Searches\s*</a>", home);   // the nav link reads just "Searches" until there are new roles
         Assert.Contains("Save this search", home);
+
+        // Both lists say the same, accurate thing: kept in the browser, not stored by Role Radar.
+        var applied = WebUtility.HtmlDecode(await _app.Http.GetStringAsync("/applied"));
+        Assert.Contains("Role Radar doesn't store them", applied);
+        Assert.Contains("Role Radar doesn't store them", page);
+        Assert.DoesNotContain("never sees", applied);
     }
 
     public async Task DisposeAsync()
