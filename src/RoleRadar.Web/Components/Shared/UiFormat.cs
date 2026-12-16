@@ -146,6 +146,49 @@ public static class UiFormat
         return string.Join(" · ", new[] { mode, a.ContractText }.Where(s => s.Length > 0));
     }
 
+    /// <summary>
+    /// A saved search's default name, from what it finds: "All UK tech roles", or its parts joined
+    /// ("“react” · .NET / C# · Remote · Within 10 miles of Leeds"), cut to fit a name.
+    /// </summary>
+    public static string DescribeSearch(string query)
+    {
+        var read = RoleQueryLink.ReadQueryString(query);
+        var q = read.Query;
+        var category = Categories.Find(q.Category)?.Name ?? "UK tech";
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(q.Q)) parts.Add($"“{q.Q.Trim()}”");
+        parts.Add(category);
+        if (q.Mode is { } mode and not WorkMode.Unknown) parts.Add(new WorkArrangement(mode, null, false, Ir35.Unknown).ModeText);
+        parts.Add((q.Contract, q.Ir35) switch
+        {
+            (false, _) => "Permanent",
+            (_, Ir35.Outside) => "Contract, outside IR35",
+            (_, Ir35.Inside) => "Contract, inside IR35",
+            (true, _) => "Contract",
+            _ => "",
+        });
+        if (q.Verdict is { } verdict) parts.Add(verdict.Label());
+        if (q.VisaSponsor) parts.Add("Visa sponsors");
+        if (read.Near is { } near)
+        {
+            parts.Add($"Within {q.RadiusMiles} miles of {near}");
+            if (!q.IncludeRemote) parts.Add("Not remote");
+            if (q.IncludeUnlocated) parts.Add("With unlocated roles");
+        }
+        parts.RemoveAll(p => p.Length == 0);
+        var name = parts.Count == 1 ? $"All {category} roles" : string.Join(" · ", parts);
+        return name.Length <= SavedSearches.MaxNameLength ? name : name[..(SavedSearches.MaxNameLength - 1)].TrimEnd() + "…";
+    }
+
+    /// <summary>What importing a list added: "Imported: 2 applications added, 1 updated; 3 saved searches added."</summary>
+    public static string Imported(AppliedMerge applications, SavedSearchMerge searches)
+    {
+        var parts = new List<string>();
+        if (applications.Added + applications.Updated > 0) parts.Add($"{Count(applications.Added, "application")} added, {applications.Updated} updated");
+        if (searches.Added > 0) parts.Add($"{Count(searches.Added, "saved search", "saved searches")} added");
+        return parts.Count == 0 ? "Everything in that file was already saved." : $"Imported: {string.Join("; ", parts)}.";
+    }
+
     /// <summary>The roles page's note when a link had values it couldn't use (they were left out, not an error).</summary>
     public static string LeftOutOfLink(IReadOnlyList<string> parameters) =>
         $"This link had filters the page couldn't use, so they were left out: {string.Join(", ", parameters)}.";

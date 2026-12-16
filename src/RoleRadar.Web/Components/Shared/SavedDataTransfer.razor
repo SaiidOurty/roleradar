@@ -1,11 +1,13 @@
-@* Moves the applications list between browsers as a file: download it here, import it there. Nothing goes to the server. *@
+@* Moves the visitor's applications and saved searches between browsers as one file: download it here, import it there.
+   Role Radar never stores either. *@
 @inject AppliedStore Applied
+@inject SavedSearchStore Searches
 @inject FileDownload Download
 @inject TimeProvider Clock
 
 <div class="applied-transfer">
     <div class="actions">
-        @if (Applied.Items.Count > 0)
+        @if (Applied.Items.Count > 0 || Searches.Items.Count > 0)
         {
             <button type="button" class="btn btn--small btn--ghost" @onclick="ExportAsync">Download my list</button>
         }
@@ -14,7 +16,7 @@
             <InputFile class="visually-hidden" accept=".json,application/json" OnChange="ImportAsync" />
         </label>
     </div>
-    <p class="muted small">To use your list on another device or browser, download it here and import the file there. Importing adds to the list already saved; nothing is removed.</p>
+    <p class="muted small">To use your applications and saved searches on another device or browser, download them here and import the file there. Importing adds to what's already saved; nothing is removed.</p>
     @if (_message is not null)
     {
         <p class="small @(_failed ? "warn-text" : "")" role="status">@_message</p>
@@ -22,7 +24,7 @@
 </div>
 
 @code {
-    /// <summary>Called after an import changed the list, so the page can redraw it.</summary>
+    /// <summary>Called after an import changed a list, so the page can redraw it.</summary>
     [Parameter] public EventCallback OnImported { get; set; }
 
     private string? _message;
@@ -30,8 +32,10 @@
 
     private async Task ExportAsync()
     {
+        await Task.WhenAll(Applied.LoadAsync(), Searches.LoadAsync());
         var now = Clock.GetUtcNow();
-        var ok = await Download.SaveAsync($"roleradar-applications-{now:yyyy-MM-dd}.json", AppliedListFile.Serialize(Applied.Items, now), FileDownload.Json);
+        var json = AppliedListFile.Serialize(Applied.Items, now, Searches.Items);
+        var ok = await Download.SaveAsync($"roleradar-my-list-{now:yyyy-MM-dd}.json", json, FileDownload.Json);
         Show(ok ? null : "Your browser blocked the download. Try again, or allow downloads from this site.", failed: !ok);
     }
 
@@ -56,16 +60,15 @@
             return;
         }
 
-        var (result, error) = await Applied.ImportAsync(json);
-        if (result is null)
+        var read = AppliedListFile.Parse(json);
+        if (read.Error is not null)
         {
-            Show(error, failed: true);
+            Show(read.Error, failed: true);
             return;
         }
-        Show(result.Added + result.Updated == 0
-            ? "Everything in that file was already on your list."
-            : $"Imported: {result.Added} added, {result.Updated} updated."
-              + (Applied.CanSave ? "" : " This browser blocked saving, so the list will be lost when you leave."),
+        var applied = await Applied.ImportAsync(read.Applications);
+        var searches = await Searches.ImportAsync(read.Searches);
+        Show(UiFormat.Imported(applied, searches) + (Applied.CanSave && Searches.CanSave ? "" : " This browser blocked saving, so the list will be lost when you leave."),
             failed: false);
         await OnImported.InvokeAsync();
     }

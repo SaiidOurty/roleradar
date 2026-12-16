@@ -1,0 +1,44 @@
+@* "Save this search" on the roles page: keeps the search's parameters and a name in this browser. *@
+@inject SavedSearchStore Searches
+@inject TimeProvider Clock
+
+@if (Saved is { } saved)
+{
+    <span class="muted">Saved as “@saved.Name” · <a href="/searches">Your searches</a></span>
+}
+else
+{
+    <button type="button" class="link-button" @onclick="SaveAsync">Save this search</button>
+}
+@if (_error is not null)
+{
+    <span class="warn-text small" role="status">@_error</span>
+}
+
+@code {
+    /// <summary>The search's parameters, category stated (as RSS takes them).</summary>
+    [Parameter, EditorRequired] public string Query { get; set; } = "";
+
+    /// <summary>The saved search these filters match, if any.</summary>
+    [Parameter] public SavedSearch? Saved { get; set; }
+
+    /// <summary>Called once saved, so the page can treat the search as opened.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private string? _error, _errorFor;
+
+    // A message belongs to the search it was about: changing the filters clears it.
+    protected override void OnParametersSet()
+    {
+        if (Query != _errorFor) _error = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        var search = new SavedSearch(Guid.NewGuid().ToString("N"), UiFormat.DescribeSearch(Query), Query, Clock.GetUtcNow());
+        _error = await Searches.AddAsync(search);
+        if (_error is null && !Searches.CanSave) _error = "This browser blocked saving, so the search will be lost when you leave.";
+        _errorFor = Query;
+        await OnSaved.InvokeAsync();
+    }
+}

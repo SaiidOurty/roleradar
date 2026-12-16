@@ -57,6 +57,9 @@ Before writing any of these, use the one that exists:
 | A card's place and work lines ("Remote" said once), and the list's "Show the other 47 roles" | `UiFormat.PlaceLine`, `PlaceTitle`, `WorkLine`, `ShowMore` |
 | A role search as URL parameters, and back (page, `/api/roles`, `/feed.xml`, saved searches) | `RoleQuery.ToParameters` / `ToQueryString`, read back by `RoleQueryLink.Read` (bad values named, not guessed) |
 | The roles page's filters ↔ its search and URL; a link's unusable values left out with a notice | `RoleListFilters` (`FromLink`, `ToQuery`), `UiFormat.LeftOutOfLink` |
+| A list kept in the visitor's browser (never stored by Role Radar) | `BrowserList<T>` over `js/storage.js`; `AppliedStore` and `SavedSearchStore` build on it |
+| Saved searches: one per search, the limit, visits and what's new, imports | `SavedSearch` (`Open`, `IsNew`, `VisitGap`), `SavedSearches`; counts per search in `SavedSearchRoles`; default names `UiFormat.DescribeSearch` |
+| Moving applications and saved searches between browsers | `AppliedListFile` (optional `searches` section), `<SavedDataTransfer>` |
 | A bar in a bar list | `<BarRow>` |
 | Share of adverts stating pay (overall, by skill, by advertiser, by week) | `Insights.PayStated`, `PayStatedBySkill`, `PayStatedByAdvertiser`, `PayHiddenByAdvertiser`, `PayStatedByWeek` |
 | Writing CSV (quoting, formula-injection guard, Excel BOM) | `Csv.Write` |

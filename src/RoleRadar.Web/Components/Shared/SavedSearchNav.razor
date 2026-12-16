@@ -1,0 +1,37 @@
+@* The nav's link to saved searches, with how many roles are new to them. Reads the browser's list once interactive;
+   until then (and with nothing saved) it's a plain link. *@
+@using RoleRadar.Infrastructure.Ingestion
+@implements IDisposable
+@inject SavedSearchStore Searches
+@inject SavedSearchRoles Roles
+
+<NavLink href="/searches">
+    Searches
+    @if (_new > 0)
+    {
+        <span class="nav-new">@_new new</span>
+    }
+</NavLink>
+
+@code {
+    private int _new;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        Searches.Changed += OnChanged;
+        await Searches.LoadAsync();
+        await CountAsync();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(CountAsync);
+
+    private async Task CountAsync()
+    {
+        try { _new = await Roles.NewRoleCountAsync(Searches.Items); }
+        catch (SnapshotUnavailableException) { _new = 0; }   // no analysis yet: nothing to count
+        StateHasChanged();
+    }
+
+    public void Dispose() => Searches.Changed -= OnChanged;
+}
