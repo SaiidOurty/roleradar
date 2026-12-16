@@ -81,26 +81,36 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
         return DistanceTo(role, pointOf) is { } distance ? distance.Miles <= RadiusMiles : IncludeUnlocated;
     }
 
-    /// <summary>These filters as URL parameters (without the "?"), in the form /api/roles and /feed.xml read.</summary>
-    public string ToQueryString()
+    /// <summary>
+    /// These filters as URL parameters (without the "?"), in the form <see cref="RoleQueryLink.Read"/>, /api/roles and
+    /// /feed.xml read.
+    /// </summary>
+    /// <param name="nearLabel">The place's label when it hasn't been looked up yet (<see cref="Near"/> is null), so a link
+    /// keeps it and tries again.</param>
+    public string ToQueryString(string? nearLabel = null) =>
+        string.Join('&', ToParameters(nearLabel).Select(p => $"{p.Name}={Uri.EscapeDataString(p.Value)}"));
+
+    /// <summary>These filters as URL parameters, unescaped, in <see cref="RoleQueryLink.Names"/> order; filters not set are left out.</summary>
+    /// <param name="nearLabel">As for <see cref="ToQueryString"/>.</param>
+    public IReadOnlyList<(string Name, string Value)> ToParameters(string? nearLabel = null)
     {
-        var parts = new List<string>();
-        if (Category is not null) parts.Add($"category={Category}");
-        if (Search is { } q) parts.Add($"q={Uri.EscapeDataString(q)}");
-        if (MinScore is > 0) parts.Add($"minScore={MinScore}");
-        if (VisaSponsor) parts.Add("sponsor=true");
-        if (Mode is { } m && m != WorkMode.Unknown) parts.Add($"mode={m.ToString().ToLowerInvariant()}");
-        if (Contract is { } c) parts.Add($"contract={(c ? "true" : "false")}");
-        if (Ir35 is RoleRadar.Core.Ir35.Outside or RoleRadar.Core.Ir35.Inside) parts.Add($"ir35={Ir35.ToString()!.ToLowerInvariant()}");
-        if (Verdict is { } v) parts.Add($"verdict={v.ToString().ToLowerInvariant()}");
-        if (Near is { } near)
+        var parts = new List<(string, string)>();
+        if (Category is not null) parts.Add(("category", Category));
+        if (Search is { } q) parts.Add(("q", q));
+        if (MinScore is > 0) parts.Add(("minScore", MinScore.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        if (VisaSponsor) parts.Add(("sponsor", "true"));
+        if (Mode is { } m && m != WorkMode.Unknown) parts.Add(("mode", m.ToString().ToLowerInvariant()));
+        if (Contract is { } c) parts.Add(("contract", c ? "true" : "false"));
+        if (Ir35 is RoleRadar.Core.Ir35.Outside or RoleRadar.Core.Ir35.Inside) parts.Add(("ir35", Ir35.ToString()!.ToLowerInvariant()));
+        if (Verdict is { } v) parts.Add(("verdict", v.ToString().ToLowerInvariant()));
+        // Only the label: never a full postcode, which is never kept (see VisitorPlaceInput).
+        if ((Near?.Label ?? nearLabel?.Trim()) is { Length: > 0 } label)
         {
-            // Only the label: never a full postcode, which is never kept (see VisitorPlaceInput).
-            parts.Add($"near={Uri.EscapeDataString(near.Label)}");
-            parts.Add($"radius={RadiusMiles}");
-            if (!IncludeRemote) parts.Add("remote=false");
-            if (IncludeUnlocated) parts.Add("unlocated=true");
+            parts.Add(("near", label));
+            parts.Add(("radius", RadiusMiles.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            if (!IncludeRemote) parts.Add(("remote", "false"));
+            if (IncludeUnlocated) parts.Add(("unlocated", "true"));
         }
-        return string.Join('&', parts);
+        return parts;
     }
 }

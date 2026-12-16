@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using RoleRadar.Core;
@@ -110,48 +111,33 @@ public sealed class RoleFilter
     }
 
     /// <summary>
-    /// The filters as a <see cref="RoleQuery"/>, or a 400 naming the bad one.
-    /// Unknown values are refused rather than silently meaning "everything".
+    /// The filters as a <see cref="RoleQuery"/>, or a 400 naming the first bad one (read by <see cref="RoleQueryLink"/>,
+    /// like the roles page). Unknown values are refused rather than silently meaning "everything".
     /// </summary>
     public (RoleQuery? Query, IResult? Error) Parse()
     {
         if (ApiEndpoints.UnknownCategory(Category)) return (null, ApiEndpoints.BadCategory());
-
-        WorkMode? workMode = null;
-        if (!string.IsNullOrWhiteSpace(Mode))
-        {
-            if (!TryNamedEnum<WorkMode>(Mode, out var m) || m == WorkMode.Unknown)
-                return (null, Results.Problem("mode must be remote, hybrid or office.", statusCode: 400));
-            workMode = m;
-        }
-
-        Core.Ir35? ir35 = Ir35?.ToLowerInvariant() switch { null or "" => null, "outside" => Core.Ir35.Outside, "inside" => Core.Ir35.Inside, _ => Core.Ir35.Unknown };
-        if (ir35 == Core.Ir35.Unknown) return (null, Results.Problem("ir35 must be outside or inside.", statusCode: 400));
-
-        Core.Verdict? verdict = null;
-        if (!string.IsNullOrWhiteSpace(Verdict))
-        {
-            if (!TryNamedEnum<Core.Verdict>(Verdict, out var v))
-                return (null, Results.Problem("verdict must be likelyreal, mixedsignals or treatwithcaution.", statusCode: 400));
-            verdict = v;
-        }
-
-        if (!string.IsNullOrWhiteSpace(Near))
-        {
-            // Only a district goes into links and lookups: a full postcode is refused before anything is looked up.
-            if (VisitorPlaceInput.Parse(Near).Input is { WasFullPostcode: true } input)
-                return (null, Results.Problem($"near takes a town, city or postcode district: send {input.District}, not a full postcode.", statusCode: 400));
-            if (Radius is { } miles && !RoleQuery.RadiusOptions.Contains(miles))
-                return (null, Results.Problem($"radius must be {string.Join(", ", RoleQuery.RadiusOptions)} (miles).", statusCode: 400));
-        }
-        else if (Radius is not null || Remote is not null || Unlocated is not null)
-            return (null, Results.Problem("radius, remote and unlocated need near (a town, city or postcode district).", statusCode: 400));
-
-        return (new RoleQuery(MinScore, Q, Categories.Find(Category)?.Key, Sponsor == true, workMode, Contract, ir35, verdict,
-            Radius: Radius, IncludeRemote: Remote ?? true, IncludeUnlocated: Unlocated == true), null);
+        var read = RoleQueryLink.Read(Value);
+        return read.Problems is [var first, ..] ? (null, Results.Problem(first.Message, statusCode: 400)) : (read.Query, null);
     }
 
-    // Enum.TryParse also accepts numbers ("2"), which would make "mode=2" a valid filter: names only.
-    private static bool TryNamedEnum<T>(string value, out T parsed) where T : struct, Enum =>
-        Enum.TryParse(value, ignoreCase: true, out parsed) && !int.TryParse(value, out _);
+    /// <summary>A bound parameter as the text a link would carry.</summary>
+    private string? Value(string name) => name switch
+    {
+        "category" => Category,
+        "q" => Q,
+        "minScore" => MinScore?.ToString(CultureInfo.InvariantCulture),
+        "sponsor" => Flag(Sponsor),
+        "mode" => Mode,
+        "contract" => Flag(Contract),
+        "ir35" => Ir35,
+        "verdict" => Verdict,
+        "near" => Near,
+        "radius" => Radius?.ToString(CultureInfo.InvariantCulture),
+        "remote" => Flag(Remote),
+        "unlocated" => Flag(Unlocated),
+        _ => null,
+    };
+
+    private static string? Flag(bool? value) => value switch { true => "true", false => "false", null => null };
 }
