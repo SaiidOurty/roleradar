@@ -1,0 +1,141 @@
+@page "/searches"
+@rendermode InteractiveServer
+@using RoleRadar.Infrastructure.Ingestion
+@inject SavedSearchStore Searches
+@inject SavedSearchRoles Roles
+
+<PageTitle>Your saved searches · Role Radar</PageTitle>
+
+<PageHero Title="Your saved searches" Pose="PingPose.Read" Tint="lagoon"
+          Lead="Searches you've saved, with the roles that are new since you last opened each one. Saved only in this browser, like your applications: Role Radar doesn't store them, and clearing your browser data deletes them." />
+
+<div class="wrap section--tight">
+@if (!_loaded)
+{
+    <p class="muted">Reading your saved searches…</p>
+}
+else
+{
+    @if (_removed is { } removed)
+    {
+        <div class="note" role="status">
+            <p>Deleted “@removed.Search.Name”. <button type="button" class="link-button" @onclick="UndoAsync">Undo</button></p>
+        </div>
+    }
+    @if (Searches.Items.Count == 0)
+    {
+        <div class="card empty">
+            <Ping Pose="PingPose.Think" Size="120" />
+            <h3>No saved searches yet</h3>
+            <p class="muted">Set the filters you want on the roles page, then use “Save this search”. It'll show up here with its new roles.</p>
+            <div class="actions"><a class="btn" href="/#roles">Browse roles</a></div>
+        </div>
+    }
+    else
+    {
+        <section class="card">
+            <div class="section-head">
+                <h2>@UiFormat.Count(Searches.Items.Count, "saved search", "saved searches")</h2>
+            </div>
+            <ul class="saved-searches">
+                @foreach (var search in Searches.Items)
+                {
+                    <li class="saved-search">
+                        <div>
+                            @if (_renaming == search.Id)
+                            {
+                                <form @onsubmit="() => RenameAsync(search.Id)">
+                                    <input @bind="_name" maxlength="@SavedSearches.MaxNameLength" aria-label="Name for this search" />
+                                    <button type="submit" class="btn btn--small">Save name</button>
+                                    <button type="button" class="btn btn--small btn--ghost" @onclick="() => _renaming = null">Cancel</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <h3><a href="/?@search.Query#roles">@search.Name</a></h3>
+                            }
+                            @if (UiFormat.DescribeSearch(search.Query) is var what && what != search.Name)
+                            {
+                                <p class="muted small">@what</p>
+                            }
+                            <p class="small">@NewText(search)</p>
+                        </div>
+                        <div class="actions">
+                            <a class="btn btn--small" href="/?@search.Query#roles">Open</a>
+                            <a class="btn btn--small btn--ghost" href="/feed.xml?@search.Query" data-enhance-nav="false" title="Follow this search in any RSS reader">RSS</a>
+                            <button type="button" class="btn btn--small btn--ghost" @onclick="() => StartRename(search)">Rename</button>
+                            <button type="button" class="btn btn--small btn--ghost" @onclick="() => RemoveAsync(search)">Delete</button>
+                        </div>
+                    </li>
+                }
+            </ul>
+            <p class="muted small">
+                New means Role Radar first saw the role after you last opened the search; a role re-posted by the same advertiser isn't new.
+                Opening a search again within an hour keeps its new roles marked.
+            </p>
+        </section>
+    }
+    <section class="card">
+        <h2>Move your list</h2>
+        <SavedDataTransfer OnImported="LoadAsync" />
+    </section>
+}
+</div>
+
+@code {
+    private bool _loaded;
+    private IReadOnlyDictionary<string, int?> _new = new Dictionary<string, int?>();
+    private string? _renaming;
+    private string _name = "";
+    private (SavedSearch Search, int Index)? _removed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await LoadAsync();
+        _loaded = true;
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        await Searches.LoadAsync();
+        try { _new = await Roles.CountNewAsync(Searches.Items); }
+        catch (SnapshotUnavailableException) { _new = new Dictionary<string, int?>(); }
+    }
+
+    private string NewText(SavedSearch search) => _new.TryGetValue(search.Id, out var count)
+        ? count switch
+        {
+            null => "New roles can't be counted right now: the place lookup is busy. Try again in a minute.",
+            0 => "No new roles since you last looked.",
+            var n => $"{UiFormat.Count(n.Value, "new role")} since you last looked.",
+        }
+        : "";
+
+    private void StartRename(SavedSearch search)
+    {
+        _renaming = search.Id;
+        _name = search.Name;
+    }
+
+    private async Task RenameAsync(string id)
+    {
+        await Searches.RenameAsync(id, _name);
+        _renaming = null;
+    }
+
+    private async Task RemoveAsync(SavedSearch search)
+    {
+        var index = Searches.Items.ToList().FindIndex(s => s.Id == search.Id);
+        await Searches.RemoveAsync(search.Id);
+        _removed = (search, Math.Max(0, index));
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_removed is not { } removed) return;
+        await Searches.RestoreAsync(removed.Search, removed.Index);
+        _removed = null;
+    }
+}

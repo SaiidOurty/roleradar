@@ -15,6 +15,8 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddRoleRadar(builder.Configuration);
 builder.Services.AddRoleRadarHealthChecks(startedAt: TimeProvider.System.GetUtcNow());
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
+builder.Services.AddScoped<RoleRadar.Web.Components.Shared.SavedSearchStore>();
+builder.Services.AddScoped<RoleRadar.Web.SavedSearchRoles>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.FileDownload>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.ClipboardCopy>();
 builder.Services.AddOpenApi();

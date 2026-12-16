@@ -26,7 +26,7 @@ else if (_rows.Count == 0)
     </div>
     <section class="card">
         <h2>Moving from another browser?</h2>
-        <AppliedTransfer OnImported="BuildRowsAsync" />
+        <SavedDataTransfer OnImported="BuildRowsAsync" />
     </section>
 }
 else
@@ -76,7 +76,7 @@ else
     </section>
     <section class="card">
         <h2>Use this list elsewhere</h2>
-        <AppliedTransfer OnImported="BuildRowsAsync" />
+        <SavedDataTransfer OnImported="BuildRowsAsync" />
     </section>
     @if (!Applied.CanSave)
     {

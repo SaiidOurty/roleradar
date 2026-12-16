@@ -3,6 +3,7 @@
 @inject MarketSnapshotService Snapshots
 @inject TimeProvider Clock
 @inject AppliedStore Applied
+@inject SavedSearchStore Searches
 @inject NavigationManager Nav
 @using Microsoft.AspNetCore.WebUtilities
 
@@ -137,6 +138,11 @@
                         <button type="button" class="link-button" @onclick="IncludeUnlocated">Show @(_unlocatedLeftOut == 1 ? "it" : "them")</button>
                     </span>
                 }
+                @if (NewCount > 0)
+                {
+                    <span class="chip chip--new">@NewCount new since your last visit</span>
+                }
+                <SaveSearchButton Query="@SearchKey" Saved="@_open" OnSaved="MatchSavedAsync" />
                 <a class="rss" href="@FeedUrl" data-enhance-nav="false" title="Get new roles matching this search in any RSS reader"><Icon Name="rss" Size="16" />RSS for this search</a>
             </p>
 
@@ -152,7 +158,7 @@
             <div class="roles">
                 @foreach (var r in _visible.Take(_shown))
                 {
-                    <RoleCard Role="r" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
+                    <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
                 }
             </div>
 
@@ -251,6 +257,10 @@
     /// <summary>Parameters of the last link read or written, so the page's own URL changes aren't read back.</summary>
     private string? _linkSeen;
 
+    /// <summary>The saved search on screen (opened for this visit), if the filters are one.</summary>
+    private SavedSearch? _open;
+    private bool _searchesLoaded;
+
     /// <summary>Values in the link the page couldn't use; shown until a filter changes.</summary>
     private IReadOnlyList<string> _leftOut = [];
     private int _unlocatedLeftOut;
@@ -285,10 +295,10 @@
     }
 
     // Runs after OnInitializedAsync and again whenever a category link changes the query string.
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
         _category = CategoryLinks.Resolve(CategoryQuery);
-        if (new Uri(Nav.Uri).Query is var link && link != _linkSeen) ReadLink(link);
+        var clean = new Uri(Nav.Uri).Query is var link && link != _linkSeen && ReadLink(link);
         if (_snapshot is null) return;
         // A live role that shows several kinds of score change makes the best worked example.
         _example = _snapshot.LiveRolesIn(_category)
@@ -296,20 +306,40 @@
             .ThenByDescending(r => r.Signal.Flags.Count)
             .FirstOrDefault();
         ApplyFilters();
+        // The notice says what was left out; the address keeps only what's used, so a refresh doesn't repeat it.
+        if (clean) WriteLink();
+        await MatchSavedAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _snapshot is null) return;
-        await Applied.LoadAsync();
-        if (Applied.Items.Count == 0) return;
+        await Task.WhenAll(Applied.LoadAsync(), Searches.LoadAsync());
         _applied = _snapshot.Roles
             .Select(r => (r.Cluster.Key, Match: Applied.Match(r.Cluster)))
             .Where(x => x.Match is not null)
             .ToDictionary(x => x.Key, x => x.Match!);
+        _searchesLoaded = true;
         ApplyFilters();
+        await MatchSavedAsync();
         StateHasChanged();
     }
+
+    /// <summary>
+    /// The saved search these filters are, if any, opened (a visit: see <see cref="SavedSearch.Open"/>) so its new roles
+    /// are marked. Choosing the same filters by hand opens it too.
+    /// </summary>
+    private async Task MatchSavedAsync()
+    {
+        if (!_searchesLoaded) return;
+        var match = Searches.Find(SearchKey);
+        if (match is null) _open = null;
+        else if (match.Id != _open?.Id) _open = await Searches.OpenAsync(match, Clock.GetUtcNow());
+    }
+
+    private bool IsNew(RoleView role) => _open?.NewSince is { } since && SavedSearch.IsNew(role.Cluster, since);
+
+    private int NewCount => _open is null ? 0 : _visible.Count(IsNew);
 
     /// <summary>Filters once typing pauses for 250 ms instead of on every keystroke.</summary>
     private async Task OnQueryTypedAsync()
@@ -318,11 +348,14 @@
         var typing = _typing = new CancellationTokenSource();
         try { await Task.Delay(250, typing.Token); }
         catch (TaskCanceledException) { return; }
-        FiltersChanged();
+        await FiltersChanged();
     }
 
-    /// <summary>The filters from a link: a bad or stale value is left out and named, never an error.</summary>
-    private void ReadLink(string link)
+    /// <summary>
+    /// The filters from a link: a bad or stale value is left out and named, never an error. True when the address should
+    /// be cleaned of them (not while a full postcode is being replaced by its district: the place box does that).
+    /// </summary>
+    private bool ReadLink(string link)
     {
         _linkSeen = link;
         var values = QueryHelpers.ParseQuery(link);
@@ -337,15 +370,17 @@
         }
         _nearLabel = _near?.Label ?? read.Near;
         if (_near is null && _sort == "nearest") _sort = "score";
+        return _leftOut.Count > 0 && read.Problems.All(p => p.Parameter != "near");
     }
 
     /// <summary>A search filter changed: show the roles and put the search in the URL.</summary>
-    private void FiltersChanged()
+    private async Task FiltersChanged()
     {
         _leftOut = [];
         _awaitingLink = false;
         ApplyFilters();
         WriteLink();
+        await MatchSavedAsync();
     }
 
     /// <summary>
@@ -379,7 +414,7 @@
     }
 
     /// <summary>A place is set (nearest first becomes the order) or cleared (back to best signal first).</summary>
-    private void OnLocationChanged(VisitorLocation? location)
+    private async Task OnLocationChanged(VisitorLocation? location)
     {
         _near = location;
         _nearLabel = location?.Label;
@@ -389,18 +424,22 @@
         _awaitingLink = false;
         ApplyFilters();
         WriteLink();
+        await MatchSavedAsync();
     }
 
-    private void IncludeUnlocated()
+    private Task IncludeUnlocated()
     {
         _filters.IncludeUnlocated = true;
-        FiltersChanged();
+        return FiltersChanged();
     }
 
     /// <summary>The filters on screen, as the same query the API and RSS feed run, so the feed link returns these roles.</summary>
     private RoleQuery CurrentQuery => _filters.ToQuery(_category, _near);
 
-    private string FeedUrl => "/feed.xml?" + (CurrentQuery with { Category = _category ?? Categories.AllKey }).ToQueryString(_nearLabel);
+    /// <summary>The search as saved searches, RSS and the API take it: the category always stated.</summary>
+    private string SearchKey => (CurrentQuery with { Category = _category ?? Categories.AllKey }).ToQueryString(_nearLabel);
+
+    private string FeedUrl => "/feed.xml?" + SearchKey;
 
     /// <summary>The page's own filters, which the API and feed don't have: live roles only, and hiding roles applied to.</summary>
     private IEnumerable<RoleView> Shown(IEnumerable<RoleView> roles)
