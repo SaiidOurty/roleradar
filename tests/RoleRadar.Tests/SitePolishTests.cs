@@ -67,7 +67,9 @@ public class SitePolishTests
     public void The_show_more_button_reads_naturally(int remaining, string text) =>
         Assert.Equal(text, UiFormat.ShowMore(remaining, pageSize: 50));
 
-    [Fact]
-    public void About_names_only_the_job_board_used() =>
-        Assert.DoesNotContain("Adzuna", File.ReadAllText(Path.Combine(RepoRoot(), "src", "RoleRadar.Web", "Components", "Pages", "About.razor")));
+    [Theory]
+    [InlineData("Pages", "About.razor")]
+    [InlineData("Layout", "MainLayout.razor")]   // the footer on every page (#74)
+    public void The_site_names_only_the_job_board_used(string folder, string file) =>
+        Assert.DoesNotContain("Adzuna", File.ReadAllText(Path.Combine(RepoRoot(), "src", "RoleRadar.Web", "Components", folder, file)));
 }
