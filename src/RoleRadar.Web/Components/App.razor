@@ -30,5 +30,5 @@
     /// The page's own render mode, so an interactive page's &lt;PageTitle&gt; reaches the head; a static page keeps a
     /// static head. (With a static head Blazor warns that sections can't connect across render modes.)
     /// </summary>
-    private IComponentRenderMode? PageRenderMode => HttpContext.GetEndpoint()?.Metadata.GetMetadata<RenderModeAttribute>()?.Mode;
+    private IComponentRenderMode? PageRenderMode => Components.PageRenderMode.Of(HttpContext);
 }

@@ -59,6 +59,9 @@ public sealed class RoleCluster
     public DateTimeOffset FirstAdvertisedAt => Listings.Min(l => l.AdvertisedFrom);
     public DateTimeOffset LastSeenAt => Listings.Max(l => l.LastSeenAt);
 
+    /// <summary>When Role Radar first saw any of this role's adverts (not the board's posting date): what "new to you" uses.</summary>
+    public DateTimeOffset FirstSeenAt => Listings.Min(l => l.FirstSeenAt);
+
     /// <summary>
     /// Applications through the job board across this role's adverts, and when the oldest of those counts was taken;
     /// null when no advert has a count. A sum, so someone who applied to two adverts is counted twice.

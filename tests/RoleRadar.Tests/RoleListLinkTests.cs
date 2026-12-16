@@ -51,6 +51,17 @@ public sealed class RoleListLinkTests : IAsyncLifetime
     }
 
     [Fact]
+    public void A_link_with_values_left_out_is_cleaned_to_the_search_the_page_shows()
+    {
+        var read = RoleQueryLink.Read(name => name switch { "q" => "react", "mode" => "sometimes", "minScore" => "70", "radius" => "7", _ => null });
+
+        var (filters, ignored) = RoleListFilters.FromLink(read);
+
+        Assert.Equal(["mode", "radius", "minScore"], ignored);
+        Assert.Equal("q=react", filters.ToQuery(null, near: null).ToQueryString());
+    }
+
+    [Fact]
     public async Task A_link_sets_every_filter_on_the_page()
     {
         var page = WebUtility.HtmlDecode(await _app.Http.GetStringAsync("/?category=all&q=Developer&verdict=likelyreal&mode=remote&contract=true&ir35=outside"));

@@ -22,6 +22,24 @@ public static class RoleQueryLink
     /// <summary>A value left out of a search, and why, in words the API sends back.</summary>
     public sealed record Problem(string Parameter, string Message);
 
+    /// <summary>
+    /// <see cref="Read"/> from a query string as a browser writes it ("?q=senior+react&amp;mode=remote"): names in any case,
+    /// "+" or "%20" for spaces, the first value when a name repeats.
+    /// </summary>
+    public static Reading ReadQueryString(string? query)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in (query ?? "").TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            var name = Unescape(parts[0]);
+            if (name.Length > 0) values.TryAdd(name, parts.Length > 1 ? Unescape(parts[1]) : "");
+        }
+        return Read(name => values.GetValueOrDefault(name));
+
+        static string Unescape(string text) => Uri.UnescapeDataString(text.Replace('+', ' '));
+    }
+
     /// <param name="value">A parameter's value by name (unescaped), or null when the link doesn't have it.</param>
     public static Reading Read(Func<string, string?> value)
     {

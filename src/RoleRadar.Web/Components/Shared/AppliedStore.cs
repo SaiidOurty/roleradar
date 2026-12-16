@@ -1,45 +1,27 @@
-using System.Text.Json;
 using Microsoft.JSInterop;
 using RoleRadar.Core;
 
 namespace RoleRadar.Web.Components.Shared;
 
 /// <summary>
-/// The visitor's applications, read from and written to their browser's localStorage through js/applied.js.
-/// Only usable once a component has rendered interactively (JS interop isn't available while prerendering).
+/// The visitor's applications, kept in their browser's localStorage (see <see cref="BrowserList{T}"/>).
+/// Only usable once a component has rendered interactively.
 /// </summary>
 public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private IJSObjectReference? _module;
+    private readonly BrowserList<AppliedRole> _list = new(js, "roleradar.applied.v1");
     private List<AppliedRole> _items = [];
 
     public IReadOnlyList<AppliedRole> Items => _items;
 
     /// <summary>False when the browser refused to store data (blocked storage or private browsing).</summary>
-    public bool CanSave { get; private set; } = true;
+    public bool CanSave => _list.CanSave;
 
-    /// <summary>
-    /// False when the browser wouldn't promise to keep the list when it runs low on space; null until asked.
-    /// Asked once, the first time a list with something in it is saved.
-    /// </summary>
-    public bool? Persisted { get; private set; }
+    /// <summary>False when the browser wouldn't promise to keep the list when it runs low on space; null until asked.</summary>
+    public bool? Persisted => _list.Persisted;
 
     /// <summary>Re-reads the browser's copy, so a change made in another tab shows up.</summary>
-    public async Task LoadAsync()
-    {
-        string json;
-        try
-        {
-            json = await (await ModuleAsync()).InvokeAsync<string>("load");
-        }
-        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
-        {
-            return; // the browser went away or blocked the script: keep what we have
-        }
-        try { _items = JsonSerializer.Deserialize<List<AppliedRole>>(json, Json) ?? []; }
-        catch (JsonException) { _items = []; }
-    }
+    public async Task LoadAsync() => _items = await _list.LoadAsync() ?? _items;
 
     public AppliedMatch? Match(RoleCluster role) => Applications.Match(role, _items);
 
@@ -60,23 +42,15 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
         return SaveAsync();
     }
 
-    /// <summary>Adds the applications in an exported file to this browser's list and saves it.</summary>
-    public async Task<(AppliedMerge? Result, string? Error)> ImportAsync(string json)
+    /// <summary>Adds imported applications to this browser's list and saves it.</summary>
+    public async Task<AppliedMerge> ImportAsync(IReadOnlyList<AppliedRole> imported)
     {
-        var read = AppliedListFile.Parse(json);
-        if (read.Error is not null) return (null, read.Error);
         await LoadAsync();   // merge into the latest saved copy, in case another tab changed it
-        var merge = Applications.Merge(_items, read.Applications);
+        var merge = Applications.Merge(_items, imported);
         _items = merge.Applications.ToList();
         await SaveAsync();
-        return (merge, null);
+        return merge;
     }
-
-    // Every caller wraps this in the try/catch for JS failures, which the analyzer can't see across methods.
-#pragma warning disable BL0016
-    private async Task<IJSObjectReference> ModuleAsync() =>
-        _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/applied.js");
-#pragma warning restore BL0016
 
     private Task ReplaceAsync(AppliedRole old, AppliedRole updated)
     {
@@ -85,24 +59,7 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
         return SaveAsync();
     }
 
-    private async Task SaveAsync()
-    {
-        try
-        {
-            var module = await ModuleAsync();
-            CanSave = await module.InvokeAsync<bool>("save", JsonSerializer.Serialize(_items, Json));
-            if (CanSave && Persisted is null && _items.Count > 0) Persisted = await module.InvokeAsync<bool>("persist");
-        }
-        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
-        {
-            CanSave = false;
-        }
-    }
+    private Task SaveAsync() => _list.SaveAsync(_items);
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_module is null) return;
-        try { await _module.DisposeAsync(); }
-        catch (JSDisconnectedException) { } // the circuit is already gone
-    }
+    public ValueTask DisposeAsync() => _list.DisposeAsync();
 }

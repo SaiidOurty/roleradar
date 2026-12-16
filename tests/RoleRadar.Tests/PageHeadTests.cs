@@ -29,6 +29,30 @@ public sealed class PageHeadTests : IAsyncLifetime
         Assert.Contains("<title>", head);
     }
 
+    [Theory]
+    [InlineData("/about")]
+    [InlineData("/insights")]
+    [InlineData("/advertisers")]
+    public async Task A_static_page_opens_no_live_connection_and_still_links_to_saved_searches(string path)
+    {
+        var page = await _app.Http.GetStringAsync(path);
+
+        // No interactive component anywhere, so no connection to drop ("Rejoining the server") after a deploy.
+        Assert.DoesNotContain("Blazor:{\"type\":\"server\"", page);
+        Assert.Matches(@"<a href=""/searches""[^>]*>\s*Searches\s*</a>", page);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/searches")]
+    public async Task An_interactive_page_has_the_live_saved_searches_link(string path)
+    {
+        var page = await _app.Http.GetStringAsync(path);
+        var nav = page[page.IndexOf("class=\"main-nav\"", StringComparison.Ordinal)..page.IndexOf("</nav>", StringComparison.Ordinal)];
+
+        Assert.Contains("Blazor:{\"type\":\"server\"", nav);   // the nav's link counts new roles once connected
+    }
+
     public async Task DisposeAsync()
     {
         await _app.DisposeAsync();
