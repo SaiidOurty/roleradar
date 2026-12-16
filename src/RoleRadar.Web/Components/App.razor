@@ -12,7 +12,7 @@
     <link rel="preload" href="fonts/onest-latin-var.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["RoleRadar.Web.styles.css"]" />
-    <HeadOutlet />
+    <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 
 <body>
@@ -22,3 +22,13 @@
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    /// <summary>
+    /// The page's own render mode, so an interactive page's &lt;PageTitle&gt; reaches the head; a static page keeps a
+    /// static head. (With a static head Blazor warns that sections can't connect across render modes.)
+    /// </summary>
+    private IComponentRenderMode? PageRenderMode => HttpContext.GetEndpoint()?.Metadata.GetMetadata<RenderModeAttribute>()?.Mode;
+}

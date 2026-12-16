@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using RoleRadar.Infrastructure;
 
+using static RoleRadar.Tests.TestData;
+
 namespace RoleRadar.Tests;
 
 /// <summary>A wrong setting stops the app at startup, naming the setting, before the database is touched.</summary>
@@ -169,13 +171,6 @@ public sealed class OptionsValidationTests : IDisposable
         OptionsValidationException options => options.Failures.ToList(),
         _ => [ex.Message],
     };
-
-    private static string RepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "RoleRadar.slnx"))) return dir.FullName;
-        throw new InvalidOperationException("RoleRadar.slnx not found above the test output");
-    }
 
     public void Dispose()
     {

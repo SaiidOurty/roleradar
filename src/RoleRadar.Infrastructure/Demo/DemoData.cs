@@ -40,6 +40,8 @@ public static class DemoData
                 Location = location,
                 SalaryMin = min,
                 SalaryMax = max,
+                // The pay period a job board states with the figure, as Reed's details call gives it.
+                SalaryType = (min ?? max) is { } pay ? (pay <= Pay.DayRateCeiling ? "per day" : "per annum") : null,
                 Description = description,
                 Url = "",
                 FirstSeenAt = now.AddDays(-firstSeenDaysAgo),

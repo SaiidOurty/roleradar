@@ -83,6 +83,13 @@ public sealed class RoleCluster
         }
     }
 
+    /// <summary>
+    /// What <see cref="DisclosedSalary"/> is per, when every advert stating pay gives the same period; null when any
+    /// of them doesn't say, or they disagree.
+    /// </summary>
+    public PayPeriod? SalaryPeriod =>
+        Listings.Where(l => l.SalaryRange is not null).Select(l => Pay.PeriodOf(l.SalaryType)).Distinct().ToList() is [{ } only] ? only : null;
+
     /// <summary>Gap after which the same advertiser publishing the role again counts as a repost.</summary>
     public static readonly TimeSpan RepostGap = TimeSpan.FromDays(7);
 

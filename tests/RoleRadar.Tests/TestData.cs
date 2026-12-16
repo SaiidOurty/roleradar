@@ -4,6 +4,14 @@ namespace RoleRadar.Tests;
 
 internal static class TestData
 {
+    /// <summary>The repository's root (where RoleRadar.slnx is), for tests that check committed files.</summary>
+    public static string RepoRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "RoleRadar.slnx"))) return dir.FullName;
+        throw new InvalidOperationException("RoleRadar.slnx not found above the test output");
+    }
+
     public static readonly DateTimeOffset Now = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
     private static int _nextId = 1;
 
