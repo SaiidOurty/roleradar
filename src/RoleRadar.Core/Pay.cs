@@ -35,15 +35,18 @@ public static class Pay
     };
 
     /// <summary>
-    /// The lower quartile, median and upper quartile of the values, each rounded with <see cref="Round"/>; null when
-    /// there are fewer than <see cref="MinimumSample"/>.
+    /// The lower quartile, median and upper quartile of the values, each rounded to the nearest <paramref name="roundTo"/>
+    /// (salaries to £500, day rates to <see cref="DayRateRounding"/>); null when there are fewer than <see cref="MinimumSample"/>.
     /// </summary>
-    public static (decimal P25, decimal Median, decimal P75)? Quartiles(IEnumerable<decimal> values)
+    public static (decimal P25, decimal Median, decimal P75)? Quartiles(IEnumerable<decimal> values, decimal roundTo = SalaryRounding)
     {
         var sorted = values.Order().ToList();
-        return sorted.Count < MinimumSample ? null
-            : (Round(Percentile(sorted, 0.25)), Round(Percentile(sorted, 0.5)), Round(Percentile(sorted, 0.75)));
+        decimal At(double p) => Math.Round(Percentile(sorted, p) / roundTo) * roundTo;
+        return sorted.Count < MinimumSample ? null : (At(0.25), At(0.5), At(0.75));
     }
+
+    /// <summary>Salary figures are rounded to the nearest £500 (<see cref="Round"/>), day rates to the nearest £5.</summary>
+    public const decimal SalaryRounding = 500m, DayRateRounding = 5m;
 
     public static decimal Midpoint((decimal Min, decimal Max) range) => (range.Min + range.Max) / 2;
 
@@ -110,7 +113,7 @@ public static class Pay
     }
 
     /// <summary>Pay figures are shown to the nearest £500: finer than that is noise in advertised salaries.</summary>
-    public static decimal Round(decimal value) => Math.Round(value / 500m) * 500m;
+    public static decimal Round(decimal value) => Math.Round(value / SalaryRounding) * SalaryRounding;
 
     /// <summary>Estimates are given to the nearest £100.</summary>
     public static decimal RoundToHundred(decimal value) => Math.Round(value / 100m) * 100m;

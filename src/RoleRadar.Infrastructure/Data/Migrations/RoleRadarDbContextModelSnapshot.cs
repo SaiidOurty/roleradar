@@ -212,6 +212,21 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("Backfilled")
                     .HasColumnType("boolean");
 
+                b.Property<decimal?>("DayRateMedian")
+                    .HasPrecision(12, 2)
+                    .HasColumnType("numeric(12,2)");
+
+                b.Property<decimal?>("DayRateP25")
+                    .HasPrecision(12, 2)
+                    .HasColumnType("numeric(12,2)");
+
+                b.Property<decimal?>("DayRateP75")
+                    .HasPrecision(12, 2)
+                    .HasColumnType("numeric(12,2)");
+
+                b.Property<int?>("DayRateRoles")
+                    .HasColumnType("integer");
+
                 b.Property<double>("DuplicateShare")
                     .HasColumnType("double precision");
 
@@ -238,6 +253,17 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<int>("RepostedRoles")
+                    .HasColumnType("integer");
+
+                b.Property<decimal?>("SalaryP25")
+                    .HasPrecision(12, 2)
+                    .HasColumnType("numeric(12,2)");
+
+                b.Property<decimal?>("SalaryP75")
+                    .HasPrecision(12, 2)
+                    .HasColumnType("numeric(12,2)");
+
+                b.Property<int?>("SalaryRoles")
                     .HasColumnType("integer");
 
                 b.Property<string>("Skills")

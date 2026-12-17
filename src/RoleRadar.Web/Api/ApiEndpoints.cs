@@ -41,7 +41,7 @@ public static class ApiEndpoints
 
         api.MapGet("/history", async (MarketHistoryService h, int? days, string? category, CancellationToken ct) =>
                 UnknownCategory(category) ? BadCategory() : Results.Ok((await h.GetAsync(days ?? 90, Categories.Find(category)?.Key, ct)).Select(MarketDayDto.From).ToList()))
-            .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts. medianSalary is null when fewer than 10 roles state a plausible annual salary.");
+            .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts. medianSalary is null when fewer than 10 roles state a plausible annual salary. salaryRoles/salaryP25/salaryP75 and dayRateRoles/dayRateP25/dayRateMedian/dayRateP75 give annual pay and day rates apart: the counts are null on days recorded before they were measured, the figures null below 10 roles.");
 
         // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
         app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, VisitorLocationService places, TimeProvider clock, IOptions<RoleRadarOptions> options,

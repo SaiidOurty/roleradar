@@ -63,6 +63,7 @@ Before writing any of these, use the one that exists:
 | The fewest roles a pay statistic may use (every bucket, category and month median, the daily median, estimates); below it a figure is null and shown "Not enough data (n roles)" | `Pay.MinimumSample` (10), `Pay.Quartiles`, `UiFormat.NotEnoughData` |
 | A stated figure implausible for its period (a year under £5,000, a day over £3,000, an hour over £500): shown as stated, left out of statistics and counted in "Pay data:" | `Pay.IsPlausible`, `StatedPay.Plausible`, `RolePay.Plausible` / `AnnualMidpoint` |
 | A salary estimate: similar roles, one figure per role | `SalaryEstimator` (pool from `RoleCluster`s) |
+| Pay across a set of roles (count and quartiles), annual pay and day rates apart; stored each day for trends | `PaySummary`, `Insights.AnnualPay` / `DayRates`, `MarketDay.Salary*` / `DayRate*` (counts null on rows from before they were measured) |
 | How live pay is stated (periods, the £2,000 size rule, roles mixing periods, small estimates), logged on each rebuild | `PayQuality.Measure`, logged by `MarketSnapshotService` as "Pay data: …" |
 | A card's place and work lines ("Remote" said once), and the list's "Show the other 47 roles" | `UiFormat.PlaceLine`, `PlaceTitle`, `WorkLine`, `ShowMore` |
 | A role search as URL parameters, and back (page, `/api/roles`, `/feed.xml`, saved searches) | `RoleQuery.ToParameters` / `ToQueryString`, read back by `RoleQueryLink.Read` (bad values named, not guessed) |

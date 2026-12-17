@@ -25,7 +25,7 @@ public class ApiContractTests
     [Fact]
     public void History_keeps_its_fields() => Assert.Equal(
         "day,category,recordedAt,backfilled,liveAdverts,liveRoles,newRoles,repostedRoles,multiAgencyRoles,duplicateShare,agencyShare," +
-        "hiddenSalaryShare,medianSalary,skills",
+        "hiddenSalaryShare,medianSalary,salaryRoles,salaryP25,salaryP75,dayRateRoles,dayRateP25,dayRateMedian,dayRateP75,skills",
         Fields(MarketDayDto.From(new MarketDay { Day = new DateOnly(2026, 12, 11), Skills = new() { ["C#"] = 3 } })));
 
     [Fact]

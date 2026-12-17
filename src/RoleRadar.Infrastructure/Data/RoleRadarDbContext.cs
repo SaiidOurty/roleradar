@@ -147,6 +147,11 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
             e.HasKey(x => new { x.Day, x.Category });
             e.Property(x => x.Category).HasMaxLength(32);
             e.Property(x => x.MedianSalary).HasPrecision(12, 2);
+            e.Property(x => x.SalaryP25).HasPrecision(12, 2);
+            e.Property(x => x.SalaryP75).HasPrecision(12, 2);
+            e.Property(x => x.DayRateP25).HasPrecision(12, 2);
+            e.Property(x => x.DayRateMedian).HasPrecision(12, 2);
+            e.Property(x => x.DayRateP75).HasPrecision(12, 2);
             // Skill counts are only ever read whole, so they are kept as one JSON text column.
             e.Property(x => x.Skills)
                 .HasConversion(

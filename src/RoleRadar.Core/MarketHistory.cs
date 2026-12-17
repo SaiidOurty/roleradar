@@ -29,7 +29,18 @@ public sealed class MarketDay
     public double DuplicateShare { get; set; }
     public double AgencyShare { get; set; }
     public double HiddenSalaryShare { get; set; }
+    /// <summary>Median advertised annual salary (<see cref="Insights.AnnualPay"/>); null below the minimum sample.</summary>
     public decimal? MedianSalary { get; set; }
+
+    // Pay history (#35), kept for trends; annual pay and day rates apart. The counts are null on rows recorded before
+    // they were measured (not "no roles"); the figures are null below Pay.MinimumSample roles.
+    public int? SalaryRoles { get; set; }
+    public decimal? SalaryP25 { get; set; }
+    public decimal? SalaryP75 { get; set; }
+    public int? DayRateRoles { get; set; }
+    public decimal? DayRateP25 { get; set; }
+    public decimal? DayRateMedian { get; set; }
+    public decimal? DayRateP75 { get; set; }
 
     /// <summary>Live roles mentioning each skill.</summary>
     public Dictionary<string, int> Skills { get; set; } = [];
@@ -53,23 +64,35 @@ public static class MarketHistory
         var live = listings.Where(l => l.FirstSeenAt < dayEnd && l.LastSeenAt >= liveFrom).ToList();
         var snapshot = MarketAnalyzer.Analyze(live, dayEnd, options);
 
-        MarketDay Row(string category, MarketStats stats, IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills) => new()
+        MarketDay Row(string category, MarketStats stats, IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills)
         {
-            Day = day,
-            Category = category,
-            RecordedAt = recordedAt,
-            Backfilled = backfilled,
-            LiveAdverts = stats.TotalListings,
-            LiveRoles = roles.Count,
-            NewRoles = roles.Count(r => r.Cluster.FirstAdvertisedAt >= dayStart),
-            RepostedRoles = stats.RepostedRoles,
-            MultiAgencyRoles = stats.MultiAgencyRoles,
-            DuplicateShare = Math.Round(stats.DuplicateShare, 4),
-            AgencyShare = Math.Round(stats.AgencyShare, 4),
-            HiddenSalaryShare = Math.Round(stats.HiddenSalaryShare, 4),
-            MedianSalary = Insights.MedianSalary(roles),
-            Skills = Insights.Skills(roles, skills).ToDictionary(s => s.Skill, s => s.Roles),
-        };
+            var annual = Insights.AnnualPay(roles);
+            var dayRates = Insights.DayRates(roles);
+            return new()
+            {
+                Day = day,
+                Category = category,
+                RecordedAt = recordedAt,
+                Backfilled = backfilled,
+                LiveAdverts = stats.TotalListings,
+                LiveRoles = roles.Count,
+                NewRoles = roles.Count(r => r.Cluster.FirstAdvertisedAt >= dayStart),
+                RepostedRoles = stats.RepostedRoles,
+                MultiAgencyRoles = stats.MultiAgencyRoles,
+                DuplicateShare = Math.Round(stats.DuplicateShare, 4),
+                AgencyShare = Math.Round(stats.AgencyShare, 4),
+                HiddenSalaryShare = Math.Round(stats.HiddenSalaryShare, 4),
+                MedianSalary = annual.Median,
+                SalaryRoles = annual.Roles,
+                SalaryP25 = annual.P25,
+                SalaryP75 = annual.P75,
+                DayRateRoles = dayRates.Roles,
+                DayRateP25 = dayRates.P25,
+                DayRateMedian = dayRates.Median,
+                DayRateP75 = dayRates.P75,
+                Skills = Insights.Skills(roles, skills).ToDictionary(s => s.Skill, s => s.Roles),
+            };
+        }
 
         var rows = new List<MarketDay> { Row(MarketDay.AllCategories, snapshot.Stats, snapshot.Roles, Categories.AllSkills) };
         foreach (var category in Categories.All)
