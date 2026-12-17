@@ -11,3 +11,7 @@ tests/
 *.md
 .env
 .env.*
+
+# The roles map basemap is mounted from a volume, never baked into the image
+**/*.pmtiles
+tools/
