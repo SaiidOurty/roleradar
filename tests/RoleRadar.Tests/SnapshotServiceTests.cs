@@ -2,6 +2,7 @@ using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Infrastructure.Ingestion;
 using RoleRadar.Infrastructure.Places;
+using RoleRadar.Infrastructure.Sources;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -146,6 +147,55 @@ public sealed class SnapshotServiceTests : IDisposable
         Assert.Equal(0, pay["PerAnnum"]);
         Assert.Equal(1, pay["PaidRoles"]);
         Assert.Equal(Pay.MinimumSample, pay["Minimum"]);
+    }
+
+    private sealed class Board(JobSource source, bool configured) : IJobSource
+    {
+        public JobSource Source => source;
+        public bool IsConfigured => configured;
+        public Task<SearchResult> SearchAsync(string keywords, string? location, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private async Task<MarketSnapshot> AnalyseWithBoardsAsync(IngestionOutcome lastRun, params IJobSource[] boards)
+    {
+        var services = new ServiceCollection().AddDbContext<RoleRadarDbContext>(o => _store.Use(o));
+        foreach (var board in boards) services.AddSingleton(board);
+        await using var provider = services.BuildServiceProvider();
+        using (var scope = provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
+            var reed = Listing(externalId: "R", title: "Senior .NET Developer");
+            var adzuna = Listing(externalId: "Z", title: "Data Engineer", source: JobSource.Adzuna);
+            foreach (var l in new[] { reed, adzuna }) l.FirstSeenAt = l.LastSeenAt = _clock.Now;
+            db.Listings.AddRange(reed, adzuna);
+            db.IngestionRuns.Add(new IngestionRun { StartedAt = _clock.Now, FinishedAt = _clock.Now, Outcome = lastRun });
+            await db.SaveChangesAsync();
+        }
+        var snapshots = new MarketSnapshotService(provider.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new RoleRadarOptions()), _clock, NullLogger<MarketSnapshotService>.Instance);
+        return await snapshots.RefreshAsync();
+    }
+
+    private static IEnumerable<JobSource> BoardsIn(MarketSnapshot snapshot) =>
+        snapshot.Roles.SelectMany(r => r.Cluster.Listings).Select(l => l.Source).Distinct().Order();
+
+    [Theory]
+    [InlineData(IngestionOutcome.Complete)]
+    [InlineData(IngestionOutcome.Partial)]
+    [InlineData(IngestionOutcome.Failed)]
+    public async Task Only_configured_boards_are_analysed_however_the_last_poll_went(IngestionOutcome lastRun)
+    {
+        var snapshot = await AnalyseWithBoardsAsync(lastRun, new Board(JobSource.Reed, true), new Board(JobSource.Adzuna, false));
+
+        Assert.Equal([JobSource.Reed], BoardsIn(snapshot));
+    }
+
+    [Fact]
+    public async Task With_no_board_configured_every_stored_advert_is_analysed()
+    {
+        var snapshot = await AnalyseWithBoardsAsync(IngestionOutcome.Failed, new Board(JobSource.Reed, false), new Board(JobSource.Adzuna, false));
+
+        Assert.Equal([JobSource.Reed, JobSource.Adzuna], BoardsIn(snapshot));
     }
 
     public void Dispose()

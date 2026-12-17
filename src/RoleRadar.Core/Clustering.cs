@@ -24,6 +24,16 @@ public sealed class RoleCluster
                 .ThenBy(l => l.FirstSeenAt)
                 .First();
 
+    /// <summary>
+    /// The key a role made from this advert gets when it is the role's first ("reed-57512841"). A role keeps its key
+    /// while its first advert stays in it; links and applications made under an older key find the role holding that
+    /// advert (<see cref="Holds"/>).
+    /// </summary>
+    public static string KeyOf(JobListing listing) => $"{listing.Source.ToString().ToLowerInvariant()}-{listing.ExternalId}";
+
+    /// <summary>Whether the advert a role key names is one of this role's.</summary>
+    public bool Holds(string key) => Listings.Any(l => KeyOf(l) == key);
+
     public string Title => Representative.Title;
     public string Location => Representative.Location;
     public Seniority Seniority => SeniorityClassifier.FromTitle(Title);
@@ -140,11 +150,20 @@ public sealed record ClusterOptions
     /// boilerplate and ignored when comparing against other advertisers.
     /// </summary>
     public int BoilerplateMinAdverts { get; init; } = 3;
+
+    /// <summary>
+    /// One advertiser's adverts in one role must state pay in one band: the same period (a year, a day or an hour), and
+    /// the highest midpoint at most this much times the lowest. Wider than that, they are different openings that share
+    /// a template (#77). A London premium of up to 25% stays one role.
+    /// </summary>
+    public decimal PayBandWidth { get; init; } = 1.25m;
 }
 
 /// <summary>
 /// Groups listings that describe the same role. Uses union-find over pairwise
-/// matches so A~B and B~C puts A, B and C in one cluster.
+/// matches so A~B and B~C puts A, B and C in one cluster, except that two groups never join when that would put one
+/// advertiser's adverts from different pay bands in one role (<see cref="ClusterOptions.PayBandWidth"/>).
+/// Pairs are compared oldest advert first, so the result doesn't depend on the order adverts arrive in.
 /// </summary>
 public static class DuplicateClusterer
 {
@@ -163,6 +182,11 @@ public static class DuplicateClusterer
             .Select(set => ToIds(set, vocabulary)).ToArray();
         var seniority = listings.Select(l => SeniorityClassifier.FromTitle(l.Title)).ToArray();
         var parent = Enumerable.Range(0, n).ToArray();
+        var bands = PayBands(listings, posters, options.PayBandWidth);
+        // Per group (at its root): the pay band each advertiser in it is in.
+        var groupBands = bands.Select((band, i) => band is { } b ? new Dictionary<string, int> { [posters[i]] = b } : null).ToArray();
+        var order = Enumerable.Range(0, n)
+            .OrderBy(i => listings[i].FirstSeenAt).ThenBy(i => listings[i].SourceKey, StringComparer.Ordinal).ToArray();
 
         int Find(int x)
         {
@@ -170,11 +194,12 @@ public static class DuplicateClusterer
             return x;
         }
 
-        for (var i = 0; i < n; i++)
+        for (var p = 0; p < n; p++)
         {
-            for (var j = i + 1; j < n; j++)
+            for (var q = p + 1; q < n; q++)
             {
-                if (IsSameRole(i, j)) parent[Find(i)] = Find(j);
+                int i = order[p], j = order[q];
+                if (Find(i) != Find(j) && IsSameRole(i, j)) Join(Find(i), Find(j));
             }
         }
 
@@ -188,6 +213,18 @@ public static class DuplicateClusterer
             .OrderByDescending(c => c.Listings.Count)
             .ThenByDescending(c => c.LastSeenAt)
             .ToList();
+
+        void Join(int a, int b)
+        {
+            var (from, to) = (groupBands[a], groupBands[b]);
+            if (from is not null && to is not null)
+            {
+                if (from.Any(kv => to.TryGetValue(kv.Key, out var band) && band != kv.Value)) return;
+                foreach (var (poster, band) in from) to[poster] = band;
+            }
+            parent[a] = b;
+            groupBands[b] = to ?? from;
+        }
 
         bool IsSameRole(int i, int j)
         {
@@ -212,7 +249,8 @@ public static class DuplicateClusterer
                 if (a.Source == b.Source)
                     return AtLeast(shingles[i], shingles[j], options.SameAdvertiserCopyThreshold);
                 // Different job boards clean snippets differently: fall back to title, place and pay.
-                return titleSim >= 0.99 && SameLocation(a, b) && SalariesOverlap(a, b);
+                // An advert with no usable place ("UK") is not "the same place": it would link every town's copy (#77).
+                return titleSim >= 0.99 && SameLocation(a, b, unknownMatches: false) && SalariesOverlap(a, b);
             }
 
             if (AtLeast(distinctive[i], distinctive[j], options.DescriptionThreshold)) return true;
@@ -224,6 +262,31 @@ public static class DuplicateClusterer
                    Math.Min(titles[i].Length, titles[j].Length) >= options.SpecificTitleTokens &&
                    SameLocation(a, b, unknownMatches: false) && SalariesOverlap(a, b, unknownMatches: false);
         }
+    }
+
+    /// <summary>
+    /// Each advert's pay band within its advertiser (null without an advertiser or stated pay). Per advertiser and
+    /// period, from the lowest midpoint up: a new band starts above <paramref name="width"/> times the band's lowest.
+    /// The period is the board's stated one, or else by size (above <see cref="Pay.DayRateCeiling"/> a year).
+    /// </summary>
+    private static int?[] PayBands(IReadOnlyList<JobListing> listings, string[] posters, decimal width)
+    {
+        var bands = new int?[listings.Count];
+        var next = 0;
+        var paid = Enumerable.Range(0, listings.Count)
+            .Where(i => posters[i].Length > 0 && listings[i].SalaryRange is not null)
+            .Select(i => (Index: i, Mid: Pay.Midpoint(listings[i].SalaryRange!.Value)))
+            .Select(x => (x.Index, x.Mid, Period: Pay.PeriodOf(listings[x.Index].SalaryType) ?? (x.Mid > Pay.DayRateCeiling ? PayPeriod.Year : PayPeriod.Day)));
+        foreach (var advertiser in paid.GroupBy(x => (Poster: posters[x.Index], x.Period)))
+        {
+            decimal? lowest = null;
+            foreach (var x in advertiser.OrderBy(x => x.Mid))
+            {
+                if (lowest is null || x.Mid > lowest * width) { lowest = x.Mid; next++; }
+                bands[x.Index] = next;
+            }
+        }
+        return bands;
     }
 
     /// <summary>
@@ -308,7 +371,6 @@ public static class DuplicateClusterer
 
     private static string StableKey(IEnumerable<JobListing> members)
     {
-        var first = members.OrderBy(l => l.FirstSeenAt).ThenBy(l => l.SourceKey, StringComparer.Ordinal).First();
-        return $"{first.Source.ToString().ToLowerInvariant()}-{first.ExternalId}";
+        return RoleCluster.KeyOf(members.OrderBy(l => l.FirstSeenAt).ThenBy(l => l.SourceKey, StringComparer.Ordinal).First());
     }
 }

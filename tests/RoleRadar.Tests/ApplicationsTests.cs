@@ -83,4 +83,56 @@ public class ApplicationsTests
         Assert.Equal(applied.Via, back.Via);
         Assert.Equal(applied.AppliedAt, back.AppliedAt);
     }
+
+    [Fact]
+    public void An_application_still_resolves_after_its_roles_first_advert_is_dropped()
+    {
+        var adzuna = Listing(source: JobSource.Adzuna, firstSeenDaysAgo: 20);
+        var reed = Listing(firstSeenDaysAgo: 10);
+        var before = DuplicateClusterer.Cluster([adzuna, reed]).Single();
+        var applied = Applications.Record(before, null, Now);
+        Assert.Equal(RoleCluster.KeyOf(adzuna), applied.Key);
+
+        var after = Role(DuplicateClusterer.Cluster([reed]).Single());
+
+        Assert.Same(after, Applications.FindRole([after], applied));
+        Assert.NotNull(Applications.Match(after.Cluster, [applied]));
+    }
+
+    [Fact]
+    public void After_a_role_splits_its_application_resolves_to_the_part_holding_the_advert_its_key_names()
+    {
+        var first = Listing(firstSeenDaysAgo: 30);
+        var others = Enumerable.Range(0, 3).Select(_ => Listing(firstSeenDaysAgo: 5)).ToArray();
+        var applied = Applications.Record(Cluster(RoleCluster.KeyOf(first), [first, .. others]), null, Now);
+        var withFirst = Role(Cluster(RoleCluster.KeyOf(first), first));
+        var splitOff = Role(Cluster(RoleCluster.KeyOf(others[0]), others));   // shares more adverts, but not the key's
+
+        Assert.Same(withFirst, Applications.FindRole([splitOff, withFirst], applied));
+    }
+
+    [Fact]
+    public void Without_the_keys_advert_an_application_resolves_to_the_role_sharing_most_of_its_adverts()
+    {
+        var gone = Listing(source: JobSource.Adzuna);
+        var adverts = Enumerable.Range(0, 3).Select(_ => Listing()).ToArray();
+        var applied = Applications.Record(Cluster(RoleCluster.KeyOf(gone), [gone, .. adverts]), null, Now);
+        var small = Role(Cluster("reed-x", adverts[0]));
+        var large = Role(Cluster("reed-y", adverts[1], adverts[2]));
+
+        Assert.Same(large, Applications.FindRole([small, large], applied));
+    }
+
+    [Fact]
+    public void A_role_link_with_an_old_key_finds_the_role_now_holding_that_advert()
+    {
+        var older = Listing(source: JobSource.Adzuna, firstSeenDaysAgo: 20);
+        var reed = Listing(firstSeenDaysAgo: 10);
+        var snapshot = MarketAnalyzer.Analyze([reed], Now);
+
+        Assert.Equal(RoleCluster.KeyOf(reed), snapshot.Find(RoleCluster.KeyOf(reed))?.Cluster.Key);
+        Assert.Null(snapshot.Find(RoleCluster.KeyOf(older)));
+        var merged = MarketAnalyzer.Analyze([older, reed], Now);
+        Assert.Equal(RoleCluster.KeyOf(older), merged.Find(RoleCluster.KeyOf(reed))?.Cluster.Key);
+    }
 }

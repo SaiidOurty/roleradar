@@ -56,12 +56,15 @@ public static class Applications
     }
 
     /// <summary>
-    /// The tracked role an application is for, by the same rule as <see cref="Match"/>: its key, or failing that
-    /// any advert it was made through. Null when the role is no longer tracked.
+    /// The tracked role an application is for: its key; failing that the role holding the advert the key names (the
+    /// role's first when applying, so after a role splits this is the part it started from); failing that the role
+    /// sharing the most adverts it was made through. Null when the role is no longer tracked.
     /// </summary>
     public static RoleView? FindRole(IReadOnlyList<RoleView> roles, AppliedRole applied) =>
         roles.FirstOrDefault(r => r.Cluster.Key == applied.Key)
-        ?? roles.FirstOrDefault(r => r.Cluster.Listings.Any(l => applied.Adverts.Contains(l.SourceKey)));
+        ?? roles.FirstOrDefault(r => r.Cluster.Holds(applied.Key))
+        ?? roles.Select(r => (Role: r, Shared: r.Cluster.Listings.Count(l => applied.Adverts.Contains(l.SourceKey))))
+            .Where(x => x.Shared > 0).OrderByDescending(x => x.Shared).Select(x => x.Role).FirstOrDefault();
 
     /// <summary>The application with the role's current adverts marked as seen, so the "new adverts" warning clears.</summary>
     public static AppliedRole Acknowledge(AppliedRole applied, RoleCluster role) =>
