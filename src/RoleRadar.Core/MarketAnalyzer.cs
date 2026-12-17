@@ -60,8 +60,11 @@ public sealed record MarketSnapshot(
 
     public IEnumerable<RoleView> LiveRolesIn(string? category) => RolesIn(category).Where(r => IsLive(r.Cluster));
 
-    /// <summary>The role with this key; null when it is no longer tracked.</summary>
-    public RoleView? Find(string key) => Roles.FirstOrDefault(r => r.Cluster.Key == key);
+    /// <summary>
+    /// The role with this key or, when the key is older than the role's current one, the role holding the advert it
+    /// names (<see cref="RoleCluster.Holds"/>); null when that advert is no longer tracked.
+    /// </summary>
+    public RoleView? Find(string key) => Roles.FirstOrDefault(r => r.Cluster.Key == key) ?? Roles.FirstOrDefault(r => r.Cluster.Holds(key));
 
     private IReadOnlyList<IReadOnlySet<string>[]>? _advertShingles;
 

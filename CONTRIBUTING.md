@@ -31,6 +31,9 @@ Before writing any of these, use the one that exists:
 | A role's comparable pay or advertised midpoint | `Insights.ComparablePay`, `Insights.RoleMidpoint` |
 | Does an advert or role mention a skill | `Skill.IsMentionedIn`, `Skill.IsMentionedBy`, `Skill.AdvertsMentioning` |
 | Repost counting | `RoleCluster.RepostCount`, `RoleCluster.CountReposts` |
+| Which adverts are one role; one advertiser's copies only within one pay band per role (same period, top midpoint at most 25% above the lowest, checked when two groups join) | `DuplicateClusterer.Cluster`, `ClusterOptions.PayBandWidth` |
+| A role's key, and finding a role or an application by an older key | `RoleCluster.KeyOf` / `Holds`, `MarketSnapshot.Find`, `Applications.FindRole` |
+| Which job boards' adverts count (configured, however the last poll went) | `JobBoards.Configured`, used by the analysis and the daily history |
 | Is a role live, live roles, find a role by key | `MarketSnapshot.IsLive`, `LiveRoles`, `LiveRolesIn`, `Find` |
 | The "all categories" key, the default category | `Categories.AllKey`, `Categories.DefaultKey` |
 | Reading `?category=` and building any link that carries it | `CategoryLinks.Resolve`, `CategoryLinks.Href` |

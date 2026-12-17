@@ -70,7 +70,7 @@ public sealed class MarketHistoryService(
     /// </summary>
     private async Task<IReadOnlyList<JobListing>> ListingsForHistoryAsync(DateTimeOffset now, CancellationToken ct)
     {
-        var boards = sources.Where(s => s.IsConfigured).Select(s => s.Source).ToHashSet();
+        var boards = JobBoards.Configured(sources);
         var cutoff = now.AddDays(-options.Value.HistoryDays);
         return await db.Listings.AsNoTracking().Where(l => boards.Contains(l.Source) && l.LastSeenAt >= cutoff).ToListAsync(ct);
     }

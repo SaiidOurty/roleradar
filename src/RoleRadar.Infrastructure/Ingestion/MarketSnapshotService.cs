@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
+using RoleRadar.Infrastructure.Sources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -133,7 +134,10 @@ public sealed class MarketSnapshotService(
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
         var cutoff = now.AddDays(-options.Value.HistoryDays);
-        var listings = await db.Listings.AsNoTracking().Where(l => l.LastSeenAt >= cutoff).ToListAsync(ct);
+        // Adverts from the boards switched on (#77). With none configured (demo data, a local copy) every stored advert counts.
+        var boards = JobBoards.Configured(scope.ServiceProvider.GetServices<IJobSource>());
+        var listings = await db.Listings.AsNoTracking()
+            .Where(l => l.LastSeenAt >= cutoff && (boards.Count == 0 || boards.Contains(l.Source))).ToListAsync(ct);
         var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.PosterKey, ct);
         var sponsors = await db.VisaSponsors.AsNoTracking().ToDictionaryAsync(s => s.Key, ct);
         var places = await db.PlaceLocations.AsNoTracking().Where(p => p.Latitude != null && p.Longitude != null)
