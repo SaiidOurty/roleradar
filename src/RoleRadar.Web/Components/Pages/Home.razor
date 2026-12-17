@@ -5,6 +5,7 @@
 @inject AppliedStore Applied
 @inject SavedSearchStore Searches
 @inject NavigationManager Nav
+@inject RoleRadar.Web.Map.MapTiles MapTiles
 
 <PageTitle>Role Radar · one real role, not six adverts</PageTitle>
 
@@ -87,6 +88,10 @@
             {
                 <p class="muted small" role="status">@UiFormat.LeftOutOfLink(_leftOut)</p>
             }
+            @if (_mapWanted && !_mapAvailable)
+            {
+                <p class="muted small" role="status">The map isn't available right now, so the roles are shown as a list.</p>
+            }
 
             <div class="filters" role="search" aria-label="Filter roles">
                 <input type="search" placeholder="Search titles, e.g. junior, senior, contract, React" @bind="_filters.Query" @bind:event="oninput" @bind:after="OnQueryTypedAsync" aria-label="Search roles" />
@@ -143,6 +148,13 @@
                 }
                 <SaveSearchButton Query="@SearchKey" Saved="@_open" OnSaved="MatchSavedAsync" />
                 <a class="rss" href="@FeedUrl" data-enhance-nav="false" title="Get new roles matching this search in any RSS reader"><Icon Name="rss" Size="16" />RSS for this search</a>
+                @if (_mapAvailable)
+                {
+                    <span class="view-switch" role="group" aria-label="Show roles as">
+                        <button type="button" aria-pressed="@(_mapView ? "false" : "true")" @onclick="() => SetViewAsync(map: false)">List</button>
+                        <button type="button" aria-pressed="@(_mapView ? "true" : "false")" @onclick="() => SetViewAsync(map: true)">Map</button>
+                    </span>
+                }
             </p>
 
             @if (_visible.Count == 0)
@@ -154,18 +166,26 @@
                 </div>
             }
 
-            <div class="roles">
-                @foreach (var r in _visible.Take(_shown))
-                {
-                    <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
-                }
-            </div>
-
-            @if (_visible.Count > _shown)
+            @if (_mapView)
             {
-                <button type="button" class="btn btn--ghost show-more" @onclick="() => _shown += PageSize">
-                    @UiFormat.ShowMore(_visible.Count - _shown, PageSize)
-                </button>
+                <RoleMapView Roles="_visible" PointOf="_snapshot!.PointOf" Near="_near" RadiusMiles="_filters.Radius" Distances="_distances"
+                             TilesUrl="@RoleRadar.Web.Map.MapTiles.Route" OnShowList="() => SetViewAsync(map: false)" />
+            }
+            else
+            {
+                <div class="roles">
+                    @foreach (var r in _visible.Take(_shown))
+                    {
+                        <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
+                    }
+                </div>
+
+                @if (_visible.Count > _shown)
+                {
+                    <button type="button" class="btn btn--ghost show-more" @onclick="() => _shown += PageSize">
+                        @UiFormat.ShowMore(_visible.Count - _shown, PageSize)
+                    </button>
+                }
             }
         </div>
     </section>
@@ -263,6 +283,13 @@
     /// <summary>Values in the link the page couldn't use; shown until a filter changes.</summary>
     private IReadOnlyList<string> _leftOut = [];
     private int _unlocatedLeftOut;
+
+    /// <summary>The roles shown on the map rather than as a list (#88): <c>view=map</c> in the link.</summary>
+    private bool _mapView;
+    /// <summary>The link asked for the map (it may not be available).</summary>
+    private bool _mapWanted;
+    /// <summary>The map file is readable; without it the Map option is hidden and the list is unaffected.</summary>
+    private bool _mapAvailable;
     private Dictionary<string, RoleDistance> _distances = [];
 
     /// <summary>A place from a link (<c>?near=CB2</c>): the label only, as the RSS and API links carry it.</summary>
@@ -291,6 +318,7 @@
         _now = Clock.GetUtcNow();
         _isDemo = snapshot.IsDemo;
         _snapshot = snapshot;
+        _mapAvailable = MapTiles.IsAvailable;
     }
 
     // Runs after OnInitializedAsync and again whenever a category link changes the query string.
@@ -359,6 +387,11 @@
         _linkSeen = link;
         var read = RoleQueryLink.ReadQueryString(link);
         (_filters, _leftOut) = RoleListFilters.FromLink(read);
+        var view = RoleListView.Read(Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(link)
+            .GetValueOrDefault(RoleListView.Parameter).ToString());
+        if (view is null) _leftOut = [.. _leftOut, RoleListView.Parameter];
+        _mapWanted = view == true;
+        _mapView = _mapWanted && _mapAvailable;
 
         if (read.Near is null) _near = null;
         else if (!string.Equals(read.Near, _near?.Label, StringComparison.OrdinalIgnoreCase))
@@ -368,7 +401,7 @@
         }
         _nearLabel = _near?.Label ?? read.Near;
         if (_near is null && _sort == "nearest") _sort = "score";
-        return _leftOut.Count > 0 && read.Problems.All(p => p.Parameter != "near");
+        return (_leftOut.Count > 0 || _mapWanted && !_mapAvailable) && read.Problems.All(p => p.Parameter != "near");
     }
 
     /// <summary>A search filter changed: show the roles and put the search in the URL.</summary>
@@ -397,7 +430,17 @@
 
     /// <summary>The search's URL parameters other than category, which the category links set themselves.</summary>
     private (string Name, string? Value)[] SearchParameters =>
-        (CurrentQuery with { Category = null }).ToParameters(_nearLabel).Select(p => (p.Name, (string?)p.Value)).ToArray();
+        (CurrentQuery with { Category = null }).ToParameters(_nearLabel).Select(p => (p.Name, (string?)p.Value))
+            .Append((RoleListView.Parameter, _mapView ? RoleListView.Map : null)).ToArray();
+
+    /// <summary>List or map: how the roles are shown, kept in the link but not in a saved search.</summary>
+    private Task SetViewAsync(bool map)
+    {
+        _mapView = map && _mapAvailable;
+        _mapWanted = _mapView;
+        WriteLink();
+        return Task.CompletedTask;
+    }
 
     private void ApplyFilters()
     {

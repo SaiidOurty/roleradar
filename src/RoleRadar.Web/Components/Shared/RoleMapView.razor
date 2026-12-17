@@ -1,0 +1,190 @@
+@* The roles map (#88): the page's filtered roles by place, over the self-hosted UK basemap. The list stays the main
+   view; everything here is also in the "Places on this map" table, which works without the map or its script. *@
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+
+<div class="role-map">
+    <p class="role-map__note muted small">
+        <Icon Name="pin" Size="16" /> Approximate locations: each role is shown at its town's centre.
+        @if (_map.RolesShown > 0)
+        {
+            <span>@UiFormat.Count(_map.RolesShown, "role") at @UiFormat.Count(_map.Places.Count, "place").</span>
+        }
+    </p>
+
+    <div class="role-map__layout @(_selected is null ? "" : "role-map__layout--open")">
+        <div class="role-map__canvas" @ref="_canvas" role="region" aria-label="Map of roles by place. Use Tab to move between places, Enter to list a place's roles, and the arrow and plus or minus keys to move and zoom.">
+            @if (_failed)
+            {
+                <p class="role-map__fallback">The map couldn't be drawn here. The places are listed below, and every role is in the list view.</p>
+            }
+            else if (!_ready)
+            {
+                <p class="role-map__fallback muted">Loading the map…</p>
+            }
+        </div>
+
+        @if (_selected is { } place)
+        {
+            <aside class="role-map__panel card" aria-labelledby="map-place-title" @onkeydown="OnPanelKey">
+                <div class="role-map__panel-head">
+                    <h3 id="map-place-title" tabindex="-1" @ref="_panelTitle">@place.Name <span class="muted">· @UiFormat.Count(place.Roles.Count, "role")</span></h3>
+                    <button type="button" class="link-button" @onclick="ClosePanelAsync">Close<span class="visually-hidden"> the list for @place.Name</span></button>
+                </div>
+                <ul class="role-map__roles">
+                    @foreach (var role in place.Roles.Take(PanelSize))
+                    {
+                        <li>
+                            <a href="/roles/@role.Cluster.Key">@role.Cluster.Title</a>
+                            <span class="muted small">@UiFormat.SalaryWithBasis(role)@(Distances.GetValueOrDefault(role.Cluster.Key) is { } d ? $" · {d.Text}" : "")</span>
+                            <ScoreBadge Signal="role.Signal" />
+                        </li>
+                    }
+                </ul>
+                @if (place.Roles.Count > PanelSize)
+                {
+                    <p class="muted small">And @UiFormat.Count(place.Roles.Count - PanelSize, "more role"). Narrow the filters to see them here, or use the list.</p>
+                }
+            </aside>
+        }
+    </div>
+
+    @if (_map.LeftOut.Total > 0)
+    {
+        <p class="role-map__left-out muted small" role="status">
+            @UiFormat.Count(_map.LeftOut.Total, "role") @(_map.LeftOut.Total == 1 ? "isn't" : "aren't") on the map: @LeftOutText.
+            <button type="button" class="link-button" @onclick="OnShowList">Show the list</button>
+        </p>
+    }
+
+    <details class="role-map__places">
+        <summary>Places on this map (@_map.Places.Count)</summary>
+        @if (_map.Places.Count == 0)
+        {
+            <p class="muted">No role in this search has a precise location.</p>
+        }
+        else
+        {
+            <table class="report">
+                <thead><tr><th>Place</th><th class="num">Roles</th><th><span class="visually-hidden">Show</span></th></tr></thead>
+                <tbody>
+                    @foreach (var p in _map.Places)
+                    {
+                        <tr>
+                            <td>@p.Name</td>
+                            <td class="num">@p.Roles.Count</td>
+                            <td><button type="button" class="link-button" @onclick="() => SelectAsync(p, fromTable: true)">Show roles<span class="visually-hidden"> in @p.Name</span></button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </details>
+</div>
+
+@code {
+    /// <summary>The roles the page shows (its filters already applied), in the list's order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<RoleView> Roles { get; set; } = [];
+    [Parameter, EditorRequired] public Func<string, GeoPoint?> PointOf { get; set; } = _ => null;
+    /// <summary>The visitor's place, if set: shown at its point (a postcode district's or town's centre), never finer.</summary>
+    [Parameter] public VisitorLocation? Near { get; set; }
+    [Parameter] public int RadiusMiles { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, RoleDistance> Distances { get; set; } = new Dictionary<string, RoleDistance>();
+    /// <summary>Switches the page back to the list.</summary>
+    [Parameter] public EventCallback OnShowList { get; set; }
+    [Parameter, EditorRequired] public string TilesUrl { get; set; } = "";
+
+    private const int PanelSize = 30;
+
+    private RoleMap _map = new([], new MapLeftOut(0, 0, 0));
+    private MapPlace? _selected;
+    private ElementReference _canvas, _panelTitle;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<RoleMapView>? _self;
+    private bool _ready, _failed, _stale = true, _focusPanel;
+    private IReadOnlyList<RoleView>? _shownRoles;
+    private (VisitorLocation?, int) _shownNear;
+
+    private string LeftOutText => string.Join(", ", new[]
+    {
+        _map.LeftOut.Remote > 0 ? $"{_map.LeftOut.Remote} remote" : null,
+        _map.LeftOut.Unlocated > 0 ? $"{_map.LeftOut.Unlocated} with no precise location" : null,
+        _map.LeftOut.ManyPlaces > 0 ? $"{_map.LeftOut.ManyPlaces} advertised in {PlaceSpread.ManyPlaces}+ places" : null,
+    }.OfType<string>());
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Roles, _shownRoles) && _shownNear == (Near, RadiusMiles)) return;
+        _shownRoles = Roles;
+        _shownNear = (Near, RadiusMiles);
+        _map = RoleMap.From(Roles, PointOf);
+        // A place still in the new results keeps its list open, with its roles as they now are.
+        _selected = _selected is null ? null : _map.Find(_selected.Key);
+        _stale = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                _module = await Js.InvokeAsync<IJSObjectReference>("import", "./js/map.js");
+                _self = DotNetObjectReference.Create(this);
+                await _module.InvokeVoidAsync("create", _canvas, _self, TilesUrl);
+                _ready = true;
+            }
+            catch (JSException) { _failed = true; }
+            StateHasChanged();
+            return;
+        }
+        if (_focusPanel)
+        {
+            _focusPanel = false;
+            await _panelTitle.FocusAsync();
+        }
+        if (_ready && _stale && _module is not null)
+        {
+            _stale = false;
+            var markers = _map.Places.Select(p => new { key = p.Key, name = p.Name, lat = p.Point.Latitude, lon = p.Point.Longitude, roles = p.Roles.Count });
+            var visitor = Near is null ? null : new { lat = Near.Point.Latitude, lon = Near.Point.Longitude, miles = RadiusMiles };
+            await _module.InvokeVoidAsync("show", _canvas, markers, visitor);
+        }
+    }
+
+    /// <summary>A place was chosen on the map: its roles are listed (from the server, not sent in advance).</summary>
+    [JSInvokable]
+    public Task ShowPlace(string key) => _map.Find(key) is { } place ? SelectAsync(place, fromTable: false) : Task.CompletedTask;
+
+    private Task SelectAsync(MapPlace place, bool fromTable)
+    {
+        _selected = place;
+        _focusPanel = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task ClosePanelAsync()
+    {
+        var key = _selected?.Key;
+        _selected = null;
+        StateHasChanged();
+        if (key is not null && _module is not null) await _module.InvokeVoidAsync("focusPlace", _canvas, key);
+    }
+
+    private Task OnPanelKey(KeyboardEventArgs e) => e.Key == "Escape" ? ClosePanelAsync() : Task.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("dispose", _canvas);
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }   // the visitor left: nothing to free in the browser
+        _self?.Dispose();
+    }
+}
