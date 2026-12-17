@@ -19,7 +19,7 @@ builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.SavedSearchStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.FileDownload>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.ClipboardCopy>();
-builder.Services.AddSingleton<MapTiles>();
+builder.Services.AddRoleRadarMapTiles();   // the map file service and its per-visitor limit (#88)
 builder.Services.AddOpenApi();
 // Keys live in the database so antiforgery tokens and Blazor circuits survive redeploys.
 builder.Services.AddDataProtection()
