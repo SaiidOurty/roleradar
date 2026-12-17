@@ -48,7 +48,7 @@ public sealed class PostgresIntegrationTests : IDisposable
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO market_days (\"Day\", \"Category\", \"RecordedAt\", \"Backfilled\", \"LiveAdverts\", \"LiveRoles\", \"NewRoles\", " +
             "\"RepostedRoles\", \"MultiAgencyRoles\", \"DuplicateShare\", \"AgencyShare\", \"HiddenSalaryShare\", \"Skills\") " +
-            "VALUES ('2026-12-16', 'all', now(), false, 1, 1, 0, 0, 0, 0, 0, 0, '{}')");
+            "VALUES ('2026-12-16', 'all', now(), false, 1, 1, 0, 0, 0, 0, 0, 0, '{{}}')");
 
         await db.Database.MigrateAsync();
         db.MarketDays.Add(new MarketDay
