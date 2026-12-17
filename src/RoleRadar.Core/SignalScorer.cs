@@ -9,12 +9,17 @@ public static class SignalScorer
 {
     public const int Baseline = 75;
     public const int StaleAfterDays = 45;
+
+    /// <summary>Points off when one advertiser lists the role in many places (<see cref="PlaceSpread"/>).</summary>
+    public const int ManyPlacesPenalty = 10;
+
     public const int FreshWithinDays = 7;
 
     /// <param name="companies">Companies House records by advertiser name, when checks are switched on.</param>
     /// <param name="typicalPay">Pay for similar roles in the same field, to spot pay that looks too good to be true.</param>
+    /// <param name="spread">Set when one advertiser lists the role in many places (<see cref="PlaceSpread"/>).</param>
     public static RoleSignal Score(RoleCluster cluster, DateTimeOffset now, Func<string, CompanyRecord?>? companies = null,
-        SalaryEstimate? typicalPay = null)
+        SalaryEstimate? typicalPay = null, PlaceSpread? spread = null)
     {
         var flags = new List<SignalFlag>();
         void Add(string code, FlagSeverity severity, int points, string message) => flags.Add(new(code, severity, message, points));
@@ -34,7 +39,13 @@ public static class SignalScorer
         }
 
         var places = cluster.Locations;
-        if (places.Count >= 2)
+        if (spread is not null)
+        {
+            Add("many-places", FlagSeverity.Warning, -ManyPlacesPenalty,
+                $"{spread.Advertiser} lists this role in {spread.Places} places. One advert copied into many towns is common " +
+                "for training schemes and for gathering CVs, so check there is a real job where you are.");
+        }
+        else if (places.Count >= 2)
         {
             var shown = string.Join(", ", places.Take(4)) + (places.Count > 4 ? $" and {places.Count - 4} more" : "");
             Add("multi-location", FlagSeverity.Info, 0,

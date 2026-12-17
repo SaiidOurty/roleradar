@@ -15,7 +15,7 @@
                     @foreach (var r in Reposted)
                     {
                         <tr>
-                            <td><a href="/roles/@r.Role.Cluster.Key">@r.Role.Cluster.Title</a> <span class="muted small">· @UiFormat.Places(r.Role.Cluster)</span></td>
+                            <td><a href="/roles/@r.Role.Cluster.Key">@r.Role.Cluster.Title</a> <span class="muted small">· @UiFormat.Places(r.Role)</span></td>
                             <td class="num"><strong class="@(r.Reposts >= 3 ? "warn-text" : "")">@r.Reposts</strong></td>
                             <td class="num">@r.Advertisers</td>
                             <td class="num">@UiFormat.Ago(r.FirstAdvertisedAt, Now)</td>

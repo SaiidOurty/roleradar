@@ -15,6 +15,7 @@ namespace RoleRadar.Core;
 /// Only roles within <see cref="RadiusMiles"/> of here, in a straight line to the nearest of a role's located places.
 /// Remote roles are kept whatever the distance (unless <paramref name="IncludeRemote"/> is false); roles with no
 /// located place are left out (unless <paramref name="IncludeUnlocated"/>), and <see cref="UnlocatedLeftOut"/> counts them.
+/// Roles one advertiser lists in many places (<see cref="RoleView.Spread"/>) are always left out: they are near everyone.
 /// </param>
 /// <param name="Radius">Miles from <paramref name="Near"/>: one of <see cref="RadiusOptions"/>; null for <see cref="DefaultRadius"/>.</param>
 public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null, bool VisaSponsor = false,
@@ -55,15 +56,16 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
 
     /// <summary>
     /// How far the role is from <see cref="Near"/>; null with no location set, for a remote role (it shows "Remote"
-    /// instead), or when none of its places is located.
+    /// instead), when none of its places is located, or when one advertiser lists it in many places
+    /// (<see cref="RoleView.Spread"/>): such a role is near everyone.
     /// </summary>
     public RoleDistance? DistanceTo(RoleView role, Func<string, GeoPoint?> pointOf) =>
-        Near is null || IsRemote(role) ? null : RoleDistance.Nearest(role.Cluster, Near.Point, pointOf);
+        Near is null || IsRemote(role) || role.Spread is not null ? null : RoleDistance.Nearest(role.Cluster, Near.Point, pointOf);
 
     /// <summary>Roles that match every other filter but were left out because none of their places has a location.</summary>
     public int UnlocatedLeftOut(IEnumerable<RoleView> roles, Func<string, GeoPoint?> pointOf) =>
         Near is null || IncludeUnlocated ? 0
-            : (this with { IncludeUnlocated = true }).Apply(roles, pointOf).Count(r => !IsRemote(r) && DistanceTo(r, pointOf) is null);
+            : (this with { IncludeUnlocated = true }).Apply(roles, pointOf).Count(r => !IsRemote(r) && r.Spread is null && DistanceTo(r, pointOf) is null);
 
     /// <summary>Located roles nearest first, then remote roles, then any without a location; best signal first within each.</summary>
     public IEnumerable<RoleView> NearestFirst(IEnumerable<RoleView> roles, Func<string, GeoPoint?> pointOf) =>
@@ -78,6 +80,7 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
     private bool IsNear(RoleView role, Func<string, GeoPoint?> pointOf)
     {
         if (IsRemote(role)) return IncludeRemote;
+        if (role.Spread is not null) return false;
         return DistanceTo(role, pointOf) is { } distance ? distance.Miles <= RadiusMiles : IncludeUnlocated;
     }
 

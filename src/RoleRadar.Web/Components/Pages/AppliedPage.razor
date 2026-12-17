@@ -56,7 +56,7 @@ else
                                 @if (row.Role is { } role)
                                 {
                                     <a href="/roles/@role.Cluster.Key">@role.Cluster.Title</a>
-                                    <span class="muted small">· @UiFormat.Places(role.Cluster)</span>
+                                    <span class="muted small">· @UiFormat.Places(role)</span>
                                 }
                                 else
                                 {

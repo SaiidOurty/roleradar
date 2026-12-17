@@ -47,7 +47,7 @@ public sealed record AppliedRow(AppliedRole Applied, RoleView? Role, AppliedMatc
             .Select(r => (IReadOnlyList<string?>)
             [
                 r.Title,
-                r.Role is { } role ? UiFormat.Places(role.Cluster) : "",
+                r.Role is { } role ? UiFormat.Places(role) : "",
                 r.Applied.AppliedAt.ToString("yyyy-MM-dd"),
                 r.Via,
                 r.StatusText(now),

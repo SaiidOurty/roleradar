@@ -2,7 +2,9 @@ namespace RoleRadar.Core;
 
 /// <param name="Stack">The skills its adverts mention most, from its category's list: what makes a vague title specific.</param>
 /// <param name="Visa">The visa picture, when the sponsor register has been read (see <see cref="VisaChecks.For"/>).</param>
-public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEstimate? EstimatedSalary, IReadOnlyList<string>? Stack = null, VisaOutlook? Visa = null)
+/// <param name="Spread">Set when one advertiser lists the role in many places (<see cref="PlaceSpread"/>).</param>
+public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEstimate? EstimatedSalary, IReadOnlyList<string>? Stack = null,
+    VisaOutlook? Visa = null, PlaceSpread? Spread = null)
 {
     /// <summary>The employer advertises it itself, can sponsor a Skilled Worker visa, and no advert says it won't.</summary>
     public bool VisaSponsor => Visa is { Sponsors: true };
@@ -42,7 +44,10 @@ public sealed record MarketSnapshot(
     public IReadOnlyDictionary<string, GeoPoint> Places { get; init; } = new Dictionary<string, GeoPoint>();
 
     /// <summary>Where a place name (as <see cref="RoleCluster.Locations"/> lists it) is, if known.</summary>
-    public GeoPoint? PointOf(string place) => Places.TryGetValue(PlaceLocator.Key(place), out var point) ? point : null;
+    public GeoPoint? PointOf(string place) => Locate(Places, place);
+
+    internal static GeoPoint? Locate(IReadOnlyDictionary<string, GeoPoint>? places, string place) =>
+        places is not null && places.TryGetValue(PlaceLocator.Key(place), out var point) ? point : null;
 
     /// <summary>Whether at least one of the role's places has coordinates.</summary>
     public bool IsLocated(RoleCluster cluster) => cluster.Locations.Any(place => PointOf(place) is not null);
@@ -114,9 +119,13 @@ public sealed record MarketSnapshot(
 public static class MarketAnalyzer
 {
     /// <param name="companies">Companies House records keyed by <see cref="Text.PosterKey"/>, when checks are on.</param>
+    /// <param name="places">Coordinates of place names by <see cref="PlaceLocator.Key"/>, when known: they become the
+    /// snapshot's <see cref="MarketSnapshot.Places"/> and find roles listed in many places.</param>
     public static MarketSnapshot Analyze(IReadOnlyList<JobListing> listings, DateTimeOffset now, ClusterOptions? options = null,
-        IReadOnlyDictionary<string, CompanyRecord>? companies = null, IReadOnlyDictionary<string, VisaSponsor>? sponsors = null)
+        IReadOnlyDictionary<string, CompanyRecord>? companies = null, IReadOnlyDictionary<string, VisaSponsor>? sponsors = null,
+        IReadOnlyDictionary<string, GeoPoint>? places = null)
     {
+        GeoPoint? PointOf(string place) => MarketSnapshot.Locate(places, place);
         ReconcilePosterTypes(listings);
         Func<string, CompanyRecord?>? lookup = companies is null ? null : name => companies.GetValueOrDefault(Text.PosterKey(name));
 
@@ -136,19 +145,25 @@ public static class MarketAnalyzer
         {
             var clusters = DuplicateClusterer.Cluster(members, options, key);
             var salaryPool = SalaryEstimator.Prepare(members);
-            roles.AddRange(clusters.Select(c => (Cluster: c, Typical: SalaryEstimator.Estimate(c.Title, salaryPool))).Select(x => new RoleView(
-                x.Cluster,
-                SignalScorer.Score(x.Cluster, now, lookup, x.Typical),
-                x.Cluster.DisclosedSalary is null ? x.Typical : null,
-                Insights.StackOf(x.Cluster, Categories.Find(key)!.Skills),
-                sponsors is null ? null : VisaChecks.For(x.Cluster, VisaSponsors.SponsorsRole(x.Cluster, sponsors, lookup)))));
+            roles.AddRange(clusters
+                .Select(c => (Cluster: c, Typical: SalaryEstimator.Estimate(c.Title, salaryPool), Spread: PlaceSpread.Of(c, PointOf)))
+                .Select(x => new RoleView(
+                    x.Cluster,
+                    SignalScorer.Score(x.Cluster, now, lookup, x.Typical, x.Spread),
+                    x.Cluster.DisclosedSalary is null ? x.Typical : null,
+                    Insights.StackOf(x.Cluster, Categories.Find(key)!.Skills),
+                    sponsors is null ? null : VisaChecks.For(x.Cluster, VisaSponsors.SponsorsRole(x.Cluster, sponsors, lookup)),
+                    x.Spread)));
             categoryStats[key] = Stats(members, clusters);
             allClusters.AddRange(clusters);
         }
 
         var classified = byCategory.SelectMany(g => g.Listings).ToList();
         var ordered = roles.OrderByDescending(r => r.Cluster.Listings.Count).ThenByDescending(r => r.Cluster.LastSeenAt).ToList();
-        return new MarketSnapshot(now, Stats(classified, allClusters), ordered, categoryStats, companies, sponsors);
+        return new MarketSnapshot(now, Stats(classified, allClusters), ordered, categoryStats, companies, sponsors)
+        {
+            Places = places ?? new Dictionary<string, GeoPoint>(),
+        };
     }
 
     private static MarketStats Stats(IReadOnlyList<JobListing> listings, IReadOnlyList<RoleCluster> clusters)
