@@ -140,6 +140,41 @@ public class MinimumSampleTests
         Assert.Equal(65_000m, Insights.RoleMidpoint(role));
     }
 
+    private static readonly Skill Azure = new("Azure", new System.Text.RegularExpressions.Regex(@"\bazure\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+
+    private static IEnumerable<RoleView> Seniors(int count, string description, int pay) =>
+        Enumerable.Range(0, count).Select(_ => Role(Listing(title: "Senior Developer", description: description, min: pay, max: pay)));
+
+    [Theory]
+    [InlineData(9, false)]
+    [InlineData(10, true)]
+    public void A_skill_premium_needs_ten_comparable_roles(int withSkill, bool listed)
+    {
+        var roles = Seniors(10, "C# and SQL.", 60_000).Concat(Seniors(withSkill, "C# on Azure.", 70_000)).ToList();
+
+        Assert.Equal(listed, Insights.SkillPremiums(roles, [Azure]).Any());
+    }
+
+    [Theory]
+    [InlineData(9, false)]
+    [InlineData(10, true)]
+    public void A_level_is_compared_only_with_ten_roles_without_the_skill(int without, bool listed)
+    {
+        var roles = Seniors(without, "C# and SQL.", 60_000).Concat(Seniors(10, "C# on Azure.", 70_000)).ToList();
+
+        Assert.Equal(listed, Insights.SkillPremiums(roles, [Azure]).Any());
+    }
+
+    [Theory]
+    [InlineData(9, false)]
+    [InlineData(10, true)]
+    public void An_ons_comparison_needs_ten_roles_in_the_occupation(int roles, bool listed)
+    {
+        var devs = Enumerable.Range(0, roles).Select(i => Paid(50_000 + i * 1_000, title: ".NET Developer")).ToList();
+
+        Assert.Equal(listed, OnsBenchmarks.Compare(devs).Any(c => c.Occupation.Code == "2134"));
+    }
+
     [Fact]
     public void Implausible_adverts_are_counted_for_the_log()
     {

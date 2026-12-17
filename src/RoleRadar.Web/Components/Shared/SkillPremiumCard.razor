@@ -4,9 +4,10 @@
     <p class="muted small">
         What live roles mentioning each skill advertise, against roles <em>at the same level</em> that don't mention it.
         Comparing level with level stops skills that mostly appear in senior adverts looking better paid just because senior roles are.
-        Skills with fewer than eight comparable salaried roles are left out. A premium shows what the market pays alongside a skill, not that learning it alone raises pay.
+        Skills with fewer than @Pay.MinimumSample comparable salaried roles are left out, and so are levels with fewer than
+        @Pay.MinimumSample salaried roles to compare with. A premium shows what the market pays alongside a skill, not that learning it alone raises pay.
     </p>
-    @if (Premiums.Count == 0) { <p class="muted">Not enough salaried roles to compare yet.</p> }
+    @if (Premiums.Count == 0) { <p class="muted">Not enough data: no skill has @Pay.MinimumSample comparable salaried roles yet.</p> }
     else
     {
         <div class="table-wrap">

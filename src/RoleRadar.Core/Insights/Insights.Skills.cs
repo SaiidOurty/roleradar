@@ -40,10 +40,10 @@ public static partial class Insights
     /// Pay premium per skill. Each salaried role that mentions the skill is compared with the median pay of roles at the
     /// same seniority that don't, and the premium is the median of those gaps. Matching on level matters: skills that
     /// mostly appear in senior adverts would otherwise look better paid just because senior roles are.
-    /// Skills with fewer than <paramref name="minRoles"/> comparable roles are left out; levels with fewer than
-    /// <paramref name="minBaseline"/> salaried roles without the skill can't be compared and are skipped.
+    /// Both minimums are <see cref="Pay.MinimumSample"/> (#35): skills with fewer comparable roles are left out, and a
+    /// level with fewer salaried roles without the skill can't be compared and is skipped.
     /// </summary>
-    public static IReadOnlyList<SkillPremium> SkillPremiums(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills, int minRoles = 8, int minBaseline = 5)
+    public static IReadOnlyList<SkillPremium> SkillPremiums(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills)
     {
         var paid = roles.Select(r => (Role: r, Mid: RoleMidpoint(r))).Where(x => x.Mid is not null)
             .Select(x => (x.Role, Mid: x.Mid!.Value, Level: x.Role.Cluster.Seniority)).ToList();
@@ -52,13 +52,13 @@ public static partial class Insights
         {
             var mentions = paid.Select(x => skill.IsMentionedBy(x.Role.Cluster)).ToList();
             var with = paid.Where((_, i) => mentions[i]).ToList();
-            if (with.Count < minRoles) continue;
+            if (with.Count < Pay.MinimumSample) continue;
             var baseline = paid.Where((_, i) => !mentions[i])
                 .GroupBy(x => x.Level)
-                .Where(g => g.Count() >= minBaseline)
+                .Where(g => g.Count() >= Pay.MinimumSample)
                 .ToDictionary(g => g.Key, g => Pay.Median(g.Select(x => x.Mid))!.Value);
             var compared = with.Where(x => baseline.ContainsKey(x.Level)).ToList();
-            if (compared.Count < minRoles) continue;
+            if (compared.Count < Pay.MinimumSample) continue;
             result.Add(new SkillPremium(skill.Name, compared.Count,
                 Pay.Round(Pay.Median(compared.Select(x => x.Mid))!.Value),
                 Pay.Round(Pay.Median(compared.Select(x => x.Mid - baseline[x.Level]))!.Value)));

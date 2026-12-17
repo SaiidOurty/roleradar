@@ -5,9 +5,10 @@
         The median advertised salary of live roles, next to what UK full-time employees in the same occupation earned
         (@OnsBenchmarks.Edition, gross, bonuses included). Roles are matched to an occupation by job title, so it's an
         approximation. Adverts lean towards London and senior roles, and ONS counts everyone in the job however long
-        they've been there, so a gap isn't by itself a sign of over- or under-paying.
+        they've been there, so a gap isn't by itself a sign of over- or under-paying. Occupations with fewer than
+        @Pay.MinimumSample salaried live roles are left out.
     </p>
-    @if (Comparisons.Count == 0) { <p class="muted">Not enough salaried live roles to compare yet.</p> }
+    @if (Comparisons.Count == 0) { <p class="muted">Not enough data: no occupation has @Pay.MinimumSample salaried live roles yet.</p> }
     else
     {
         <div class="table-wrap">
