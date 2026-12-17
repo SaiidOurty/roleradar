@@ -15,8 +15,8 @@ public sealed class RoleCluster
     private IReadOnlyList<string>? _posters, _locations;
     private WorkArrangement? _arrangement;
     private int? _agencyPosterCount, _repostCount;
-    private (decimal Min, decimal Max)? _salary;
-    private bool _salaryComputed;
+    private RolePay? _pay;
+    private bool _payComputed;
 
     public JobListing Representative => _representative ??=
         Listings.OrderByDescending(l => l.PosterType == PosterType.DirectEmployer)
@@ -84,24 +84,26 @@ public sealed class RoleCluster
     /// <summary>Remote, hybrid or office working, and contract terms, as most of its adverts state them.</summary>
     public WorkArrangement Arrangement => _arrangement ??= WorkArrangements.ForRole(this);
 
-    public (decimal Min, decimal Max)? DisclosedSalary
+    /// <summary>The role's stated pay in its main period (<see cref="RolePay"/>); null when no advert states pay.</summary>
+    public RolePay? Pay
     {
         get
         {
-            if (_salaryComputed) return _salary;
-            var ranges = Listings.Select(l => l.SalaryRange).OfType<(decimal Min, decimal Max)>().ToList();
-            _salary = ranges.Count == 0 ? null : (ranges.Min(r => r.Min), ranges.Max(r => r.Max));
-            _salaryComputed = true;
-            return _salary;
+            if (_payComputed) return _pay;
+            _pay = RoleRadar.Core.Pay.OfRole(Listings);
+            _payComputed = true;
+            return _pay;
         }
     }
 
+    /// <summary>The stated pay range in the role's main period; adverts paid per another period are left out.</summary>
+    public (decimal Min, decimal Max)? DisclosedSalary => Pay is { } pay ? (pay.Min, pay.Max) : null;
+
     /// <summary>
-    /// What <see cref="DisclosedSalary"/> is per, when every advert stating pay gives the same period; null when any
-    /// of them doesn't say, or they disagree.
+    /// What <see cref="DisclosedSalary"/> is per, when every advert in the role's main period states it; null when the
+    /// period is inferred, so the page never shows a guessed "/day".
     /// </summary>
-    public PayPeriod? SalaryPeriod =>
-        Listings.Where(l => l.SalaryRange is not null).Select(l => Pay.PeriodOf(l.SalaryType)).Distinct().ToList() is [{ } only] ? only : null;
+    public PayPeriod? SalaryPeriod => Pay is { PeriodStated: true } pay ? pay.Period : null;
 
     /// <summary>Gap after which the same advertiser publishing the role again counts as a repost.</summary>
     public static readonly TimeSpan RepostGap = TimeSpan.FromDays(7);
@@ -283,14 +285,10 @@ public static class DuplicateClusterer
 
     /// <summary>
     /// An advert's pay as a range of one midpoint, for the pay band check; null without an advertiser or stated pay.
-    /// The period is the board's stated one, or else by size (above <see cref="Pay.DayRateCeiling"/> a year).
+    /// The period is the board's stated one, or else inferred (<see cref="Pay.Of"/>).
     /// </summary>
-    private static PayRange? PayOf(JobListing listing, string poster)
-    {
-        if (poster.Length == 0 || listing.SalaryRange is not { } range) return null;
-        var mid = Pay.Midpoint(range);
-        return new PayRange(Pay.PeriodOf(listing.SalaryType) ?? (mid > Pay.DayRateCeiling ? PayPeriod.Year : PayPeriod.Day), mid, mid);
-    }
+    private static PayRange? PayOf(JobListing listing, string poster) =>
+        poster.Length > 0 && Pay.Of(listing) is { } pay ? new PayRange(pay.Period, pay.Midpoint, pay.Midpoint) : null;
 
     /// <summary>
     /// Removes each advertiser's template text: shingles it repeats across many of its own adverts.

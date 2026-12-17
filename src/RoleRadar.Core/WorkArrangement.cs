@@ -56,7 +56,7 @@ public static partial class WorkArrangements
         var ir35 = Ir35Undecided().IsMatch(text) ? Ir35.Unknown
             : OutsideIr35().IsMatch(text) ? Ir35.Outside : InsideIr35().IsMatch(text) ? Ir35.Inside : Ir35.Unknown;
         var contract = OutsideIr35().IsMatch(text) || InsideIr35().IsMatch(text) || Contract().IsMatch(text) && !Permanent().IsMatch(text)
-                       || listing is { HasDisclosedSalary: true, SalaryMax: > 0 and <= Pay.DayRateCeiling };
+                       || Pay.Of(listing) is { Period: PayPeriod.Day or PayPeriod.Hour };
 
         return new(mode, mode == WorkMode.Hybrid ? days : null, contract, ir35);
     }

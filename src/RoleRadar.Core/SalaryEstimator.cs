@@ -16,7 +16,7 @@ public static class SalaryEstimator
     /// the tokens instead of re-tokenising the whole pool per role.
     /// </summary>
     public static IReadOnlyList<PoolEntry> Prepare(IEnumerable<JobListing> pool) =>
-        pool.Select(l => (Listing: l, Mid: Pay.AnnualMidpoint(l.SalaryRange)))
+        pool.Select(l => (Listing: l, Mid: Pay.AnnualMidpoint(l)))
             .Where(x => x.Mid is not null)
             .Select(x => new PoolEntry(
                 Text.TitleTokens(x.Listing.Title),

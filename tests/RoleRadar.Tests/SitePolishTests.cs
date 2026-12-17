@@ -24,10 +24,11 @@ public class SitePolishTests
         Assert.Equal(shown, UiFormat.Salary(Role(Paid(min, max, period))));
 
     [Fact]
-    public void A_role_whose_adverts_disagree_or_dont_all_say_has_no_period()
+    public void A_role_whose_adverts_dont_all_say_has_no_period_and_a_mixed_role_shows_its_main_one()
     {
         Assert.Equal(PayPeriod.Day, Cluster(Paid(400, 450, "per day"), Paid(420, 500, "Per Day")).SalaryPeriod);
-        Assert.Null(Cluster(Paid(400, 450, "per day"), Paid(50_000, 60_000, "per annum")).SalaryPeriod);
+        var mixed = Cluster(Paid(400, 450, "per day"), Paid(50_000, 60_000, "per annum"));   // a tie: the salary wins (#35)
+        Assert.Equal((PayPeriod.Year, (50_000m, 60_000m)), (mixed.SalaryPeriod, mixed.DisclosedSalary));
         Assert.Null(Cluster(Paid(400, 450, "per day"), Paid(420, 500, null)).SalaryPeriod);
         Assert.Equal(PayPeriod.Day, Cluster(Paid(400, 450, "per day"), Listing(min: null, max: null)).SalaryPeriod);   // no pay, no say
         Assert.Equal("~£43k–£61k (estimated)", UiFormat.SalaryWithBasis(Role(Listing(min: null, max: null)) with { EstimatedSalary = new SalaryEstimate(43_000, 50_000, 61_000, 5) }));

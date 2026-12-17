@@ -57,7 +57,9 @@ Before writing any of these, use the one that exists:
 | Changing the database model | Add a migration and update the snapshot; `MigrationTests` fails until they match |
 | "1 role" / "3 roles" | `UiFormat.Count`, `UiFormat.Plural` |
 | Money, money differences, "3 days ago", "2 h 10 min", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Elapsed`, `Percent` |
-| A role's pay and its period ("£400–£450/day"); the period only when every advert's board states the same one, never guessed | `RoleCluster.SalaryPeriod` (from `Pay.PeriodOf`), shown by `UiFormat.Salary` |
+| What an advert's pay is per: the board's stated period, else inferred by size (over £2,000 a year, up to £150 an hour, a day between) | `Pay.Of` → `StatedPay` (`PeriodStated`); the only rule, used by annual ranges, the estimator, Insights, visa and contract checks and clustering |
+| A role's pay: the range in its main period, whether that period is stated, whether its adverts mix periods | `RoleCluster.Pay` (`Pay.OfRole` → `RolePay`), `DisclosedSalary` |
+| A role's pay and its period ("£400–£450/day"); the period shown only when stated, never guessed | `RoleCluster.SalaryPeriod`, shown by `UiFormat.Salary` |
 | The fewest roles a pay statistic may use | `Pay.MinimumSample` (10) |
 | How live pay is stated (periods, the £2,000 size rule, roles mixing periods, small estimates), logged on each rebuild | `PayQuality.Measure`, logged by `MarketSnapshotService` as "Pay data: …" |
 | A card's place and work lines ("Remote" said once), and the list's "Show the other 47 roles" | `UiFormat.PlaceLine`, `PlaceTitle`, `WorkLine`, `ShowMore` |
