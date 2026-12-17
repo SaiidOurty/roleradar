@@ -11,7 +11,8 @@ public sealed record CategorySummary(JobCategory Category, int Roles, decimal? M
 public static partial class Insights
 {
     /// <summary>Advertised annual salary per role (midpoint), skipping day rates. One value per role.</summary>
-    public static decimal? RoleMidpoint(RoleView r) => Pay.AnnualMidpoint(r.Cluster.DisclosedSalary);
+    public static decimal? RoleMidpoint(RoleView r) =>
+        r.Cluster.Pay is { Period: PayPeriod.Year } pay ? Pay.Midpoint((pay.Min, pay.Max)) : null;
 
     /// <summary>
     /// The pay to compare a role on: its advertised salary, or the estimate when no advert states one.

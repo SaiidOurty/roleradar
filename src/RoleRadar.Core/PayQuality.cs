@@ -46,8 +46,7 @@ public sealed record PayQuality(
             AboveCutoff: adverts.Count(a => !a.Small),
             PeriodDisagreesWithSize: adverts.Count(a => a.Period == PayPeriod.Year ? a.Small : a.Period is PayPeriod.Day or PayPeriod.Hour && !a.Small),
             RolesWithPay: paid.Count,
-            RolesMixingPeriods: paid.Count(r => r.Cluster.Listings.Where(l => l.SalaryRange is not null)
-                .Select(l => Pay.PeriodOf(l.SalaryType)).OfType<PayPeriod>().Distinct().Count() > 1),
+            RolesMixingPeriods: paid.Count(r => r.Cluster.Pay!.MixedPeriods),
             Estimates: estimates.Count,
             EstimatesBelowMinimum: estimates.Count(e => e.SampleSize < Pay.MinimumSample));
     }

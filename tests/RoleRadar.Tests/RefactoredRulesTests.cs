@@ -12,8 +12,8 @@ public class RefactoredRulesTests
     [InlineData(400, 600, null)]          // a day rate
     [InlineData(2_000, 2_000, null)]      // the ceiling is still a day rate
     [InlineData(50_000, 60_000, 55_000)]
-    public void Only_annual_salaries_have_an_annual_midpoint(int min, int max, int? midpoint) =>
-        Assert.Equal(midpoint is null ? null : (decimal)midpoint, Pay.AnnualMidpoint((min, max)));
+    public void Without_a_stated_period_only_annual_salaries_have_an_annual_midpoint(int min, int max, int? midpoint) =>
+        Assert.Equal(midpoint is null ? null : (decimal)midpoint, Pay.AnnualMidpoint(TestData.Listing(min: min, max: max)));
 
     [Fact]
     public void Median_interpolates_and_is_null_for_nothing()

@@ -84,8 +84,7 @@ public sealed class JobListing
     /// The stated range when it's an annual salary: not a day rate (by the board's pay period, or by size when that's
     /// unknown), not a guess. What visa thresholds and pay sanity checks compare against.
     /// </summary>
-    public (decimal Min, decimal Max)? AnnualSalaryRange =>
-        SalaryType is null or "per annum" && SalaryRange is { Min: > Pay.DayRateCeiling } range ? range : null;
+    public (decimal Min, decimal Max)? AnnualSalaryRange => Pay.Of(this) is { Period: PayPeriod.Year } pay ? (pay.Min, pay.Max) : null;
 
     public string SourceKey => $"{Source}:{ExternalId}";
 }
