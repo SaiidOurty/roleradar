@@ -116,18 +116,23 @@ public static class UiFormat
             _ => "OK",
         }) + (run.Retries > 0 ? $", {Count(run.Retries, "retry", "retries")}" : "");
 
-    /// <summary>"Leeds" or "Leeds +2" when the same role is listed under several towns.</summary>
-    public static string Places(RoleCluster c) =>
-        c.Locations.Count switch { 0 => "Location not stated", 1 => c.Locations[0], var n => $"{c.Locations[0]} +{n - 1}" };
+    /// <summary>
+    /// "Leeds" or "Leeds +2" when the same role is listed under several towns; "Advertised in 12 places" when one
+    /// advertiser lists it in many (<see cref="PlaceSpread"/>), counting places as the score does.
+    /// </summary>
+    public static string Places(RoleView role) =>
+        role.Spread is { } spread ? $"Advertised in {spread.Places} places"
+        : role.Cluster.Locations switch { [] => "Location not stated", [var only] => only, var all => $"{all[0]} +{all.Count - 1}" };
 
     /// <summary>
     /// The place line on a card: how far the role is once the visitor has given a place, otherwise where it is
     /// ("Remote" for a remote role advertised with no place, rather than "Location not stated").
     /// </summary>
     public static string PlaceLine(RoleView role, bool measured, RoleDistance? distance) =>
-        measured ? PlacesFrom(role, distance)
+        role.Spread is not null ? Places(role)
+        : measured ? PlacesFrom(role, distance)
         : role.Cluster.Locations.Count == 0 && RoleQuery.IsRemote(role) ? "Remote"
-        : Places(role.Cluster);
+        : Places(role);
 
     /// <summary>The place line's tooltip: what a distance is measured to, or simply the role's places.</summary>
     public static string PlaceTitle(RoleView role, bool measured, RoleDistance? distance)
@@ -208,7 +213,7 @@ public static class UiFormat
     public static string PlacesFrom(RoleView role, RoleDistance? distance) =>
         RoleQuery.IsRemote(role) ? "Remote"
         : distance is not null ? $"{distance.Text} · {distance.Place}"
-        : $"{Places(role.Cluster)} · location not precise";
+        : $"{Places(role)} · location not precise";
 
     public static string Poster(PosterType p) => p switch
     {

@@ -60,7 +60,7 @@
                             <div>
                                 <h3>@role.Cluster.Title</h3>
                                 <div class="role-meta">
-                                    <span><Icon Name="pin" />@UiFormat.Places(role.Cluster)</span>
+                                    <span><Icon Name="pin" />@UiFormat.Places(role)</span>
                                     <span>@UiFormat.Count(role.Cluster.Listings.Count, "advert") by @string.Join(", ", role.Cluster.Posters.Take(3))</span>
                                     <span>@Math.Round(similarity * 100)% similar</span>
                                 </div>

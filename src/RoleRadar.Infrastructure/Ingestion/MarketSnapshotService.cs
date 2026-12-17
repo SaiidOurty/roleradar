@@ -143,10 +143,9 @@ public sealed class MarketSnapshotService(
         var places = await db.PlaceLocations.AsNoTracking().Where(p => p.Latitude != null && p.Longitude != null)
             .ToDictionaryAsync(p => p.Key, p => new GeoPoint(p.Latitude!.Value, p.Longitude!.Value), ct);
         var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies,
-            sponsors: sponsors.Count == 0 ? null : sponsors) with
+            sponsors: sponsors.Count == 0 ? null : sponsors, places: places) with
         {
             LiveSince = now.AddDays(-options.Value.LiveWindowDays),
-            Places = places,
         };
         _snapshot = snapshot;
         LogPayQuality(PayQuality.Measure(snapshot.Roles, snapshot.LiveSince));
