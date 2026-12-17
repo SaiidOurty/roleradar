@@ -25,6 +25,9 @@ public static class UiFormat
     /// The stated pay, with its period when the adverts state one ("£400–£450/day"); an estimate (always annual, from
     /// similar roles' salaries) or "Not stated" otherwise.
     /// </summary>
+    /// <summary>In place of a pay figure drawn from too few roles (<see cref="Pay.MinimumSample"/>): "Not enough data (4 roles)".</summary>
+    public static string NotEnoughData(int roles) => $"Not enough data ({Count(roles, "role")})";
+
     public static string Salary(RoleView r) => r.Cluster.DisclosedSalary is { } d
         ? (d.Min == d.Max ? Money(d.Min) : $"{Money(d.Min)}–{Money(d.Max)}") + Per(r.Cluster.SalaryPeriod)
         : r.EstimatedSalary is { } e ? $"~{Money(e.P25)}–{Money(e.P75)}" : "Not stated";

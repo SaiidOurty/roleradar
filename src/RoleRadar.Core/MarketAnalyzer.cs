@@ -144,7 +144,7 @@ public static class MarketAnalyzer
         foreach (var (key, members) in byCategory)
         {
             var clusters = DuplicateClusterer.Cluster(members, options, key);
-            var salaryPool = SalaryEstimator.Prepare(members);
+            var salaryPool = SalaryEstimator.Prepare(clusters);
             roles.AddRange(clusters
                 .Select(c => (Cluster: c, Typical: SalaryEstimator.Estimate(c.Title, salaryPool), Spread: PlaceSpread.Of(c, PointOf)))
                 .Select(x => new RoleView(

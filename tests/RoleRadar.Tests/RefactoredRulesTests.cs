@@ -13,7 +13,7 @@ public class RefactoredRulesTests
     [InlineData(2_000, 2_000, null)]      // the ceiling is still a day rate
     [InlineData(50_000, 60_000, 55_000)]
     public void Without_a_stated_period_only_annual_salaries_have_an_annual_midpoint(int min, int max, int? midpoint) =>
-        Assert.Equal(midpoint is null ? null : (decimal)midpoint, Pay.AnnualMidpoint(TestData.Listing(min: min, max: max)));
+        Assert.Equal(midpoint is null ? null : (decimal?)midpoint, Insights.RoleMidpoint(TestData.Role(TestData.Listing(min: min, max: max))));
 
     [Fact]
     public void Median_interpolates_and_is_null_for_nothing()
@@ -122,19 +122,18 @@ public class RefactoredRulesTests
     [Fact]
     public void Category_summary_has_median_pay_and_shares_per_category()
     {
-        var roles = new[]
-        {
-            Role(Listing(min: 50_000, max: 50_000)),
-            Role(Listing(min: 60_000, max: 60_000)),
-            Role(Listing(min: null, max: null)),
-        };
+        var roles = Enumerable.Range(0, 5).Select(_ => Role(Listing(min: 50_000, max: 50_000)))
+            .Concat(Enumerable.Range(0, 5).Select(_ => Role(Listing(min: 60_000, max: 60_000))))
+            .Append(Role(Listing(min: null, max: null)))
+            .ToList();
 
         var dotnet = Assert.Single(Insights.ByCategory(roles));
 
         Assert.Equal(Categories.DefaultKey, dotnet.Category.Key);
-        Assert.Equal(3, dotnet.Roles);
+        Assert.Equal(11, dotnet.Roles);
+        Assert.Equal(10, dotnet.SalariedRoles);
         Assert.Equal(55_000m, dotnet.MedianSalary);
-        Assert.Equal(1 / 3.0, dotnet.HiddenSalaryShare, 3);
+        Assert.Equal(1 / 11.0, dotnet.HiddenSalaryShare, 3);
         Assert.Equal(0, dotnet.SponsoredShare);
     }
 

@@ -46,7 +46,8 @@ public class StatedPeriodTests
         Assert.Equal(annual, Advert(pay, pay, period).AnnualSalaryRange is not null);
 
     [Theory]
-    [InlineData(1_800, "per annum", 1_800)]
+    [InlineData(60_000, "per annum", 60_000)]
+    [InlineData(1_800, "per annum", null)]   // annual as stated, but implausible: left out of statistics (PR 2)
     [InlineData(2_500, "per day", null)]
     [InlineData(40, "per hour", null)]
     [InlineData(100, null, null)]
@@ -56,9 +57,9 @@ public class StatedPeriodTests
     [Fact]
     public void The_estimator_uses_annual_pay_only()
     {
-        var pool = SalaryEstimator.Prepare([Advert(1_800, 1_800, "per annum"), Advert(2_500, 2_500, "per day"), Advert(40, 40, "per hour")]);
+        var pool = SalaryEstimator.Prepare([Cluster(Advert(60_000, 60_000, "per annum")), Cluster(Advert(2_500, 2_500, "per day")), Cluster(Advert(40, 40, "per hour"))]);
 
-        Assert.Equal([1_800m], pool.Select(p => p.Midpoint));
+        Assert.Equal([60_000m], pool.Select(p => p.Midpoint));
     }
 
     [Fact]

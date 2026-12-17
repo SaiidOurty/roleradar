@@ -93,14 +93,14 @@ else
                 {
                     <p class="big">@UiFormat.Money(e.P25) to @UiFormat.Money(e.P75)</p>
                     <p class="muted">
-                        Estimated. No advert states a salary, so this is the middle half of @e.SampleSize similar adverts
-                        that do (median @UiFormat.Money(e.Median)). Day rates and job-board guesses are left out.
+                        Estimated. No advert states a salary, so this is the middle half of @e.SampleSize similar roles
+                        that do (median @UiFormat.Money(e.Median)), each counted once however many agencies post it. Day rates and job-board guesses are left out.
                     </p>
                 }
                 else
                 {
                     <p class="big">Not stated</p>
-                    <p class="muted">Not enough similar adverts with a salary to estimate it.</p>
+                    <p class="muted">Fewer than @Pay.MinimumSample similar roles state a salary, so it isn't estimated.</p>
                 }
                 @if (OnsLine() is { } ons)
                 {

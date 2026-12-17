@@ -21,6 +21,30 @@ public static class Pay
     /// </summary>
     public const int MinimumSample = 10;
 
+    /// <summary>
+    /// Bounds outside which a stated figure is implausible for its period (#35): left out of statistics, shown as stated.
+    /// </summary>
+    public const decimal LowestPlausibleSalary = 5_000m, HighestPlausibleDayRate = 3_000m, HighestPlausibleHourlyRate = 500m;
+
+    /// <summary>Whether a midpoint is plausible for its period (see <see cref="LowestPlausibleSalary"/>).</summary>
+    public static bool IsPlausible(PayPeriod period, decimal midpoint) => period switch
+    {
+        PayPeriod.Year => midpoint >= LowestPlausibleSalary,
+        PayPeriod.Day => midpoint <= HighestPlausibleDayRate,
+        _ => midpoint <= HighestPlausibleHourlyRate,
+    };
+
+    /// <summary>
+    /// The lower quartile, median and upper quartile of the values, each rounded with <see cref="Round"/>; null when
+    /// there are fewer than <see cref="MinimumSample"/>.
+    /// </summary>
+    public static (decimal P25, decimal Median, decimal P75)? Quartiles(IEnumerable<decimal> values)
+    {
+        var sorted = values.Order().ToList();
+        return sorted.Count < MinimumSample ? null
+            : (Round(Percentile(sorted, 0.25)), Round(Percentile(sorted, 0.5)), Round(Percentile(sorted, 0.75)));
+    }
+
     public static decimal Midpoint((decimal Min, decimal Max) range) => (range.Min + range.Max) / 2;
 
     /// <summary>
@@ -50,19 +74,22 @@ public static class Pay
             stated is not null);
     }
 
-    /// <summary>A role's stated pay from its adverts (see <see cref="RolePay"/>); null when none states pay.</summary>
+    /// <summary>
+    /// A role's stated pay from its adverts (see <see cref="RolePay"/>); null when none states pay. The range leaves out
+    /// adverts implausible for the main period, unless every advert in it is.
+    /// </summary>
     public static RolePay? OfRole(IEnumerable<JobListing> listings)
     {
         var paid = listings.Select(Of).OfType<StatedPay>().ToList();
         if (paid.Count == 0) return null;
-        var main = paid.GroupBy(p => p.Period).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First();
-        return new RolePay(main.Min(p => p.Min), main.Max(p => p.Max), main.Key,
+        var main = paid.GroupBy(p => p.Period).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().ToList();
+        var trusted = main.Where(p => p.Plausible).ToList();
+        var range = trusted.Count > 0 ? trusted : main;
+        return new RolePay(range.Min(p => p.Min), range.Max(p => p.Max), main[0].Period,
             PeriodStated: main.All(p => p.PeriodStated),
-            MixedPeriods: paid.Select(p => p.Period).Distinct().Count() > 1);
+            MixedPeriods: paid.Select(p => p.Period).Distinct().Count() > 1,
+            Plausible: trusted.Count > 0);
     }
-
-    /// <summary>An advert's annual salary midpoint; null for day and hourly rates and when no pay is stated.</summary>
-    public static decimal? AnnualMidpoint(JobListing listing) => Of(listing) is { Period: PayPeriod.Year } pay ? pay.Midpoint : null;
 
     /// <summary>Linear-interpolated percentile of an already-sorted, non-empty list.</summary>
     public static decimal Percentile(IReadOnlyList<decimal> sorted, double p)

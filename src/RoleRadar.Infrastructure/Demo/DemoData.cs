@@ -92,6 +92,24 @@ public static class DemoData
         Add("Lead .NET Engineer", "Wide World Importers", PosterType.DirectEmployer, "Nottingham", 80_000, 90_000,
             "Lead a team of six building warehouse management software in .NET and Angular.", 16);
 
+        // More mid-level .NET roles, so the estimator has the ten similar roles it needs (Pay.MinimumSample).
+        Add(".NET Developer", "Fourth Coffee", PosterType.DirectEmployer, "Sheffield", 44_000, 52_000,
+            "Point-of-sale and loyalty services for 300 coffee shops, in ASP.NET Core with Azure SQL.", 6);
+        Add("Mid-level .NET Developer", "Lucerne Publishing", PosterType.DirectEmployer, "Brighton", 47_000, 55_000,
+            "Digital subscriptions platform for our magazines: C#, Razor Pages and Stripe billing.", 7);
+        Add(".NET Developer", "Relecloud", PosterType.DirectEmployer, "Newcastle", 46_000, 54_000,
+            "Telemetry ingestion for our satellite broadband network, written in .NET with Kafka and TimescaleDB.", 11);
+        Add("Mid .NET Developer", "Humongous Insurance", PosterType.DirectEmployer, "Norwich", 45_000, 53_000,
+            "Policy administration APIs in C#, moving a WCF estate to ASP.NET Core on AWS Lambda.", 13);
+        Add(".NET Developer", "Lamna Healthcare", PosterType.DirectEmployer, "Cardiff", 43_000, 50_000,
+            "Clinic scheduling and e-prescribing services in .NET, integrating with NHS Spine over FHIR.", 9);
+        Add("Mid-level .NET Developer", "Southridge Video", PosterType.DirectEmployer, "Glasgow", 48_000, 56_000,
+            "Video transcoding orchestration in C# with Azure Media workflows and Blob Storage.", 15);
+        Add(".NET Developer", "VanArsdel", PosterType.DirectEmployer, "Edinburgh", 50_000, 58_000,
+            "Retail pricing engine in .NET 10 with Redis caching and a React admin console.", 18);
+        Add("Mid .NET Developer", "Datum Corporation", PosterType.DirectEmployer, "Southampton", 46_000, 55_000,
+            "Survey analytics back end in C#, Dapper and PostgreSQL, with reports rendered in Blazor.", 19);
+
         // 6. A hidden-salary mid role that the estimator can price from the roles above.
         Add("Mid-level .NET Developer", "Coho Vineyard", PosterType.DirectEmployer, "Reading", null, null,
             "Help us rebuild our ordering platform in ASP.NET Core and Blazor. Salary: competitive.", 5);

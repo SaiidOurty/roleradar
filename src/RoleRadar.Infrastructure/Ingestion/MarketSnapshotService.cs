@@ -160,9 +160,10 @@ public sealed class MarketSnapshotService(
         log.LogInformation(
             "Pay data: {Adverts} live adverts state pay ({PerAnnum} per annum, {PerDay} per day, {PerHour} per hour, {Other} other, {NoPeriod} no period); " +
             "{AtOrBelow} at or below £2,000 and {Above} above; {Disagrees} state a period the size rule gets wrong; " +
-            "{Mixing} of {PaidRoles} live roles with pay mix periods; {SmallEstimates} of {Estimates} estimates use fewer than {Minimum} similar adverts",
+            "{Mixing} of {PaidRoles} live roles with pay mix periods; {SmallEstimates} of {Estimates} estimates use fewer than {Minimum} similar roles; " +
+            "{Implausible} implausible for their period, left out of statistics",
             q.AdvertsWithPay, q.PerAnnum, q.PerDay, q.PerHour, q.OtherPeriod, q.NoPeriod, q.AtOrBelowCutoff, q.AboveCutoff,
-            q.PeriodDisagreesWithSize, q.RolesMixingPeriods, q.RolesWithPay, q.EstimatesBelowMinimum, q.Estimates, Pay.MinimumSample);
+            q.PeriodDisagreesWithSize, q.RolesMixingPeriods, q.RolesWithPay, q.EstimatesBelowMinimum, q.Estimates, Pay.MinimumSample, q.Implausible);
 }
 
 /// <summary>

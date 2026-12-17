@@ -7,4 +7,7 @@ namespace RoleRadar.Core;
 public readonly record struct StatedPay(decimal Min, decimal Max, PayPeriod Period, bool PeriodStated)
 {
     public decimal Midpoint => (Min + Max) / 2;
+
+    /// <summary>Whether the figure is plausible for its period (<see cref="Pay.IsPlausible"/>).</summary>
+    public bool Plausible => Pay.IsPlausible(Period, Midpoint);
 }

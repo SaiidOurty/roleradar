@@ -38,7 +38,7 @@ public class MarketHistoryTests
         Assert.Equal(2, all.NewRoles);
         Assert.Equal(2, dotnet.LiveRoles);
         Assert.Equal(1, dotnet.NewRoles);
-        Assert.Equal(65_000, dotnet.MedianSalary);
+        Assert.Null(dotnet.MedianSalary);   // too few salaried roles for a median (Pay.MinimumSample, #35)
         Assert.Equal(1, dotnet.Skills["ASP.NET Core"]);
         Assert.Equal(1, rows.Single(r => r.Category == "python").Skills["Django"]);
     }

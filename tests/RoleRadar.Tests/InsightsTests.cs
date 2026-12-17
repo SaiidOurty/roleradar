@@ -61,14 +61,14 @@ public class InsightsTests
 
         Assert.Equal(["Junior", "Senior"], buckets.Select(b => b.Label));
         var senior = buckets.Single(b => b.Label == "Senior");
-        Assert.Equal(2, senior.Roles);
-        Assert.Equal(75_000, senior.Median);
+        Assert.Equal(2, senior.Roles);      // two adverts of one role count once; the day rate not at all
+        Assert.Null(senior.Median);         // below Pay.MinimumSample: the row stays, without figures (#35)
     }
 
     [Fact]
     public void Salary_by_place_needs_enough_roles_per_town()
     {
-        var roles = Enumerable.Range(0, 3).Select(i => Role(Listing(location: "Leeds", min: 50_000 + i * 1000, max: 50_000 + i * 1000)))
+        var roles = Enumerable.Range(0, Pay.MinimumSample).Select(i => Role(Listing(location: "Leeds", min: 50_000 + i * 1000, max: 50_000 + i * 1000)))
             .Append(Role(Listing(location: "York"))).ToList();
 
         var places = Insights.SalaryByPlace(roles);
