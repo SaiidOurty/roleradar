@@ -46,6 +46,22 @@ public class MarketHistoryTests
     }
 
     [Fact]
+    public void A_rebuilt_day_leaves_pay_history_empty_so_trends_never_use_only_the_adverts_that_survived()
+    {
+        var listings = Enumerable.Range(0, 3).Select(_ => Listing(firstSeenDaysAgo: 3)).ToArray();
+
+        var live = MarketHistory.Measure(listings, Today, liveWindowDays: 3, Now, backfilled: false).Single(r => r.Category == "dotnet");
+        var rebuilt = MarketHistory.Measure(listings, Today, liveWindowDays: 3, Now, backfilled: true).Single(r => r.Category == "dotnet");
+
+        Assert.NotNull(live.SalaryRoles);
+        Assert.NotNull(live.DayRateRoles);
+        Assert.Equal(
+            ((int?)null, (decimal?)null, (decimal?)null, (int?)null, (decimal?)null, (decimal?)null, (decimal?)null),
+            (rebuilt.SalaryRoles, rebuilt.SalaryP25, rebuilt.SalaryP75, rebuilt.DayRateRoles, rebuilt.DayRateP25, rebuilt.DayRateMedian, rebuilt.DayRateP75));
+        Assert.True(rebuilt.Backfilled);
+    }
+
+    [Fact]
     public void A_past_day_ignores_adverts_first_seen_after_it_and_ones_gone_before_it()
     {
         var later = Listing(firstSeenDaysAgo: 1);

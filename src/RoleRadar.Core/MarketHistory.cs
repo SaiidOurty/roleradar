@@ -33,7 +33,8 @@ public sealed class MarketDay
     public decimal? MedianSalary { get; set; }
 
     // Pay history (#35), kept for trends; annual pay and day rates apart. The counts are null on rows recorded before
-    // they were measured (not "no roles"); the figures are null below Pay.MinimumSample roles.
+    // they were measured and on rebuilt (Backfilled) rows, which would be survivor-biased (not "no roles"); the
+    // figures are null below Pay.MinimumSample roles.
     public int? SalaryRoles { get; set; }
     public decimal? SalaryP25 { get; set; }
     public decimal? SalaryP75 { get; set; }
@@ -67,7 +68,10 @@ public static class MarketHistory
         MarketDay Row(string category, MarketStats stats, IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills)
         {
             var annual = Insights.AnnualPay(roles);
-            var dayRates = Insights.DayRates(roles);
+            // A rebuilt day only sees adverts that were still stored, so its pay would lean towards the ones that
+            // survived: pay history is left empty rather than biased (#91). MedianSalary keeps its earlier behaviour.
+            var history = backfilled ? null : annual;
+            var dayRates = backfilled ? null : Insights.DayRates(roles);
             return new()
             {
                 Day = day,
@@ -83,13 +87,13 @@ public static class MarketHistory
                 AgencyShare = Math.Round(stats.AgencyShare, 4),
                 HiddenSalaryShare = Math.Round(stats.HiddenSalaryShare, 4),
                 MedianSalary = annual.Median,
-                SalaryRoles = annual.Roles,
-                SalaryP25 = annual.P25,
-                SalaryP75 = annual.P75,
-                DayRateRoles = dayRates.Roles,
-                DayRateP25 = dayRates.P25,
-                DayRateMedian = dayRates.Median,
-                DayRateP75 = dayRates.P75,
+                SalaryRoles = history?.Roles,
+                SalaryP25 = history?.P25,
+                SalaryP75 = history?.P75,
+                DayRateRoles = dayRates?.Roles,
+                DayRateP25 = dayRates?.P25,
+                DayRateMedian = dayRates?.Median,
+                DayRateP75 = dayRates?.P75,
                 Skills = Insights.Skills(roles, skills).ToDictionary(s => s.Skill, s => s.Roles),
             };
         }
