@@ -15,9 +15,16 @@ else
                     <tr>
                         <td>@b.Label</td>
                         <td class="num">@b.Roles</td>
-                        <td class="num">@UiFormat.Money(b.P25)</td>
-                        <td class="num"><strong>@UiFormat.Money(b.Median)</strong></td>
-                        <td class="num">@UiFormat.Money(b.P75)</td>
+                        @if (b.Median is { } median)
+                        {
+                            <td class="num">@UiFormat.Money(b.P25!.Value)</td>
+                            <td class="num"><strong>@UiFormat.Money(median)</strong></td>
+                            <td class="num">@UiFormat.Money(b.P75!.Value)</td>
+                        }
+                        else
+                        {
+                            <td class="num muted" colspan="3">@UiFormat.NotEnoughData(b.Roles)</td>
+                        }
                     </tr>
                 }
             </tbody>

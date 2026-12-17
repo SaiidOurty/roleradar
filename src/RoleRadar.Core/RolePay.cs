@@ -6,4 +6,9 @@ namespace RoleRadar.Core;
 /// </summary>
 /// <param name="PeriodStated">Every advert in the main period states it; otherwise it is inferred from the figures.</param>
 /// <param name="MixedPeriods">Its adverts' pay is in more than one period.</param>
-public sealed record RolePay(decimal Min, decimal Max, PayPeriod Period, bool PeriodStated, bool MixedPeriods);
+/// <param name="Plausible">The range is plausible for its period; an implausible one is shown but left out of statistics.</param>
+public sealed record RolePay(decimal Min, decimal Max, PayPeriod Period, bool PeriodStated, bool MixedPeriods, bool Plausible = true)
+{
+    /// <summary>The annual salary midpoint statistics use; null for day and hourly rates and implausible figures.</summary>
+    public decimal? AnnualMidpoint => Period == PayPeriod.Year && Plausible ? (Min + Max) / 2 : null;
+}

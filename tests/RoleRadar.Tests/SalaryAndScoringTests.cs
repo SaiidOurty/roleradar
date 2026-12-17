@@ -5,45 +5,39 @@ namespace RoleRadar.Tests;
 
 public class SalaryEstimatorTests
 {
+    private static RoleCluster Paid(string title, string company, int pay) => Cluster(Listing(title, company, min: pay, max: pay));
+
     [Fact]
     public void Estimates_from_similar_disclosed_salaries()
     {
-        var pool = new[]
-        {
-            Listing("Senior .NET Developer", "A Recruitment", min: 50_000, max: 60_000),  // 55k
-            Listing("Senior C# Developer", "B Recruitment", min: 60_000, max: 70_000),    // 65k
-            Listing("Senior .NET Engineer", "C Recruitment", min: 70_000, max: 80_000),   // 75k
-            Listing("Junior .NET Developer", "D Recruitment", min: 25_000, max: 30_000),  // excluded: seniority
-        };
+        var pool = Enumerable.Range(0, 10)
+            .Select(i => Paid(i % 2 == 0 ? "Senior .NET Developer" : "Senior .NET Engineer", $"Agency {i}", 55_000 + i * 2_000))  // 55k–73k
+            .Append(Paid("Junior .NET Developer", "Junior Co", 25_000));                                                          // excluded: seniority
 
         var estimate = SalaryEstimator.Estimate("Senior .NET Developer", pool);
 
         Assert.NotNull(estimate);
-        Assert.Equal(65_000, estimate.Median);
-        Assert.Equal(60_000, estimate.P25);
-        Assert.Equal(70_000, estimate.P75);
-        Assert.Equal(3, estimate.SampleSize);
+        Assert.Equal(64_000, estimate.Median);
+        Assert.Equal(59_500, estimate.P25);
+        Assert.Equal(68_500, estimate.P75);
+        Assert.Equal(10, estimate.SampleSize);
     }
 
     [Fact]
-    public void Returns_null_when_too_few_comparable_salaries()
-    {
-        var pool = new[] { Listing(min: 60_000, max: 70_000), Listing(company: "Other", min: 50_000, max: 55_000) };
-        Assert.Null(SalaryEstimator.Estimate("Senior .NET Developer", pool));
-    }
+    public void Returns_null_when_fewer_than_ten_comparable_roles_state_a_salary() =>
+        Assert.Null(SalaryEstimator.Estimate("Senior .NET Developer", Enumerable.Range(0, 9).Select(i => Paid("Senior .NET Developer", $"Agency {i}", 60_000))));
 
     [Fact]
-    public void Ignores_day_rates_predicted_salaries_and_duplicate_adverts()
+    public void Ignores_day_rates_and_predicted_salaries_and_counts_each_role_once()
     {
-        var pool = new[]
-        {
-            Listing(company: "A", min: 500, max: 550),                       // day rate
-            new Func<JobListing>(() => { var l = Listing(company: "B"); l.SalaryIsPredicted = true; return l; })(),
-            Listing(company: "C", min: 60_000, max: 60_000),
-            Listing(company: "C", min: 60_000, max: 60_000),                 // same advertiser + title
-            Listing(company: "D", min: 70_000, max: 70_000),
-        };
-        Assert.Null(SalaryEstimator.Estimate("Senior .NET Developer", pool));
+        var predicted = Listing(company: "B", min: 60_000, max: 60_000);
+        predicted.SalaryIsPredicted = true;
+        var pool = Enumerable.Range(0, 8).Select(i => Paid("Senior .NET Developer", $"Agency {i}", 60_000 + i * 1_000))
+            .Append(Paid("Senior .NET Developer", "A", 500))                                                      // day rate
+            .Append(Cluster(predicted))
+            .Append(Cluster(Listing(company: "C", min: 70_000, max: 70_000), Listing(company: "C", min: 70_000, max: 70_000)));  // one role, two adverts
+
+        Assert.Null(SalaryEstimator.Estimate("Senior .NET Developer", pool));   // 9 roles
     }
 }
 

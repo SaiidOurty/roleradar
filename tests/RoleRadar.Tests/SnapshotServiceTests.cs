@@ -147,6 +147,7 @@ public sealed class SnapshotServiceTests : IDisposable
         Assert.Equal(0, pay["PerAnnum"]);
         Assert.Equal(1, pay["PaidRoles"]);
         Assert.Equal(Pay.MinimumSample, pay["Minimum"]);
+        Assert.Equal(0, pay["Implausible"]);
     }
 
     private sealed class Board(JobSource source, bool configured) : IJobSource

@@ -18,7 +18,8 @@ public sealed record PayQuality(
     int RolesWithPay,
     int RolesMixingPeriods,
     int Estimates,
-    int EstimatesBelowMinimum)
+    int EstimatesBelowMinimum,
+    int Implausible)
 {
     /// <summary>
     /// Measures live adverts (seen since <paramref name="liveSince"/>) and live roles. Roles are measured as the site
@@ -30,7 +31,8 @@ public sealed record PayQuality(
         var adverts = live.SelectMany(r => r.Cluster.Listings)
             .Where(l => l.LastSeenAt >= liveSince && l.SalaryRange is not null)
             .DistinctBy(l => l.SourceKey)
-            .Select(l => (Period: Pay.PeriodOf(l.SalaryType), Stated: l.SalaryType is not null, Small: Pay.Midpoint(l.SalaryRange!.Value) <= Pay.DayRateCeiling))
+            .Select(l => (Period: Pay.PeriodOf(l.SalaryType), Stated: l.SalaryType is not null, Small: Pay.Midpoint(l.SalaryRange!.Value) <= Pay.DayRateCeiling,
+                Plausible: Pay.Of(l)!.Value.Plausible))
             .ToList();
         var paid = live.Where(r => r.Cluster.DisclosedSalary is not null).ToList();
         var estimates = live.Select(r => r.EstimatedSalary).OfType<SalaryEstimate>().ToList();
@@ -48,6 +50,7 @@ public sealed record PayQuality(
             RolesWithPay: paid.Count,
             RolesMixingPeriods: paid.Count(r => r.Cluster.Pay!.MixedPeriods),
             Estimates: estimates.Count,
-            EstimatesBelowMinimum: estimates.Count(e => e.SampleSize < Pay.MinimumSample));
+            EstimatesBelowMinimum: estimates.Count(e => e.SampleSize < Pay.MinimumSample),
+            Implausible: adverts.Count(a => !a.Plausible));
     }
 }

@@ -60,7 +60,9 @@ Before writing any of these, use the one that exists:
 | What an advert's pay is per: the board's stated period, else inferred by size (over £2,000 a year, up to £150 an hour, a day between) | `Pay.Of` → `StatedPay` (`PeriodStated`); the only rule, used by annual ranges, the estimator, Insights, visa and contract checks and clustering |
 | A role's pay: the range in its main period, whether that period is stated, whether its adverts mix periods | `RoleCluster.Pay` (`Pay.OfRole` → `RolePay`), `DisclosedSalary` |
 | A role's pay and its period ("£400–£450/day"); the period shown only when stated, never guessed | `RoleCluster.SalaryPeriod`, shown by `UiFormat.Salary` |
-| The fewest roles a pay statistic may use | `Pay.MinimumSample` (10) |
+| The fewest roles a pay statistic may use (every bucket, category and month median, the daily median, estimates); below it a figure is null and shown "Not enough data (n roles)" | `Pay.MinimumSample` (10), `Pay.Quartiles`, `UiFormat.NotEnoughData` |
+| A stated figure implausible for its period (a year under £5,000, a day over £3,000, an hour over £500): shown as stated, left out of statistics and counted in "Pay data:" | `Pay.IsPlausible`, `StatedPay.Plausible`, `RolePay.Plausible` / `AnnualMidpoint` |
+| A salary estimate: similar roles, one figure per role | `SalaryEstimator` (pool from `RoleCluster`s) |
 | How live pay is stated (periods, the £2,000 size rule, roles mixing periods, small estimates), logged on each rebuild | `PayQuality.Measure`, logged by `MarketSnapshotService` as "Pay data: …" |
 | A card's place and work lines ("Remote" said once), and the list's "Show the other 47 roles" | `UiFormat.PlaceLine`, `PlaceTitle`, `WorkLine`, `ShowMore` |
 | A role search as URL parameters, and back (page, `/api/roles`, `/feed.xml`, saved searches) | `RoleQuery.ToParameters` / `ToQueryString`, read back by `RoleQueryLink.Read` (bad values named, not guessed) |

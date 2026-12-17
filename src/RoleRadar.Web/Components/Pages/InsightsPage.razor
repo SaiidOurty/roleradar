@@ -33,7 +33,7 @@ else
                             <tr>
                                 <td><a href="@CategoryLinks.Href("/insights", c.Category.Key)">@c.Category.Name</a></td>
                                 <td class="num">@c.Roles</td>
-                                <td class="num">@(c.MedianSalary is { } m ? UiFormat.Money(m) : "–")</td>
+                                <td class="num">@(c.MedianSalary is { } m ? UiFormat.Money(m) : UiFormat.NotEnoughData(c.SalariedRoles))</td>
                                 <td class="num">@UiFormat.Percent(c.HiddenSalaryShare)</td>
                                 @if (_hasSponsors) { <td class="num">@UiFormat.Percent(c.SponsoredShare)</td> }
                             </tr>
@@ -132,7 +132,7 @@ else
 
     <section class="card">
         <h2>Pay by location</h2>
-        <p class="muted small">Towns and cities with at least three salaried live roles. Districts are counted with their city, so Farringdon and the City of London are London. Roles listed under many places are left out.</p>
+        <p class="muted small">Towns and cities with at least @Pay.MinimumSample salaried live roles. Districts are counted with their city, so Farringdon and the City of London are London. Roles listed under many places are left out.</p>
         <SalaryTable Buckets="_byPlace" Heading="Location" />
     </section>
 
@@ -142,11 +142,18 @@ else
         @if (_byMonth!.Count == 0) { <p class="muted">Not enough salaried roles yet.</p> }
         else
         {
-            var highest = (double)_byMonth.Max(x => x.Median);
+            var highest = (double)(_byMonth.Max(x => x.Median) ?? 0);
             <ul class="bars">
                 @foreach (var m in _byMonth)
                 {
-                    <BarRow Label="@m.Month.ToString("MMM yyyy")" Value="(double)m.Median" Max="highest">@UiFormat.Money(m.Median) <span class="muted">(@m.Roles roles)</span></BarRow>
+                    @if (m.Median is { } median)
+                    {
+                        <BarRow Label="@m.Month.ToString("MMM yyyy")" Value="(double)median" Max="highest">@UiFormat.Money(median) <span class="muted">(@m.Roles roles)</span></BarRow>
+                    }
+                    else
+                    {
+                        <BarRow Label="@m.Month.ToString("MMM yyyy")" Value="0" Max="Math.Max(highest, 1)"><span class="muted">@UiFormat.NotEnoughData(m.Roles)</span></BarRow>
+                    }
                 }
             </ul>
         }
