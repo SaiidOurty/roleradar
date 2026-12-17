@@ -107,17 +107,17 @@ public class InsightsTests
     {
         var roles = new List<RoleView>();
         // Senior roles without Azure pay 60k, senior Azure roles 70k: a 10k premium.
-        for (var i = 0; i < 5; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# and SQL.", min: 60_000, max: 60_000)));
-        for (var i = 0; i < 4; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# on Azure.", min: 70_000, max: 70_000)));
+        for (var i = 0; i < 10; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# and SQL.", min: 60_000, max: 60_000)));
+        for (var i = 0; i < 5; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# on Azure.", min: 70_000, max: 70_000)));
         // Junior roles without Azure pay 30k, junior Azure roles 32k: a 2k premium.
-        for (var i = 0; i < 5; i++) roles.Add(Role(Listing(title: "Junior Developer", description: "C# and SQL.", min: 30_000, max: 30_000)));
-        for (var i = 0; i < 4; i++) roles.Add(Role(Listing(title: "Junior Developer", description: "C# on Azure.", min: 32_000, max: 32_000)));
+        for (var i = 0; i < 10; i++) roles.Add(Role(Listing(title: "Junior Developer", description: "C# and SQL.", min: 30_000, max: 30_000)));
+        for (var i = 0; i < 5; i++) roles.Add(Role(Listing(title: "Junior Developer", description: "C# on Azure.", min: 32_000, max: 32_000)));
 
-        var azure = Assert.Single(Insights.SkillPremiums(roles, [AzureSkill], minRoles: 8));
+        var azure = Assert.Single(Insights.SkillPremiums(roles, [AzureSkill]));
 
         // A raw comparison would say Azure pays more simply because half the Azure roles are senior; matched by level
-        // the gaps are 10k and 2k, whose median (8 values: four of each) is 6k.
-        Assert.Equal(8, azure.Roles);
+        // the gaps are 10k and 2k, whose median (10 values: five of each) is 6k.
+        Assert.Equal(10, azure.Roles);
         Assert.Equal(6_000m, azure.Premium);
         Assert.Equal(51_000m, azure.Median);
     }
@@ -126,14 +126,15 @@ public class InsightsTests
     public void Skill_premium_skips_skills_without_enough_comparable_roles_and_ignores_day_rates()
     {
         var roles = new List<RoleView>();
-        for (var i = 0; i < 5; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# and SQL.", min: 60_000, max: 60_000)));
-        for (var i = 0; i < 7; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# on Azure.", min: 70_000, max: 70_000)));
+        for (var i = 0; i < 10; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# and SQL.", min: 60_000, max: 60_000)));
+        for (var i = 0; i < 9; i++) roles.Add(Role(Listing(title: "Senior Developer", description: "C# on Azure.", min: 70_000, max: 70_000)));
         roles.Add(Role(Listing(title: "Senior Developer", description: "Azure contract.", min: 600, max: 650)));
         // Lead Azure roles have no same-level baseline, so they can't be compared.
         for (var i = 0; i < 3; i++) roles.Add(Role(Listing(title: "Lead Developer", description: "Azure lead.", min: 90_000, max: 90_000)));
 
-        Assert.Empty(Insights.SkillPremiums(roles, [AzureSkill], minRoles: 8));
-        Assert.Single(Insights.SkillPremiums(roles, [AzureSkill], minRoles: 7));
+        Assert.Empty(Insights.SkillPremiums(roles, [AzureSkill]));   // 9 comparable: the day rate and the leads don't count
+        roles.Add(Role(Listing(title: "Senior Developer", description: "C# on Azure.", min: 70_000, max: 70_000)));
+        Assert.Single(Insights.SkillPremiums(roles, [AzureSkill]));
     }
 
     [Fact]

@@ -92,13 +92,13 @@ public static class OnsBenchmarks
 
     /// <summary>
     /// Live salaried roles grouped by occupation, each group's median advert against the ONS median.
-    /// Groups with fewer than <paramref name="minRoles"/> roles are left out; biggest groups first.
+    /// Groups with fewer than <see cref="Pay.MinimumSample"/> roles are left out (#35); biggest groups first.
     /// </summary>
-    public static IReadOnlyList<OnsComparison> Compare(IEnumerable<RoleView> roles, int minRoles = 5) =>
+    public static IReadOnlyList<OnsComparison> Compare(IEnumerable<RoleView> roles) =>
         roles.Select(r => (Role: r, Mid: Insights.RoleMidpoint(r)))
             .Where(x => x.Mid is not null)
             .GroupBy(x => For(x.Role.Cluster))
-            .Where(g => g.Count() >= minRoles)
+            .Where(g => g.Count() >= Pay.MinimumSample)
             .Select(g =>
             {
                 var median = Pay.Round(Pay.Median(g.Select(x => x.Mid!.Value))!.Value);

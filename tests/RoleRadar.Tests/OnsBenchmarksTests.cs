@@ -51,7 +51,7 @@ public class OnsBenchmarksTests
     [Fact]
     public void Compare_groups_salaried_roles_by_occupation_and_skips_small_groups_and_day_rates()
     {
-        var roles = Enumerable.Range(0, 5).Select(i => Role(".NET Developer", 50_000m + i * 5_000m, 60_000m + i * 5_000m))
+        var roles = Enumerable.Range(0, 10).Select(i => Role(".NET Developer", 50_000m + i * 5_000m, 60_000m + i * 5_000m))
             .Append(Role("Contract C# Developer", 500m, 600m))                              // day rate: ignored
             .Append(Role("Data Analyst", 35_000m, 40_000m, "data"))                         // only one: below the minimum
             .ToList();
@@ -60,10 +60,10 @@ public class OnsBenchmarksTests
 
         var devs = Assert.Single(result);
         Assert.Equal("2134", devs.Occupation.Code);
-        Assert.Equal(5, devs.Roles);
-        Assert.Equal(65_000m, devs.AdvertisedMedian);
-        Assert.Equal(65_000m - 59_863m, devs.Gap);
-        Assert.Equal("around the 57th percentile", OnsBenchmarks.Describe(devs.Position));
+        Assert.Equal(10, devs.Roles);
+        Assert.Equal(77_500m, devs.AdvertisedMedian);
+        Assert.Equal(77_500m - 59_863m, devs.Gap);
+        Assert.Equal(OnsBenchmarks.Position(devs.Occupation, 77_500m), devs.Position);
     }
 
     [Theory]
