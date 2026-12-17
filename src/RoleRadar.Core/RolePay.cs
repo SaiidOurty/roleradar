@@ -9,6 +9,9 @@ namespace RoleRadar.Core;
 /// <param name="Plausible">The range is plausible for its period; an implausible one is shown but left out of statistics.</param>
 public sealed record RolePay(decimal Min, decimal Max, PayPeriod Period, bool PeriodStated, bool MixedPeriods, bool Plausible = true)
 {
+    /// <summary>The midpoint statistics use for <paramref name="period"/>; null for another period or an implausible figure.</summary>
+    public decimal? MidpointFor(PayPeriod period) => Period == period && Plausible ? (Min + Max) / 2 : null;
+
     /// <summary>The annual salary midpoint statistics use; null for day and hourly rates and implausible figures.</summary>
-    public decimal? AnnualMidpoint => Period == PayPeriod.Year && Plausible ? (Min + Max) / 2 : null;
+    public decimal? AnnualMidpoint => MidpointFor(PayPeriod.Year);
 }

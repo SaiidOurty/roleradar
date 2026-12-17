@@ -26,7 +26,15 @@ public static partial class Insights
         RoleMidpoint(r) ?? (r.Cluster.DisclosedSalary is null ? r.EstimatedSalary?.Median : null);
 
     /// <summary>Median advertised annual salary across roles that state one; null below <see cref="Pay.MinimumSample"/>.</summary>
-    public static decimal? MedianSalary(IReadOnlyList<RoleView> roles) => Pay.Quartiles(roles.Select(RoleMidpoint).OfType<decimal>())?.Median;
+    public static decimal? MedianSalary(IReadOnlyList<RoleView> roles) => AnnualPay(roles).Median;
+
+    /// <summary>Advertised annual salaries across the roles (one midpoint per role), for the daily history (#35).</summary>
+    public static PaySummary AnnualPay(IEnumerable<RoleView> roles) =>
+        PaySummary.Of(roles.Select(RoleMidpoint).OfType<decimal>(), Pay.SalaryRounding);
+
+    /// <summary>Advertised day rates across the roles (one midpoint per role), kept apart from salaries.</summary>
+    public static PaySummary DayRates(IEnumerable<RoleView> roles) =>
+        PaySummary.Of(roles.Select(r => r.Cluster.Pay?.MidpointFor(PayPeriod.Day)).OfType<decimal>(), Pay.DayRateRounding);
 
     /// <summary>Every level with salaried roles; a level below the minimum keeps its row, without figures.</summary>
     public static IReadOnlyList<SalaryBucket> SalaryBySeniority(IReadOnlyList<RoleView> roles) =>

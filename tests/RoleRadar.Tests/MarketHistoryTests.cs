@@ -39,8 +39,26 @@ public class MarketHistoryTests
         Assert.Equal(2, dotnet.LiveRoles);
         Assert.Equal(1, dotnet.NewRoles);
         Assert.Null(dotnet.MedianSalary);   // too few salaried roles for a median (Pay.MinimumSample, #35)
+        Assert.Equal((2, (decimal?)null, (decimal?)null), (dotnet.SalaryRoles, dotnet.SalaryP25, dotnet.SalaryP75));
+        Assert.Equal((0, (decimal?)null), (dotnet.DayRateRoles, dotnet.DayRateMedian));
         Assert.Equal(1, dotnet.Skills["ASP.NET Core"]);
         Assert.Equal(1, rows.Single(r => r.Category == "python").Skills["Django"]);
+    }
+
+    [Fact]
+    public void A_rebuilt_day_leaves_pay_history_empty_so_trends_never_use_only_the_adverts_that_survived()
+    {
+        var listings = Enumerable.Range(0, 3).Select(_ => Listing(firstSeenDaysAgo: 3)).ToArray();
+
+        var live = MarketHistory.Measure(listings, Today, liveWindowDays: 3, Now, backfilled: false).Single(r => r.Category == "dotnet");
+        var rebuilt = MarketHistory.Measure(listings, Today, liveWindowDays: 3, Now, backfilled: true).Single(r => r.Category == "dotnet");
+
+        Assert.NotNull(live.SalaryRoles);
+        Assert.NotNull(live.DayRateRoles);
+        Assert.Equal(
+            ((int?)null, (decimal?)null, (decimal?)null, (int?)null, (decimal?)null, (decimal?)null, (decimal?)null),
+            (rebuilt.SalaryRoles, rebuilt.SalaryP25, rebuilt.SalaryP75, rebuilt.DayRateRoles, rebuilt.DayRateP25, rebuilt.DayRateMedian, rebuilt.DayRateP75));
+        Assert.True(rebuilt.Backfilled);
     }
 
     [Fact]
@@ -135,6 +153,26 @@ public sealed class MarketHistoryServiceTests : IDisposable
 
         var today = Assert.Single(await _db.MarketDays.AsNoTracking().Where(d => d.Category == MarketDay.AllCategories).ToListAsync());
         Assert.Equal(1, today.LiveAdverts);
+    }
+
+    [Fact]
+    public async Task Pay_history_is_stored_and_read_back_and_older_rows_say_it_was_not_measured()
+    {
+        _db.MarketDays.Add(new MarketDay
+        {
+            Day = DateOnly.FromDateTime(Now.UtcDateTime), Category = "dotnet", RecordedAt = Now,
+            SalaryRoles = 12, SalaryP25 = 52_500, MedianSalary = 55_000, SalaryP75 = 60_000,
+            DayRateRoles = 11, DayRateP25 = 450, DayRateMedian = 500, DayRateP75 = 575,
+        });
+        _db.MarketDays.Add(new MarketDay { Day = DateOnly.FromDateTime(Now.UtcDateTime).AddDays(-30), Category = "dotnet", RecordedAt = Now });
+        await _db.SaveChangesAsync();
+
+        var rows = await _db.MarketDays.AsNoTracking().OrderByDescending(d => d.Day).ToListAsync();
+
+        Assert.Equal((12, 52_500m, 55_000m, 60_000m), (rows[0].SalaryRoles, rows[0].SalaryP25, rows[0].MedianSalary, rows[0].SalaryP75));
+        Assert.Equal((11, 450m, 500m, 575m), (rows[0].DayRateRoles, rows[0].DayRateP25, rows[0].DayRateMedian, rows[0].DayRateP75));
+        Assert.Null(rows[1].SalaryRoles);     // a row from before PR 6: not measured, not "no roles"
+        Assert.Null(rows[1].DayRateRoles);
     }
 
     public void Dispose() => _store.Dispose();
