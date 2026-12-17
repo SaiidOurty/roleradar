@@ -23,6 +23,7 @@ public sealed class PostgresIntegrationTests : IDisposable
     private const string Outcome = "20261212120000_AddIngestionRunOutcome";
     private const string PlaceLocations = "20261213120000_AddPlaceLocations";
     private const string SharedNameCount = "20261214120000_AddPlaceSharedNameCount";
+    private const string PayHistory = "20261217120000_AddPayHistory";
 
     private readonly string? _database = Postgres.Available ? Postgres.CreateDatabase() : null;
 
@@ -34,9 +35,34 @@ public sealed class PostgresIntegrationTests : IDisposable
         await db.Database.MigrateAsync();
 
         Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(SharedNameCount, (await db.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.Equal(PayHistory, (await db.Database.GetAppliedMigrationsAsync()).Last());
         Assert.False(db.Database.HasPendingModelChanges());
         await db.Database.MigrateAsync();   // a second start finds nothing to do
+    }
+
+    [PostgresFact]
+    public async Task Pay_history_columns_store_figures_and_rows_from_before_read_as_not_measured()
+    {
+        await using var db = Context();
+        await db.Database.MigrateAsync(SharedNameCount);
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO market_days (\"Day\", \"Category\", \"RecordedAt\", \"Backfilled\", \"LiveAdverts\", \"LiveRoles\", \"NewRoles\", " +
+            "\"RepostedRoles\", \"MultiAgencyRoles\", \"DuplicateShare\", \"AgencyShare\", \"HiddenSalaryShare\", \"Skills\") " +
+            "VALUES ('2026-12-16', 'all', now(), false, 1, 1, 0, 0, 0, 0, 0, 0, '{}')");
+
+        await db.Database.MigrateAsync();
+        db.MarketDays.Add(new MarketDay
+        {
+            Day = new DateOnly(2026, 12, 17), Category = "all", RecordedAt = DateTimeOffset.UtcNow,
+            SalaryRoles = 12, SalaryP25 = 52_500, MedianSalary = 55_000, SalaryP75 = 60_000,
+            DayRateRoles = 11, DayRateP25 = 450, DayRateMedian = 502.5m, DayRateP75 = 575,
+        });
+        await db.SaveChangesAsync();
+        var rows = await db.MarketDays.AsNoTracking().OrderBy(d => d.Day).ToListAsync();
+
+        Assert.Equal(((int?)null, (int?)null), (rows[0].SalaryRoles, rows[0].DayRateRoles));
+        Assert.Equal((12, 52_500m, 60_000m), (rows[1].SalaryRoles, rows[1].SalaryP25, rows[1].SalaryP75));
+        Assert.Equal((11, 450m, 502.5m, 575m), (rows[1].DayRateRoles, rows[1].DayRateP25, rows[1].DayRateMedian, rows[1].DayRateP75));
     }
 
     [PostgresFact]
