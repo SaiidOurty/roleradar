@@ -101,7 +101,7 @@
     private ElementReference _canvas, _panelTitle;
     private IJSObjectReference? _module;
     private DotNetObjectReference<RoleMapView>? _self;
-    private bool _ready, _failed, _stale = true, _focusPanel;
+    private bool _ready, _failed, _stale = true, _focusPanel, _panelWasOpen;
     private IReadOnlyList<RoleView>? _shownRoles;
     private (VisitorLocation?, int) _shownNear;
 
@@ -137,6 +137,12 @@
             catch (JSException) { _failed = true; }
             StateHasChanged();
             return;
+        }
+        if (_ready && _module is not null && (_selected is not null) != _panelWasOpen)
+        {
+            // The panel takes or gives back room beside the map (desktop), so the map re-measures its box.
+            _panelWasOpen = _selected is not null;
+            await _module.InvokeVoidAsync("resize", _canvas);
         }
         if (_focusPanel)
         {

@@ -39,16 +39,21 @@ export async function create(element, page, tilesUrl) {
     const L = window.L;
     const animate = !reducedMotion();
     const map = L.map(element, {
-        keyboard: true, zoomSnap: 0.5, minZoom: 5, maxZoom: 15, maxBounds: [[47, -14], [63, 6]],
+        // The wheel scrolls the page, not the map (the buttons, keys, double-click and pinch zoom it).
+        keyboard: true, scrollWheelZoom: false, zoomSnap: 0.5, minZoom: 5, maxZoom: 15, maxBounds: [[47, -14], [63, 6]],
         zoomAnimation: animate, fadeAnimation: animate, markerZoomAnimation: animate,
     }).fitBounds(uk);
     map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
 
     // The basemap: drawn from vector tiles in our own file; past zoom 12 its tiles are enlarged (maxDataZoom).
-    window.protomapsL.leafletLayer({
+    const basemap = window.protomapsL.leafletLayer({
         url: tilesUrl, flavor: "light", lang: "en", maxDataZoom: 12,
         attribution: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-    }).addTo(map);
+    });
+    // A flavour brings its own grey background (its backgroundColor option is ignored then). The light theme's sea
+    // instead, so the area outside the UK extract reads as sea.
+    basemap.backgroundColor = "#80deea";
+    basemap.addTo(map);
 
     const places = L.markerClusterGroup({
         showCoverageOnHover: false, maxClusterRadius: 48, animate, spiderfyOnMaxZoom: false,
@@ -62,6 +67,15 @@ export async function create(element, page, tilesUrl) {
             });
         },
     }).addTo(map);
+
+    // Enter or Space on a place or a group acts as a click: lists the place's roles, or zooms into the group.
+    // (Leaflet's own Enter handling didn't fire for these icons in testing.)
+    element.addEventListener("keydown", e => {
+        const icon = e.target.closest?.(".map-pin, .map-cluster");
+        if (!icon || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        icon.click();
+    });
 
     const state = { map, places, page, markers: new Map(), visitor: null, fitted: false };
     maps.set(element, state);
@@ -102,6 +116,11 @@ export function show(element, markers, visitor) {
         : markers.length ? L.latLngBounds(markers.map(p => [p.lat, p.lon])).pad(0.15) : L.latLngBounds(uk);
     state.map.fitBounds(bounds, { animate: state.fitted && !reducedMotion(), maxZoom: 11 });
     state.fitted = true;
+}
+
+/** Tells the map its box changed size (the roles panel opened or closed beside it). */
+export function resize(element) {
+    maps.get(element)?.map.invalidateSize({ pan: true, animate: !reducedMotion() }); // keeps the same centre
 }
 
 /** Puts keyboard focus back on a place's marker (after its list is closed), opening its group if needed. */

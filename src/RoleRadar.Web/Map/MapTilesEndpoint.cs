@@ -7,7 +7,8 @@ public static class MapTilesEndpoint
 {
     public static IEndpointRouteBuilder MapRoleRadarMapTiles(this IEndpointRouteBuilder app)
     {
-        app.MapGet(MapTiles.Route, (MapTiles tiles, HttpContext http) =>
+        // HEAD too: it's how a check (or a client) learns the size and range support without downloading the file.
+        app.MapMethods(MapTiles.Route, [HttpMethods.Get, HttpMethods.Head], (MapTiles tiles, HttpContext http) =>
         {
             if (!tiles.IsAvailable) return Results.NotFound();
             var info = new FileInfo(tiles.Path!);

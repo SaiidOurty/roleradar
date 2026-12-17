@@ -95,6 +95,20 @@ public sealed class MapTilesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_HEAD_request_gives_the_size_and_range_support_without_the_body()
+    {
+        await using var app = await ServeAsync(MapFile());
+        using var http = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        var head = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, MapTiles.Route));
+
+        Assert.Equal(HttpStatusCode.OK, head.StatusCode);
+        Assert.Equal(208, head.Content.Headers.ContentLength);
+        Assert.Contains("bytes", head.Headers.AcceptRanges);
+        Assert.Empty(await head.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
     public async Task Without_the_map_file_its_address_is_not_found()
     {
         await using var app = await ServeAsync(Path.Combine(_dir, "missing.pmtiles"));
