@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using RoleRadar.Web;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Web.Health;
+using RoleRadar.Web.Map;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +19,7 @@ builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.SavedSearchStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.FileDownload>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.ClipboardCopy>();
+builder.Services.AddSingleton<MapTiles>();
 builder.Services.AddOpenApi();
 // Keys live in the database so antiforgery tokens and Blazor circuits survive redeploys.
 builder.Services.AddDataProtection()
@@ -82,6 +84,9 @@ app.MapRoleRadarHealthChecks();
 app.MapOpenApi().CacheOutput("api");
 
 app.MapRoleRadarApi();
+app.MapRoleRadarMapTiles();
+// Checked once at startup, so a missing map file is in the log from the first minute, not the first map visit.
+_ = app.Services.GetRequiredService<MapTiles>().IsAvailable;
 
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
