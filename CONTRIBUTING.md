@@ -118,3 +118,11 @@ If the same expression appears a second time, extract it then, into the right la
 2. Keep pull requests to one concern. A refactor doesn't change behaviour; if it has to, say so in the PR.
 3. CI (`test` and `docker`) must be green. Merge with squash.
 4. Deploy to Coolify from `main` by hand after merging, then check the site is healthy.
+
+### Reviewing place names
+
+Every edit to `Places/Data/place-corrections.csv`, comments included, changes the place data version, so the next poll re-checks every place name (about 300 searches). Batch the reviews rather than fixing one town at a time:
+
+1. Let towns build up. Each poll's "Places:" log line names the towns sharing their name that still need review ("towns sharing their name to review: …"), for example Woodbridge and Taunton.
+2. Every few weeks, check each listed town: read a few of its adverts to see which place they mean.
+3. Add every correction row from that check (confirming the town, or giving the right place, each with its reason and evidence) in **one** pull request, so place names are re-checked once.
