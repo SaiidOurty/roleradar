@@ -14,9 +14,10 @@ public class ClusterSpreadTests
         "services, work with SQL Server and Azure, and help shape the team's engineering practices.";
 
     private static JobListing Copy(decimal? min, decimal? max, string location = "London", string? period = null,
-        JobSource source = JobSource.Reed, string? description = null)
+        JobSource source = JobSource.Reed, string? description = null, int firstSeenDaysAgo = 3)
     {
-        var advert = Listing(".NET Developer", "Noir", PosterType.Agency, location, min, max, description ?? Template, source: source);
+        var advert = Listing(".NET Developer", "Noir", PosterType.Agency, location, min, max, description ?? Template,
+            firstSeenDaysAgo, source);
         advert.SalaryType = period;
         return advert;
     }
@@ -68,15 +69,18 @@ public class ClusterSpreadTests
     }
 
     [Fact]
-    public void The_band_is_measured_from_the_lowest_midpoint_across_the_whole_role()
+    public void A_chain_of_copies_cannot_stretch_one_roles_band_and_the_oldest_join_first()
     {
-        // Each step is within 25% of the one before, but the top is 44% above the bottom: no chain of copies.
-        var copies = new[] { Copy(50_000, 50_000), Copy(60_000, 60_000), Copy(72_000, 72_000) };
+        // Each step is within 25% of the one before, but the top is 44% above the bottom.
+        var copies = new[]
+        {
+            Copy(72_000, 72_000, firstSeenDaysAgo: 1), Copy(50_000, 50_000, firstSeenDaysAgo: 9), Copy(60_000, 60_000, firstSeenDaysAgo: 5),
+        };
 
         var roles = DuplicateClusterer.Cluster(copies);
 
-        Assert.False(Together(roles, copies[0], copies[2]));
-        Assert.True(Together(roles, copies[0], copies[1]));
+        Assert.False(Together(roles, copies[1], copies[0]));
+        Assert.True(Together(roles, copies[1], copies[2]));   // £50k and £60k were seen first, so they make the role
     }
 
     [Fact]
@@ -127,5 +131,41 @@ public class ClusterSpreadTests
             string.Join("|", roles.Select(r => string.Join(",", r.Listings.Select(l => l.ExternalId).Order())).Order());
 
         Assert.Equal(Shape(DuplicateClusterer.Cluster(copies)), Shape(DuplicateClusterer.Cluster(copies.Reverse().ToArray())));
+    }
+
+    private static JobListing Unrelated(decimal pay)
+    {
+        var advert = Listing("Data Engineer", "Noir", PosterType.Agency, "Manchester", pay, pay,
+            "Noir's client, a retailer, needs a data engineer for Spark pipelines and dbt models on Databricks.");
+        return advert;
+    }
+
+    private static string Shape(IEnumerable<RoleCluster> roles, IEnumerable<JobListing> among) =>
+        string.Join("|", roles.Select(r => string.Join(",", r.Listings.Where(among.Contains).Select(l => l.ExternalId).Order()))
+            .Where(s => s.Length > 0).Order());
+
+    [Fact]
+    public void Close_pay_for_one_job_stays_together_whatever_else_the_advertiser_posts()
+    {
+        var a = Copy(66_000, 66_000);
+        var b = Copy(70_000, 70_000);
+
+        var roles = DuplicateClusterer.Cluster([Unrelated(55_000), a, b]);
+
+        Assert.True(Together(roles, a, b));
+    }
+
+    [Theory]
+    [InlineData(52_000)]
+    [InlineData(45_000)]
+    [InlineData(90_000)]
+    public void Another_job_from_the_same_advertiser_changes_no_existing_role(int otherPay)
+    {
+        var copies = new[] { Copy(56_000, 56_000), Copy(66_000, 66_000), Copy(85_000, 85_000), Copy(null, null) };
+
+        var without = DuplicateClusterer.Cluster(copies);
+        var with = DuplicateClusterer.Cluster([.. copies, Unrelated(otherPay)]);
+
+        Assert.Equal(Shape(without, copies), Shape(with, copies));
     }
 }
