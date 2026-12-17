@@ -494,3 +494,6 @@ $RECYCLE.BIN/
 .claude/worktrees/
 
 .impeccable/
+
+# The roles map basemap lives on a server volume, never in git (docs/map-tiles.md)
+*.pmtiles

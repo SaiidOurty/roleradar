@@ -28,4 +28,10 @@ public sealed class RoleRadarOptions
     /// locally don't count. Past it, a lookup says "busy, try again" and roles are shown without distances.
     /// </summary>
     public int VisitorLookupsPerMinute { get; set; } = 30;
+
+    /// <summary>
+    /// Path to the UK basemap for the roles map (#88), a PMTiles archive kept on a volume outside the image (see
+    /// docs/map-tiles.md). Unset, missing or unreadable: the map view is hidden and the role list works as before.
+    /// </summary>
+    public string? MapFile { get; set; }
 }
