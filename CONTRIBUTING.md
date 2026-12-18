@@ -35,7 +35,7 @@ Before writing any of these, use the one that exists:
 | A role's key, and finding a role or an application by an older key | `RoleCluster.KeyOf` / `Holds`, `MarketSnapshot.Find`, `Applications.FindRole` |
 | A role one advertiser lists in 10+ places: distinct located places (10 km, no chaining), the label, the −10 penalty, near-me | `PlaceSpread.Count` / `Of`, `RoleView.Spread`, `SignalScorer.ManyPlacesPenalty`, `RoleQuery.DistanceTo`, `UiFormat.Places` |
 | The roles map's places: one marker per located point from the page's filtered list, a role in several places at each, remote / unlocated / 10+ place roles left off and counted | `RoleMap.From` → `MapPlace`, `MapLeftOut` (Core); shown by `RoleMapView` with `wwwroot/js/map.js` |
-| The map's basemap file: served in byte ranges, Map option hidden with a warning when it's missing; rebuilt with `tools/basemap/build.sh`, uploaded per `docs/map-tiles.md`, never in git or the image | `MapTiles` (`RoleRadar:MapFile`), `MapTilesEndpoint`; libraries in `wwwroot/lib` (see its README) |
+| The map's basemap file: served in byte ranges, Map option hidden with a warning when it's missing; rebuilt with `tools/basemap/build.sh`, published as a GitHub release and fetched on deploy (`map-fetch`, `docs/map-tiles.md`), never in git or the image | `MapTiles` (`RoleRadar:MapFile`), `MapTilesEndpoint`; libraries in `wwwroot/lib` (see its README) |
 | List or map on the roles page (`view=map`), kept out of saved searches | `RoleListView` |
 | Which job boards' adverts count (configured, however the last poll went) | `JobBoards.Configured`, used by the analysis and the daily history |
 | Is a role live, live roles, find a role by key | `MarketSnapshot.IsLive`, `LiveRoles`, `LiveRolesIn`, `Find` |

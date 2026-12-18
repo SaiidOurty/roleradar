@@ -32,6 +32,33 @@ services:
       - iubl3mgg6zn1bptx1ddee08l
       - coolify
 
+  # One-off step (#98): puts the roles map's basemap on the server's map folder, from the GitHub release, so no server
+  # login is needed. It checks the SHA-256, swaps the file in whole, does nothing when the right file is already there,
+  # and exits; the web app picks the file up within a minute. To change the map, publish a new release and update
+  # url and sum below (docs/map-tiles.md).
+  map-fetch:
+    image: alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
+    restart: "no"
+    exclude_from_hc: true   # Coolify: a step that exits isn't an unhealthy app
+    volumes:
+      - /srv/roleradar/map:/data/map
+    networks:
+      - iubl3mgg6zn1bptx1ddee08l
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        f=/data/map/uk.pmtiles
+        url=https://github.com/SaiidOurty/roleradar/releases/download/basemap-20261217/uk.pmtiles
+        sum=fc0f89632125ad6a0eb9e7d444d15422fe5f1e8dfd942e52e962dd20f61263cc
+        if [ -f "$$f" ] && echo "$$sum  $$f" | sha256sum -c -s; then echo "Map file already in place: $$f"; exit 0; fi
+        echo "Downloading the map file from $$url"
+        wget -q -O "$$f.downloading" "$$url"
+        if ! echo "$$sum  $$f.downloading" | sha256sum -c -s; then
+          echo "Map file checksum mismatch: not used"; rm -f "$$f.downloading"; exit 1
+        fi
+        chmod 755 /data/map && chmod 644 "$$f.downloading" && mv "$$f.downloading" "$$f"
+        echo "Map file in place: $$f"
+
 networks:
   iubl3mgg6zn1bptx1ddee08l:
     external: true

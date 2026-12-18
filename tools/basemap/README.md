@@ -1,8 +1,8 @@
 # UK basemap (F1.4, #88)
 
 The roles map draws its background from one file, `uk.pmtiles`: an extract of a Protomaps daily build (OpenStreetMap
-data). It is kept on a volume on the server, never in git or the Docker image. `docs/map-tiles.md` covers how it's
-served and how to upload it.
+data). It is published as a GitHub release (`basemap-20261217`) and downloaded onto a volume on the server on deploy,
+never put in git or the Docker image. `docs/map-tiles.md` covers how it is served and replaced.
 
 | | |
 |---|---|
