@@ -19,6 +19,12 @@ services:
       RoleRadar__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
       # Coolify sets SERVICE_URL_WEB to the public address; RSS links use it rather than the request Host header.
       RoleRadar__PublicUrl: ${SERVICE_URL_WEB:-}
+      # The roles map's basemap (#88), uploaded to the server per docs/map-tiles.md; never in the image. Without the
+      # file the site works as before, minus the Map option.
+      RoleRadar__MapFile: /data/map/uk.pmtiles
+    volumes:
+      # Read-only: the app only reads the map file. Docker creates the server folder if it doesn't exist yet.
+      - /srv/roleradar/map:/data/map:ro
     expose:
       - "8080"
     networks:

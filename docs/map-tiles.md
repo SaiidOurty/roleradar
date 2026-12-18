@@ -18,17 +18,18 @@ of git and out of the Docker image, so deploys stay small. It lives on the serve
   519 (measured 2026-12-17).
 - **How it's built:** see `tools/basemap/README.md` for the build date, the UK outline and the exact command.
 
-## One-time setup in Coolify
+## Where the setting and the mount live
 
-1. Open the Role Radar application in Coolify and go to **Persistent Storage**, then **Add**, then **Directory Mount**
-   (a bind mount from the server's disk):
-   - **Source path** (on the server): `/srv/roleradar/map`
-   - **Destination path** (in the container): `/data/map`
-2. Go to **Environment Variables** and add `RoleRadar__MapFile` = `/data/map/uk.pmtiles`. It isn't a secret, and it is
-   needed at runtime only.
-3. Save. The change takes effect on the next deploy (or restart).
+Production is a Docker Compose deployment: Coolify reads `docker-compose.coolify.yml` from the repo, so both are in
+that file (#96), not in Coolify's settings:
 
-Until the file is uploaded the site runs as before, without the Map option, and logs the warning once.
+- the server folder `/srv/roleradar/map` is mounted read-only at `/data/map` in the container;
+- `RoleRadar__MapFile` is set to `/data/map/uk.pmtiles`.
+
+Nothing needs adding in Coolify. Docker creates the server folder on the first deploy if it doesn't exist yet. Until
+the file is uploaded the site runs as before, without the Map option, and logs the warning once.
+
+For a local run (`dotnet run`), set `RoleRadar__MapFile` to the file's full path.
 
 ## Uploading or replacing the file
 
