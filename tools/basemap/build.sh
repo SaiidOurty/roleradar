@@ -24,4 +24,4 @@ read -r -p "Download it to ${OUTPUT}? [y/N] " answer
 
 pmtiles extract "$SOURCE" "$OUTPUT" --region="$HERE/uk.geojson" --maxzoom="$MAX_ZOOM"
 pmtiles show "$OUTPUT" | head -8
-echo "Built ${OUTPUT} from build ${BUILD_DATE}. Record the date in docs/map-tiles.md, then upload it (see that file)."
+echo "Built ${OUTPUT} from build ${BUILD_DATE}. Publish it as a release and update the map-fetch step (docs/map-tiles.md)."
