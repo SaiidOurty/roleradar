@@ -94,6 +94,10 @@ else
                             <text>The adverts don't say what it's per, so “@SalaryFigure.Per(paid.Period)” is inferred from the size of the figures.</text>
                         }
                     </p>
+                    @if (_role.AboveMarket is { } above)
+                    {
+                        <p class="above-market"><span class="chip chip--good">@UiFormat.AboveMarketChip</span> @above.Text, comparing each role's midpoint.</p>
+                    }
                 }
                 else if (_role.EstimatedSalary is { } e)
                 {

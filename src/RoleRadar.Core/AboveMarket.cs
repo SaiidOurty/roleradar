@@ -1,0 +1,52 @@
+namespace RoleRadar.Core;
+
+/// <summary>
+/// A role whose advertised salary is above the upper quarter of comparable live roles that advertise one (F5, #35):
+/// "Above 3 in 4 senior roles in Data that advertise pay (42 roles)".
+/// </summary>
+/// <param name="Level">The level compared within; null when the comparison is the whole category.</param>
+/// <param name="Category">The category's display name.</param>
+/// <param name="Roles">How many other roles the comparison used.</param>
+public sealed record AboveMarket(Seniority? Level, string Category, int Roles)
+{
+    public string Text =>
+        $"Above 3 in 4 {(Level is { } level ? level.ToString().ToLowerInvariant() + " " : "")}roles in {Category} that advertise pay ({Roles} roles)";
+
+    /// <summary>
+    /// The roles, each with its <see cref="RoleView.AboveMarket"/> set when it is above market. Only a role advertising
+    /// an annual salary with a stated period can be; a role with a scam warning never is. Its group is the live roles
+    /// (<paramref name="isLive"/>) with an advertised annual salary in the same category and level, or else the same
+    /// category, never counting the role itself, and it needs <see cref="Pay.MinimumSample"/> roles.
+    /// </summary>
+    public static IReadOnlyList<RoleView> Mark(IReadOnlyList<RoleView> roles, Func<RoleView, bool> isLive)
+    {
+        var peers = roles.Where(isLive)
+            .Select(r => (Role: r, Mid: Insights.RoleMidpoint(r)))
+            .Where(x => x.Mid is not null)
+            .Select(x => (x.Role.Cluster.Category, x.Role.Cluster.Seniority, Mid: x.Mid!.Value, x.Role.Cluster))
+            .ToList();
+        var byCategory = peers.ToLookup(p => p.Category);
+        var byLevel = peers.Where(p => p.Seniority != Seniority.Unknown).ToLookup(p => (p.Category, p.Seniority));
+
+        AboveMarket? For(RoleView role)
+        {
+            if (SalaryFigure.Of(role) is not { Basis: PayBasis.Advertised, Period: PayPeriod.Year }) return null;
+            if (Insights.RoleMidpoint(role) is not { } mid || role.Signal.Flags.Any(f => f.Code.StartsWith("scam.", StringComparison.Ordinal))) return null;
+
+            var c = role.Cluster;
+            var name = Categories.Find(c.Category)?.Name ?? c.Category;
+            var level = c.Seniority == Seniority.Unknown ? [] : Others(byLevel[(c.Category, c.Seniority)]);
+            if (level.Count >= Pay.MinimumSample) return Above(mid, level) ? new(c.Seniority, name, level.Count) : null;
+            var category = Others(byCategory[c.Category]);
+            return category.Count >= Pay.MinimumSample && Above(mid, category) ? new(null, name, category.Count) : null;
+
+            List<decimal> Others(IEnumerable<(string, Seniority, decimal Mid, RoleCluster Cluster)> group) =>
+                group.Where(p => !ReferenceEquals(p.Cluster, c)).Select(p => p.Mid).Order().ToList();
+        }
+
+        return roles.Select(r => For(r) is { } position ? r with { AboveMarket = position } : r).ToList();
+    }
+
+    /// <summary>Above the upper quarter (the 75th percentile, unrounded) of the sorted midpoints.</summary>
+    private static bool Above(decimal midpoint, IReadOnlyList<decimal> sorted) => midpoint > Pay.Percentile(sorted, 0.75);
+}

@@ -147,6 +147,7 @@ public sealed class MarketSnapshotService(
         {
             LiveSince = now.AddDays(-options.Value.LiveWindowDays),
         };
+        snapshot = snapshot.WithAboveMarket();   // needs the live window, so after it is set
         _snapshot = snapshot;
         LogPayQuality(PayQuality.Measure(snapshot.Roles, snapshot.LiveSince));
         var withPlace = snapshot.Roles.Where(r => r.Cluster.Locations.Count > 0).ToList();

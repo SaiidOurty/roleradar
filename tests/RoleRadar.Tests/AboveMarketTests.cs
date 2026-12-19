@@ -1,0 +1,109 @@
+using RoleRadar.Core;
+using RoleRadar.Web.Api.Contracts;
+using RoleRadar.Web.Components.Shared;
+using static RoleRadar.Tests.TestData;
+
+namespace RoleRadar.Tests;
+
+/// <summary>
+/// F5 PR 5 (#35): "above market" on a role. Shown only for an advertised annual salary whose midpoint is above the upper
+/// quarter of its group (same category and level, else the category), each group needing 10 other roles. The role is
+/// left out of its own group, and a role with a scam warning never shows it.
+/// </summary>
+public class AboveMarketTests
+{
+    private static RoleView Paid(int pay, string title = "Senior .NET Developer", string? period = "per annum", int lastSeenDaysAgo = 0)
+    {
+        var advert = Listing(title: title, min: pay, max: pay, description: "Building APIs for a retailer.");
+        advert.SalaryType = period;
+        advert.LastSeenAt = Now.AddDays(-lastSeenDaysAgo);
+        return Role(advert);
+    }
+
+    /// <summary>Ten senior roles paying £50k–£59k: their upper quarter is £56,750.</summary>
+    private static List<RoleView> TenSeniors() => Enumerable.Range(0, 10).Select(i => Paid(50_000 + i * 1_000)).ToList();
+
+    private static AboveMarket? PositionOf(RoleView role, IEnumerable<RoleView> others, Func<RoleView, bool>? live = null)
+    {
+        var all = others.Append(role).ToList();
+        return AboveMarket.Mark(all, live ?? (_ => true)).Single(r => ReferenceEquals(r.Cluster, role.Cluster)).AboveMarket;
+    }
+
+    [Fact]
+    public void A_salary_above_the_upper_quarter_of_its_level_and_category_is_above_market()
+    {
+        var position = PositionOf(Paid(70_000), TenSeniors());
+
+        Assert.NotNull(position);
+        Assert.Equal("Above 3 in 4 senior roles in .NET / C# that advertise pay (10 roles)", position.Text);
+    }
+
+    [Theory]
+    [InlineData(56_000)]   // inside the upper quarter's reach: not above it
+    [InlineData(56_750)]   // level with it: not above
+    public void A_salary_at_or_below_the_upper_quarter_is_not(int pay) =>
+        Assert.Null(PositionOf(Paid(pay), TenSeniors()));
+
+    [Fact]
+    public void The_role_is_left_out_of_its_own_group()
+    {
+        var nine = TenSeniors().Take(9);   // with the role itself it would be 10, but it never counts towards its own group
+
+        Assert.Null(PositionOf(Paid(70_000), nine));
+    }
+
+    [Fact]
+    public void Too_few_at_its_level_falls_back_to_the_category_and_names_it()
+    {
+        var others = TenSeniors().Take(5).Concat(Enumerable.Range(0, 5).Select(i => Paid(50_000 + i * 1_000, title: "Junior .NET Developer")));
+
+        Assert.Equal("Above 3 in 4 roles in .NET / C# that advertise pay (10 roles)", PositionOf(Paid(70_000), others)!.Text);
+        Assert.Null(PositionOf(Paid(70_000), TenSeniors().Take(4)));   // not even the category has 10
+    }
+
+    [Fact]
+    public void A_role_naming_no_level_compares_with_its_category()
+    {
+        Assert.Equal("Above 3 in 4 roles in .NET / C# that advertise pay (10 roles)", PositionOf(Paid(70_000, title: ".NET Developer"), TenSeniors())!.Text);
+    }
+
+    [Theory]
+    [InlineData(null)]          // the period is inferred: not advertised as a salary
+    [InlineData("per day")]     // a day rate
+    public void Only_an_advertised_annual_salary_can_be_above_market(string? period) =>
+        Assert.Null(PositionOf(Paid(period is null ? 70_000 : 900, period: period), TenSeniors()));
+
+    [Fact]
+    public void An_estimated_salary_never_is()
+    {
+        var unpaid = Role(Listing(min: null, max: null)) with { EstimatedSalary = new SalaryEstimate(80_000, 90_000, 100_000, 12) };
+
+        Assert.Null(PositionOf(unpaid, TenSeniors()));
+    }
+
+    [Fact]
+    public void The_scam_check_wins()
+    {
+        var tooGood = Paid(70_000) with { Signal = new RoleSignal(20, Verdict.TreatWithCaution, [new SignalFlag("scam.unrealistic-pay", FlagSeverity.Warning, "…")]) };
+
+        Assert.Null(PositionOf(tooGood, TenSeniors()));
+    }
+
+    [Fact]
+    public void Only_live_roles_make_up_the_group()
+    {
+        var stale = Enumerable.Range(0, 10).Select(i => Paid(50_000 + i * 1_000, lastSeenDaysAgo: 30));
+
+        Assert.Null(PositionOf(Paid(70_000), stale, r => r.Cluster.LastSeenAt >= Now.AddDays(-14)));
+    }
+
+    [Fact]
+    public void The_card_shows_a_short_chip_and_the_api_is_unchanged()
+    {
+        var role = AboveMarket.Mark(TenSeniors().Append(Paid(70_000)).ToList(), _ => true).Last();
+
+        Assert.Equal("Above market", UiFormat.AboveMarketChip);
+        Assert.NotNull(role.AboveMarket);
+        Assert.DoesNotContain("payPosition", System.Text.Json.JsonSerializer.Serialize(RoleSummary.From(role), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+    }
+}

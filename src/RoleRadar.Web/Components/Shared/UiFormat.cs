@@ -28,6 +28,9 @@ public static class UiFormat
     /// <summary>In place of a pay figure drawn from too few roles (<see cref="Pay.MinimumSample"/>): "Not enough data (4 roles)".</summary>
     public static string NotEnoughData(int roles) => $"Not enough data ({Count(roles, "role")})";
 
+    /// <summary>The chip for a role paying above market (<see cref="AboveMarket"/>); its full wording is the chip's title.</summary>
+    public const string AboveMarketChip = "Above market";
+
     private static string Range(SalaryFigure f) => f.Min == f.Max ? Money(f.Min) : $"{Money(f.Min)}–{Money(f.Max)}";
 
     /// <summary>

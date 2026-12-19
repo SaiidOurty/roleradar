@@ -29,6 +29,7 @@ Before writing any of these, use the one that exists:
 |---|---|
 | Day-rate cutoff, salary midpoint, median, percentile, rounding pay | `Pay` |
 | A role's comparable pay or advertised midpoint | `Insights.ComparablePay`, `Insights.RoleMidpoint` |
+| "Above market": an advertised annual salary (stated period) whose midpoint beats the upper quarter of live roles in its category and level, else its category, 10 others needed, never itself, never with a scam warning | `AboveMarket.Mark` → `RoleView.AboveMarket`, set by `MarketSnapshot.WithAboveMarket` once the live window is known; chip text `UiFormat.AboveMarketChip`. Not in the API |
 | A pay table on Insights: one row per group with roles, quartiles and median, annual salaries and day rates never mixed (by category, day rates by category, seniority, region, working pattern) | `Insights.PayByCategory`, `DayRatesByCategory`, `SalaryBySeniority` (+ `SalariedWithoutLevelShare`), `SalaryByRegion`, `SalaryByWorkMode`, all over the private `Insights.Buckets`; shown by `<SalaryTable>` |
 | Which UK region or nation a point is in (England's 9 regions, Wales, Scotland, Northern Ireland) | `UkRegions.Of` over `RegionShape`s, read by `UkRegionsData` from `Places/Data/uk-regions.geojson`, rebuilt with `tools/uk-regions/generate.cs` and versioned on its own: updating it never re-checks the adverts' places |
 | Does an advert or role mention a skill | `Skill.IsMentionedIn`, `Skill.IsMentionedBy`, `Skill.AdvertsMentioning` |
