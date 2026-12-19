@@ -3,8 +3,9 @@ namespace RoleRadar.Core;
 /// <param name="Stack">The skills its adverts mention most, from its category's list: what makes a vague title specific.</param>
 /// <param name="Visa">The visa picture, when the sponsor register has been read (see <see cref="VisaChecks.For"/>).</param>
 /// <param name="Spread">Set when one advertiser lists the role in many places (<see cref="PlaceSpread"/>).</param>
+/// <param name="AboveMarket">Set when its advertised salary is above market (<see cref="Core.AboveMarket.Mark"/>).</param>
 public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEstimate? EstimatedSalary, IReadOnlyList<string>? Stack = null,
-    VisaOutlook? Visa = null, PlaceSpread? Spread = null)
+    VisaOutlook? Visa = null, PlaceSpread? Spread = null, AboveMarket? AboveMarket = null)
 {
     /// <summary>The employer advertises it itself, can sponsor a Skilled Worker visa, and no advert says it won't.</summary>
     public bool VisaSponsor => Visa is { Sponsors: true };
@@ -36,6 +37,9 @@ public sealed record MarketSnapshot(
     public DateTimeOffset LiveSince { get; init; } = DateTimeOffset.MinValue;
 
     public bool IsLive(RoleCluster cluster) => cluster.LastSeenAt >= LiveSince;
+
+    /// <summary>The snapshot with each role's <see cref="RoleView.AboveMarket"/> set against the live roles; call once <see cref="LiveSince"/> is set.</summary>
+    public MarketSnapshot WithAboveMarket() => this with { Roles = AboveMarket.Mark(Roles, r => IsLive(r.Cluster)) };
 
     /// <summary>
     /// Coordinates of the place names that have them, by <see cref="PlaceLocator.Key"/>. Set by whoever builds the
