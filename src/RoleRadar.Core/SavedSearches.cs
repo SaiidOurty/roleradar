@@ -35,12 +35,12 @@ public static class SavedSearches
 
     /// <summary>
     /// Adds imported searches that aren't saved yet (by id or by search), up to the limit. Saved ones are never
-    /// replaced, so an old file can't undo a rename or reset what's new. Imports state their category first
-    /// (<see cref="StateCategory"/>).
+    /// replaced, so an old file can't undo a rename or reset what's new. Both lists state their category first
+    /// (<see cref="StateCategory"/>), so the same search matches however old either copy is.
     /// </summary>
     public static SavedSearchMerge Merge(IReadOnlyList<SavedSearch> saved, IReadOnlyList<SavedSearch> imported)
     {
-        var merged = saved.ToList();
+        var merged = StateCategory(saved).ToList();
         foreach (var search in StateCategory(imported))
         {
             if (merged.Count >= MaxSearches) break;
