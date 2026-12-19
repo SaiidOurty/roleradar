@@ -1,6 +1,7 @@
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Infrastructure.Ingestion;
+using RoleRadar.Infrastructure.Places;
 using RoleRadar.Infrastructure.Sources;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -104,7 +105,8 @@ public sealed class MarketHistoryServiceTests : IDisposable
     private RoleRadarDbContext _db => _store.Context;
 
     private MarketHistoryService Service(DateTimeOffset now, params IJobSource[] boards) =>
-        new(_db, boards, Options.Create(new RoleRadarOptions()), new FixedClock(now), NullLogger<MarketHistoryService>.Instance);
+        new(_db, boards, Options.Create(new RoleRadarOptions()), new FixedClock(now), OverseasPlacesData.Load(),
+            NullLogger<MarketHistoryService>.Instance);
 
     [Fact]
     public async Task Recording_twice_a_day_keeps_one_row_and_backfills_once()
@@ -124,6 +126,20 @@ public sealed class MarketHistoryServiceTests : IDisposable
         Assert.False(days[2].Backfilled);
         Assert.Equal(Now.AddHours(6), days[2].RecordedAt);
         Assert.Equal(1, days[2].Skills["ASP.NET Core"]);
+    }
+
+    [Fact]
+    public async Task Adverts_abroad_are_left_out_of_the_history()   // #83
+    {
+        _db.Listings.Add(Listing(firstSeenDaysAgo: 0, location: "Leeds"));
+        _db.Listings.Add(Listing(firstSeenDaysAgo: 0, location: "Dublin", title: "Data Engineer"));
+        await _db.SaveChangesAsync();
+
+        await Service(Now, new Board(JobSource.Reed)).RecordAsync();
+
+        var all = await _db.MarketDays.AsNoTracking().SingleAsync(d => d.Category == "all" && !d.Backfilled);
+        Assert.Equal(1, all.LiveAdverts);
+        Assert.False(await _db.MarketDays.AnyAsync(d => d.Category == "data"));
     }
 
     [Fact]

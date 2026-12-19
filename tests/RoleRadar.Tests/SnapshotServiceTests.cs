@@ -93,6 +93,24 @@ public sealed class SnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Adverts_abroad_stay_stored_but_are_left_out_of_the_snapshot_and_counted_in_the_log()   // #83
+    {
+        await AddListingAsync("A", "Cambridge", "Senior .NET Developer");
+        await AddListingAsync("B", "Zurich, Switzerland", "Senior .NET Developer - Zurich");
+        await AddListingAsync("C", "Dublin", "Data Engineer");
+        var logs = new LogRecorder();
+        var snapshots = new MarketSnapshotService(_services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new RoleRadarOptions()), _clock, logs.For<MarketSnapshotService>());
+
+        var snapshot = await snapshots.RefreshAsync();
+
+        Assert.Equal(["A"], snapshot.Roles.SelectMany(r => r.Cluster.Listings).Select(l => l.ExternalId));
+        Assert.Equal(2, Assert.Single(logs.Starting("Overseas:"))["Overseas"]);
+        using var scope = _services.CreateScope();
+        Assert.Equal(3, await scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>().Listings.CountAsync());   // still stored
+    }
+
+    [Fact]
     public async Task The_snapshot_carries_the_located_places_and_the_rebuild_logs_how_many_roles_have_one()
     {
         await AddListingAsync("A", "Cambridge", "Senior .NET Developer");
