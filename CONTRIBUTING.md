@@ -122,6 +122,25 @@ If the same expression appears a second time, extract it then, into the right la
 - A bug fix comes with the test that would have caught it.
 - CI runs every test, builds the Docker image, waits for its health check and requests every page. All of it must pass before merging.
 
+### Running the whole suite locally (containers)
+
+Windows Smart App Control can block freshly built DLLs, and the PostgreSQL tests skip without a server. Both go away
+in Linux containers, which run the same two passes as CI on PostgreSQL 17. You only need Docker Desktop, running:
+
+```
+docker compose -f docker-compose.test.yml run --rm tests   # build, tests (SQLite + PostgreSQL tests), tests on PostgreSQL
+docker compose -f docker-compose.test.yml down             # stop PostgreSQL; its data is thrown away
+```
+
+- The checkout is mounted read-only and copied inside without `bin`, `obj` and `.git`
+  (`.devcontainer/test.sh`), so a container run never touches your Windows build or your files.
+- `CI=true` is set inside, so a missing PostgreSQL fails the run instead of skipping tests. "All tests passed" and
+  exit code 0 mean both passes passed with nothing skipped.
+- NuGet packages are cached in the `roleradar-test_nuget` volume, so later runs are quicker.
+- **Dev container:** "Reopen in Container" in VS Code (or any dev-container tool) uses `.devcontainer/devcontainer.json`:
+  the .NET 11 SDK with PostgreSQL alongside. Run the suite there with `bash .devcontainer/test.sh`.
+- Report a change as tested only after this run passes, and give its two "Passed!" lines.
+
 ## Workflow
 
 1. Branch from `main`. `main` is protected: every change goes through a pull request.
