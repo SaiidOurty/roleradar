@@ -32,7 +32,7 @@ Job hunting in UK tech means seeing the same vacancy again and again. Three agen
 - **Role timeline.** Each role shows its history: first advert, each further advertiser, reposts and when it was last seen.
 - **Places.** Reed's postcodes are turned into towns with [postcodes.io](https://postcodes.io), and the many spellings of a place are named one way: "London, UK", "City of London", "Farringdon, Central London" and "Islington" are all London.
 - **Advertiser report cards.** Per recruiter or employer: adverts, roles, re-post rate, how often other advertisers chase the same role, how often the salary is hidden, and its Companies House status.
-- **Market insights and history.** Skills in demand, pay by seniority and location (quartiles), median pay by month and visa sponsor share, for all of UK tech or one category, counted per role rather than per advert. A daily snapshot per category records the market over time.
+- **Market insights and history.** Skills in demand, pay by category, seniority, region and working pattern (role counts and quartiles; day rates in their own table) and visa sponsor share, for all of UK tech or one category, counted per role rather than per advert. A daily snapshot per category records the market over time.
 - **AI explanation (optional).** Claude reads a role's adverts and returns structured JSON with the likely employer behind agency adverts, sector, real stack and what to check. Advert text is treated as untrusted input, results are cached per role, and daily and hourly caps limit spend.
 - **JSON API and RSS.** `GET /api/categories`, `GET /api/stats?category=data`, `GET /api/roles?category=dotnet&minScore=70&mode=remote&sponsor=true`, `GET /api/history?category=python` and `GET /feed.xml` with the same filters, described at `/openapi/v1.json` and `/api-docs`. Rate limited and cached.
 - **Status page.** `/status` shows connected sources, recent fetches, register checks and how fresh the analysis is.
@@ -127,6 +127,7 @@ Known design decisions, to revisit if they cause trouble:
 - Only short snippets are stored, and every advert links back to its source.
 - Company and sponsor data come from Companies House and the Home Office register, both public under the Open Government Licence. Matches are exact-name only, so a missing badge never counts against a role.
 - Place coordinates come from Ordnance Survey's Open Names (searched through postcodes.io) and the Office for National Statistics list of council districts (`Places/Data/uk-districts.csv`). Both are under the Open Government Licence v3.0. They contain OS data © Crown copyright and database right 2024, and ONS data © Crown copyright. Names the rules can't settle were reviewed by hand once; each decision and its evidence is in `Places/Data/place-corrections.csv`.
+- Region and nation outlines for pay by region come from the Office for National Statistics (Regions and Countries, December 2024, ultra generalised; `Places/Data/uk-regions.geojson`), under the Open Government Licence v3.0. They contain OS data © Crown copyright and database right 2024.
 - A low score is a prompt to check, not proof that a role is fake. A visa sponsor badge means the employer *can* sponsor, not that it will for that role.
 
 ## Licence

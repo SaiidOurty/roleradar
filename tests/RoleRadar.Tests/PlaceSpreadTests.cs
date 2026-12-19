@@ -119,14 +119,14 @@ public class PlaceSpreadTests
     }
 
     [Fact]
-    public void Pay_by_place_leaves_spread_roles_out()
+    public void Pay_by_region_leaves_spread_roles_out()
     {
         var towns = TownsApart(10, 20);
         var spread = Enumerable.Range(0, Pay.MinimumSample)
             .Select(_ => Role(Cluster(Adverts("ITOL Recruit", towns.Keys).Select(l => { l.SalaryMin = 30_000; l.SalaryMax = 30_000; return l; }).ToArray())))
             .ToList();
 
-        Assert.Empty(Insights.SalaryByPlace(spread));
+        Assert.Empty(Insights.SalaryByRegion(spread, _ => "London"));   // even when every place is in one region
     }
 
     [Fact]

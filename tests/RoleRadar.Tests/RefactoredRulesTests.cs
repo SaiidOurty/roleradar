@@ -131,8 +131,8 @@ public class RefactoredRulesTests
 
         Assert.Equal(Categories.DotNetKey, dotnet.Category.Key);
         Assert.Equal(11, dotnet.Roles);
-        Assert.Equal(10, dotnet.SalariedRoles);
-        Assert.Equal(55_000m, dotnet.MedianSalary);
+        var pay = Assert.Single(Insights.PayByCategory(roles));   // its pay moved to its own table (F5 PR 4)
+        Assert.Equal((10, 55_000m), (pay.Roles, pay.Median!.Value));
         Assert.Equal(1 / 11.0, dotnet.HiddenSalaryShare, 3);
         Assert.Equal(0, dotnet.SponsoredShare);
     }
