@@ -127,7 +127,7 @@ public class WebTests
     }
 
     [Theory]
-    [InlineData("dotnet", null, "/insights")]                         // the default category needs no query value
+    [InlineData("dotnet", null, "/insights?category=dotnet")]         // every link states its category (#100)
     [InlineData(null, null, "/insights?category=all")]
     [InlineData("python", "ons", "/insights?category=python#ons")]
     public void Category_links_spell_the_category_one_way(string? category, string? fragment, string href) =>
@@ -137,14 +137,15 @@ public class WebTests
     public void Category_links_keep_other_query_values_and_drop_empty_ones()
     {
         Assert.Equal("/advertisers?category=all&sort=reposts", CategoryLinks.Href("/advertisers", null, null, ("sort", "reposts")));
-        Assert.Equal("/advertisers", CategoryLinks.Href("/advertisers", "dotnet", null, ("sort", null)));
+        Assert.Equal("/advertisers?category=dotnet", CategoryLinks.Href("/advertisers", "dotnet", null, ("sort", null)));
     }
 
     [Theory]
     [InlineData("all", null)]
     [InlineData("python", "python")]
-    [InlineData(null, "dotnet")]
-    [InlineData("nonsense", "dotnet")]
+    [InlineData(null, null)]              // no category: all of UK tech, as in the API and RSS (#100)
+    [InlineData("nonsense", null)]
+    [InlineData("DOTNET", "dotnet")]
     public void A_category_query_value_resolves_to_a_key_or_all(string? query, string? key) =>
         Assert.Equal(key, CategoryLinks.Resolve(query));
 

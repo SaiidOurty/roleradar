@@ -58,7 +58,7 @@ public sealed class RoleListLinkTests : IAsyncLifetime
         var (filters, ignored) = RoleListFilters.FromLink(read);
 
         Assert.Equal(["mode", "radius", "minScore"], ignored);
-        Assert.Equal("q=react", filters.ToQuery(null, near: null).ToQueryString());
+        Assert.Equal("category=all&q=react", filters.ToQuery(null, near: null).ToQueryString());
     }
 
     [Fact]

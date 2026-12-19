@@ -19,8 +19,11 @@ public sealed class SavedSearchStore(IJSRuntime js) : IAsyncDisposable
     /// <summary>False when the browser refused to store data (blocked storage or private browsing).</summary>
     public bool CanSave => _list.CanSave;
 
-    /// <summary>Re-reads the browser's copy, so a change made in another tab shows up.</summary>
-    public async Task LoadAsync() => Items = await _list.LoadAsync() ?? Items;
+    /// <summary>
+    /// Re-reads the browser's copy, so a change made in another tab shows up. A search without a category is read as
+    /// the .NET search it was saved as (<see cref="SavedSearches.StateCategory"/>).
+    /// </summary>
+    public async Task LoadAsync() => Items = await _list.LoadAsync() is { } loaded ? SavedSearches.StateCategory(loaded) : Items;
 
     public SavedSearch? Find(string query) => SavedSearches.Find(Items, query);
 

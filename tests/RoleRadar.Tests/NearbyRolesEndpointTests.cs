@@ -70,7 +70,7 @@ public sealed class NearbyRolesEndpointTests : IAsyncLifetime
         var descriptions = feed.Descendants("item").Select(i => i.Element("description")!.Value).ToList();
         Assert.Contains(descriptions, d => d.StartsWith("Peterborough · ", StringComparison.Ordinal) && d.Contains("away in a straight line"));
         Assert.DoesNotContain(descriptions, d => d.StartsWith("London", StringComparison.Ordinal));
-        Assert.Contains("feed.xml?near=PE1&amp;radius=5", feed.ToString());   // the self link carries the district only
+        Assert.Contains("feed.xml?category=all&amp;near=PE1&amp;radius=5", feed.ToString());   // the self link carries the district only, and states the category (#100)
     }
 
     [Fact]

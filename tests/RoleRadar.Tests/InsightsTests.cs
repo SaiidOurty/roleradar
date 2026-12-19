@@ -37,7 +37,7 @@ public class InsightsTests
             Role(Listing(description: "Nothing relevant here at all.")),
         };
 
-        var skills = Insights.Skills(roles, Categories.Default.Skills).ToDictionary(s => s.Skill);
+        var skills = Insights.Skills(roles, Categories.Find(Categories.DotNetKey)!.Skills).ToDictionary(s => s.Skill);
 
         Assert.Equal(1, skills["Azure"].Roles);
         Assert.Equal(1 / 3.0, skills["Azure"].Share, 3);

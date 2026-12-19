@@ -6,6 +6,8 @@
 @inject SavedSearchStore Searches
 @inject NavigationManager Nav
 @inject RoleRadar.Web.Map.MapTiles MapTiles
+@inject IJSRuntime Js
+@implements IAsyncDisposable
 
 <PageTitle>Role Radar · one real role, not six adverts</PageTitle>
 
@@ -101,14 +103,14 @@
                     <option value="@Verdict.MixedSignals">Mixed signals</option>
                     <option value="@Verdict.TreatWithCaution">Treat with caution</option>
                 </select>
-                <select @bind="_sort" @bind:after="ApplyFilters" aria-label="Sort roles">
+                <select @bind="_sort" @bind:after="SortChanged" aria-label="Sort roles">
                     @if (_near is not null)
                     {
-                        <option value="nearest">Nearest first</option>
+                        <option value="@RoleSort.Nearest">Nearest first</option>
                     }
-                    <option value="score">Best signal first</option>
-                    <option value="newest">Newest first</option>
-                    <option value="posters">Most adverts first</option>
+                    <option value="@RoleSort.Score">Best signal first</option>
+                    <option value="@RoleSort.Newest">Newest first</option>
+                    <option value="@RoleSort.Posters">Most adverts first</option>
                 </select>
                 <select @bind="_filters.Mode" @bind:after="FiltersChanged" aria-label="Filter by working pattern">
                     <option value="">Any working pattern</option>
@@ -257,7 +259,17 @@
     private RoleView? _example;
     private DateTimeOffset _now;
     private bool _isDemo;
-    private string _sort = "score";
+    private string _sort = RoleSort.Default;
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    /// <summary>
+    /// The visitor's remembered sort (#100): read from their cookie while the server renders the page, and carried into
+    /// the interactive page, so the first render is already in their order. Null for the default.
+    /// </summary>
+    [PersistentState] public string? RememberedSort { get; set; }
+
+    private BrowserCookie? _cookie;
     private bool _liveOnly = true;
     private bool _hideApplied;
 
@@ -308,7 +320,7 @@
     [SupplyParameterFromQuery(Name = "category")] private string? CategoryQuery { get; set; }
 
     /// <summary>The category shown; null for all tech.</summary>
-    private string? _category = Categories.DefaultKey;
+    private string? _category;
 
     private MarketStats Stats => _snapshot!.StatsFor(_category);
 
@@ -319,7 +331,21 @@
         _isDemo = snapshot.IsDemo;
         _snapshot = snapshot;
         _mapAvailable = MapTiles.IsAvailable;
+        RememberedSort ??= RoleSort.Remembered(HttpContext?.Request.Cookies[RoleSort.CookieName]);
+        _sort = RememberedSort ?? RoleSort.Default;
     }
+
+    /// <summary>The visitor chose a sort: show it, and remember it unless it's nearest first (which needs a place).</summary>
+    private async Task SortChanged()
+    {
+        ApplyFilters();
+        if (RoleSort.Remembered(_sort) is not { } remember || remember == RememberedSort) return;
+        RememberedSort = remember;
+        _cookie ??= new BrowserCookie(Js);
+        await _cookie.SetAsync(RoleSort.CookieName, remember, RoleSort.CookieLifetime);
+    }
+
+    public ValueTask DisposeAsync() => _cookie?.DisposeAsync() ?? ValueTask.CompletedTask;
 
     // Runs after OnInitializedAsync and again whenever a category link changes the query string.
     protected override async Task OnParametersSetAsync()
@@ -400,7 +426,7 @@
             _awaitingLink = true;
         }
         _nearLabel = _near?.Label ?? read.Near;
-        if (_near is null && _sort == "nearest") _sort = "score";
+        if (_near is null && _sort == RoleSort.Nearest) _sort = RememberedSort ?? RoleSort.Default;
         return (_leftOut.Count > 0 || _mapWanted && !_mapAvailable) && read.Problems.All(p => p.Parameter != "near");
     }
 
@@ -430,7 +456,8 @@
 
     /// <summary>The search's URL parameters other than category, which the category links set themselves.</summary>
     private (string Name, string? Value)[] SearchParameters =>
-        (CurrentQuery with { Category = null }).ToParameters(_nearLabel).Select(p => (p.Name, (string?)p.Value))
+        CurrentQuery.ToParameters(_nearLabel).Where(p => p.Name != "category")   // the link's path part states it
+            .Select(p => (p.Name, (string?)p.Value))
             .Append((RoleListView.Parameter, _mapView ? RoleListView.Map : null)).ToArray();
 
     /// <summary>List or map: how the roles are shown, kept in the link but not in a saved search.</summary>
@@ -459,8 +486,8 @@
     {
         _near = location;
         _nearLabel = location?.Label;
-        if (location is not null) _sort = "nearest";
-        else if (_sort == "nearest") _sort = "score";
+        if (location is not null) _sort = RoleSort.Nearest;
+        else if (_sort == RoleSort.Nearest) _sort = RememberedSort ?? RoleSort.Default;   // back to their own order
         if (!_awaitingLink) _filters.IncludeUnlocated = false;   // a link's own choice stays
         _awaitingLink = false;
         ApplyFilters();
@@ -478,7 +505,7 @@
     private RoleQuery CurrentQuery => _filters.ToQuery(_category, _near);
 
     /// <summary>The search as saved searches, RSS and the API take it: the category always stated.</summary>
-    private string SearchKey => (CurrentQuery with { Category = _category ?? Categories.AllKey }).ToQueryString(_nearLabel);
+    private string SearchKey => CurrentQuery.ToQueryString(_nearLabel);   // always states its category (#100)
 
     private string FeedUrl => "/feed.xml?" + SearchKey;
 
@@ -494,9 +521,9 @@
     {
         return _sort switch
         {
-            "nearest" when query.Near is not null => query.NearestFirst(roles, _snapshot!.PointOf),
-            "newest" => roles.OrderByDescending(r => r.Cluster.FirstAdvertisedAt),
-            "posters" => roles.OrderByDescending(r => r.Cluster.Listings.Count),
+            RoleSort.Nearest when query.Near is not null => query.NearestFirst(roles, _snapshot!.PointOf),
+            RoleSort.Newest => roles.OrderByDescending(r => r.Cluster.FirstAdvertisedAt),
+            RoleSort.Posters => roles.OrderByDescending(r => r.Cluster.Listings.Count),
             _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstAdvertisedAt),
         };
     }
