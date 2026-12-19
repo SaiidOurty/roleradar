@@ -28,21 +28,18 @@ public static class UiFormat
     /// <summary>In place of a pay figure drawn from too few roles (<see cref="Pay.MinimumSample"/>): "Not enough data (4 roles)".</summary>
     public static string NotEnoughData(int roles) => $"Not enough data ({Count(roles, "role")})";
 
-    public static string Salary(RoleView r) => r.Cluster.DisclosedSalary is { } d
-        ? (d.Min == d.Max ? Money(d.Min) : $"{Money(d.Min)}–{Money(d.Max)}") + Per(r.Cluster.SalaryPeriod)
-        : r.EstimatedSalary is { } e ? $"~{Money(e.P25)}–{Money(e.P75)}" : "Not stated";
+    private static string Range(SalaryFigure f) => f.Min == f.Max ? Money(f.Min) : $"{Money(f.Min)}–{Money(f.Max)}";
 
-    private static string Per(PayPeriod? period) => period switch
+    /// <summary>
+    /// The pay figure with what it's per and where it comes from (<see cref="SalaryFigure"/>): "£50k–£60k/year",
+    /// "£450–£550/day (inferred)" when the adverts don't say what it's per, "~£43k–£61k (estimated)" when none states pay.
+    /// </summary>
+    public static string SalaryWithBasis(RoleView r) => SalaryFigure.Of(r) switch
     {
-        PayPeriod.Year => "/year",
-        PayPeriod.Day => "/day",
-        PayPeriod.Hour => "/hour",
-        _ => "",
+        null => "Not stated",
+        { Basis: PayBasis.Estimated } e => $"~{Range(e)}{e.Label}",
+        var p => $"{Range(p)}{SalaryFigure.Per(p.Period)}{p.Label}",
     };
-
-    /// <summary>The salary, marked "(estimated)" when no advert states one and it was worked out from similar roles.</summary>
-    public static string SalaryWithBasis(RoleView r) =>
-        r.Cluster.DisclosedSalary is null && r.EstimatedSalary is not null ? $"{Salary(r)} (estimated)" : Salary(r);
 
     /// <summary>
     /// How long ago, in calendar days in UK time: an advert seen yesterday evening is "yesterday" this morning,

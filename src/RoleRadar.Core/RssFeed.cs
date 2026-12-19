@@ -29,8 +29,12 @@ public static class RssFeed
             {
                 var link = new Uri(siteRoot, $"roles/{Uri.EscapeDataString(r.Cluster.Key)}").AbsoluteUri;
                 var c = r.Cluster;
-                var salary = c.DisclosedSalary is { } d ? $"£{d.Min:N0}–£{d.Max:N0}"
-                    : r.EstimatedSalary is { } e ? $"around £{e.P25:N0}–£{e.P75:N0} (estimated)" : "salary not stated";
+                var salary = SalaryFigure.Of(r) switch
+                {
+                    null => "salary not stated",
+                    { Basis: PayBasis.Estimated } e => $"around £{e.Min:N0}–£{e.Max:N0}{e.Label}",
+                    var p => $"£{p.Min:N0}–£{p.Max:N0}{SalaryFigure.Per(p.Period)}{p.Label}",
+                };
                 var where = query.Near is null ? c.Location
                     : RoleQuery.IsRemote(r) ? $"{c.Location} · Remote"
                     : query.DistanceTo(r, pointOf!) is { } d2 ? $"{d2.Place} · {d2.Text} away in a straight line" : $"{c.Location} · location not precise";

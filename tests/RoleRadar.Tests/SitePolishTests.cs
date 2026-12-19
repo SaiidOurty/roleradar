@@ -18,10 +18,10 @@ public class SitePolishTests
     [InlineData("per day", 400, 450, "£400–£450/day")]
     [InlineData("per hour", 30, 35, "£30–£35/hour")]
     [InlineData("per annum", 35_000, 35_000, "£35k/year")]
-    [InlineData(null, 400, 450, "£400–£450")]           // the board didn't say: no guess
-    [InlineData("per week", 900, 1_000, "£900–£1k")]    // a period we don't know: no guess
-    public void Pay_names_its_period_only_when_the_advert_states_it(string? period, int min, int max, string shown) =>
-        Assert.Equal(shown, UiFormat.Salary(Role(Paid(min, max, period))));
+    [InlineData(null, 400, 450, "£400–£450/day (inferred)")]            // the board didn't say: read by size, and said so (F5 PR 3)
+    [InlineData("per week", 900, 1_000, "£900–£1k/day (inferred)")]     // a period we don't use: the same
+    public void Pay_names_its_period_and_says_when_it_is_inferred(string? period, int min, int max, string shown) =>
+        Assert.Equal(shown, UiFormat.SalaryWithBasis(Role(Paid(min, max, period))));
 
     [Fact]
     public void A_role_whose_adverts_dont_all_say_has_no_period_and_a_mixed_role_shows_its_main_one()

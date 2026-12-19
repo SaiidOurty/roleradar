@@ -89,7 +89,7 @@ public class StatedPeriodTests
         var role = Cluster(Advert(60_000, 70_000, null));
 
         Assert.Equal((60_000m, 70_000m), role.DisclosedSalary);
-        Assert.Null(role.SalaryPeriod);   // shown without "/year": never guessed on screen
+        Assert.Null(role.SalaryPeriod);   // not stated: pages show "/year (inferred)" (F5 PR 3)
         Assert.Equal(new RolePay(60_000, 70_000, PayPeriod.Year, PeriodStated: false, MixedPeriods: false), role.Pay);
     }
 
