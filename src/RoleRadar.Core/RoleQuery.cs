@@ -93,12 +93,15 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
     public string ToQueryString(string? nearLabel = null) =>
         string.Join('&', ToParameters(nearLabel).Select(p => $"{p.Name}={Uri.EscapeDataString(p.Value)}"));
 
-    /// <summary>These filters as URL parameters, unescaped, in <see cref="RoleQueryLink.Names"/> order; filters not set are left out.</summary>
+    /// <summary>
+    /// These filters as URL parameters, unescaped, in <see cref="RoleQueryLink.Names"/> order. The category is always
+    /// stated (<c>all</c> for all of UK tech, #100), so a link means the same everywhere; other filters not set are left out.
+    /// </summary>
     /// <param name="nearLabel">As for <see cref="ToQueryString"/>.</param>
     public IReadOnlyList<(string Name, string Value)> ToParameters(string? nearLabel = null)
     {
         var parts = new List<(string, string)>();
-        if (Category is not null) parts.Add(("category", Category));
+        parts.Add(("category", Category ?? Categories.AllKey));
         if (Search is { } q) parts.Add(("q", q));
         if (MinScore is > 0) parts.Add(("minScore", MinScore.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         if (VisaSponsor) parts.Add(("sponsor", "true"));

@@ -39,8 +39,9 @@ Before writing any of these, use the one that exists:
 | List or map on the roles page (`view=map`), kept out of saved searches | `RoleListView` |
 | Which job boards' adverts count (configured, however the last poll went) | `JobBoards.Configured`, used by the analysis and the daily history |
 | Is a role live, live roles, find a role by key | `MarketSnapshot.IsLive`, `LiveRoles`, `LiveRolesIn`, `Find` |
-| The "all categories" key, the default category | `Categories.AllKey`, `Categories.DefaultKey` |
-| Reading `?category=` and building any link that carries it | `CategoryLinks.Resolve`, `CategoryLinks.Href` |
+| The "all categories" key; .NET's key for internal uses only (old adverts, clustering's default, list order). Pages have no default category: no `category` means all of UK tech | `Categories.AllKey`, `Categories.DotNetKey` |
+| Reading `?category=` and building any link that carries it (links always state it, #100) | `CategoryLinks.Resolve`, `CategoryLinks.Href`; `RoleQuery.ToParameters` writes `category=all` |
+| A saved search with no category (it meant .NET) | `SavedSearches.StateCategory`, on load and import |
 | Verdict wording | `verdict.Label()` |
 | A score signal and its points | `SignalFlag` (with `Points`); show it with `<ScoreBreakdown>` |
 | A check that needs the whole advert's text | Add a reader to `AdvertText`: it runs once when the details are fetched and only its codes are kept |
@@ -72,6 +73,7 @@ Before writing any of these, use the one that exists:
 | A role search as URL parameters, and back (page, `/api/roles`, `/feed.xml`, saved searches) | `RoleQuery.ToParameters` / `ToQueryString`, read back by `RoleQueryLink.Read` (bad values named, not guessed) |
 | The roles page's filters ↔ its search and URL; a link's unusable values left out with a notice | `RoleListFilters` (`FromLink`, `ToQuery`), `UiFormat.LeftOutOfLink` |
 | A list kept in the visitor's browser (never stored by Role Radar) | `BrowserList<T>` over `js/storage.js`; `AppliedStore` and `SavedSearchStore` build on it |
+| A page setting the server must see on first load (the remembered sort): one first-party cookie | `RoleSort` (cookie `roleradar.sort`), written by `BrowserCookie` over `js/cookie.js`, read in `Home` and carried with `[PersistentState]` |
 | Saved searches: one per search, the limit, visits and what's new, imports | `SavedSearch` (`Open`, `IsNew`, `VisitGap`), `SavedSearches`; counts per search in `SavedSearchRoles`; default names `UiFormat.DescribeSearch` |
 | Moving applications and saved searches between browsers | `AppliedListFile` (optional `searches` section), `<SavedDataTransfer>` |
 | A bar in a bar list | `<BarRow>` |

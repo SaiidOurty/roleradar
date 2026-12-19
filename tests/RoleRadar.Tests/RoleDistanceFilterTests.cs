@@ -107,9 +107,9 @@ public class RoleDistanceFilterTests
         var district = new VisitorLocation("CB2", Points["cambridge"], IsPostcodeDistrict: true);
         var island = new VisitorLocation("Newport, Isle of Wight", new(50.7, -1.29), IsPostcodeDistrict: false);
 
-        Assert.Equal("near=CB2&radius=25", new RoleQuery(Near: district).ToQueryString());
-        Assert.Equal("near=Newport%2C%20Isle%20of%20Wight&radius=10&remote=false&unlocated=true",
+        Assert.Equal("category=all&near=CB2&radius=25", new RoleQuery(Near: district).ToQueryString());
+        Assert.Equal("category=all&near=Newport%2C%20Isle%20of%20Wight&radius=10&remote=false&unlocated=true",
             new RoleQuery(Near: island, Radius: 10, IncludeRemote: false, IncludeUnlocated: true).ToQueryString());
-        Assert.Equal("", new RoleQuery(Radius: 10, IncludeRemote: false).ToQueryString());
+        Assert.Equal("category=all", new RoleQuery(Radius: 10, IncludeRemote: false).ToQueryString());
     }
 }

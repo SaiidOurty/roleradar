@@ -129,7 +129,7 @@ public class RefactoredRulesTests
 
         var dotnet = Assert.Single(Insights.ByCategory(roles));
 
-        Assert.Equal(Categories.DefaultKey, dotnet.Category.Key);
+        Assert.Equal(Categories.DotNetKey, dotnet.Category.Key);
         Assert.Equal(11, dotnet.Roles);
         Assert.Equal(10, dotnet.SalariedRoles);
         Assert.Equal(55_000m, dotnet.MedianSalary);

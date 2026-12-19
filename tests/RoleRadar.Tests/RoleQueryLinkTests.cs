@@ -40,10 +40,10 @@ public class RoleQueryLinkTests
     [Fact]
     public void A_place_not_looked_up_yet_keeps_its_label_and_distance_choices()
     {
-        Assert.Equal("near=Leeds&radius=10&unlocated=true",
+        Assert.Equal("category=all&near=Leeds&radius=10&unlocated=true",
             new RoleQuery(Radius: 10, IncludeUnlocated: true).ToQueryString(nearLabel: "Leeds"));
-        Assert.Equal("near=CB2&radius=25", new RoleQuery(Near: new("CB2", new(52.2, 0.12), true)).ToQueryString(nearLabel: "Leeds"));
-        Assert.Equal("", new RoleQuery(Radius: 10).ToQueryString(nearLabel: " "));
+        Assert.Equal("category=all&near=CB2&radius=25", new RoleQuery(Near: new("CB2", new(52.2, 0.12), true)).ToQueryString(nearLabel: "Leeds"));
+        Assert.Equal("category=all", new RoleQuery(Radius: 10).ToQueryString(nearLabel: " "));
     }
 
     [Theory]

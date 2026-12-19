@@ -35,12 +35,13 @@ public static class SavedSearches
 
     /// <summary>
     /// Adds imported searches that aren't saved yet (by id or by search), up to the limit. Saved ones are never
-    /// replaced, so an old file can't undo a rename or reset what's new.
+    /// replaced, so an old file can't undo a rename or reset what's new. Both lists state their category first
+    /// (<see cref="StateCategory"/>), so the same search matches however old either copy is.
     /// </summary>
     public static SavedSearchMerge Merge(IReadOnlyList<SavedSearch> saved, IReadOnlyList<SavedSearch> imported)
     {
-        var merged = saved.ToList();
-        foreach (var search in imported)
+        var merged = StateCategory(saved).ToList();
+        foreach (var search in StateCategory(imported))
         {
             if (merged.Count >= MaxSearches) break;
             if (merged.Any(s => s.Id == search.Id) || Find(merged, search.Query) is not null) continue;
@@ -48,6 +49,20 @@ public static class SavedSearches
         }
         return new SavedSearchMerge(merged, merged.Count - saved.Count);
     }
+
+    /// <summary>
+    /// Searches with their category stated. The site has always saved it, but one without (a hand-edited or old file)
+    /// was saved when a link without a category meant .NET, so it gets <c>category=dotnet</c>; the pages now read a
+    /// missing category as all of UK tech (#100).
+    /// </summary>
+    public static IReadOnlyList<SavedSearch> StateCategory(IReadOnlyList<SavedSearch> searches) =>
+        searches.Select(s => StatesCategory(s.Query) ? s : s with { Query = WithDotNet(s.Query) }).ToList();
+
+    private static bool StatesCategory(string query) =>
+        query.TrimStart('?').Split('&').Any(p => p.Split('=')[0].Equals("category", StringComparison.OrdinalIgnoreCase));
+
+    private static string WithDotNet(string query) =>
+        query.TrimStart('?') is { Length: > 0 } rest ? $"category={Categories.DotNetKey}&{rest}" : $"category={Categories.DotNetKey}";
 
     /// <summary>A name trimmed and cut to length; null when blank.</summary>
     public static string? CleanName(string? name) =>
