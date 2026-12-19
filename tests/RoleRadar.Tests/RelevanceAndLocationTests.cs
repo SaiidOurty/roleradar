@@ -128,7 +128,7 @@ public class CategoryTests
             Key = "k",
             Listings = [Listing("Software Engineer", description: "C# on Azure with SQL Server."), Listing("Software Engineer", description: "Azure functions.")],
         };
-        Assert.Equal(["Azure", "SQL Server"], Insights.StackOf(role, Categories.Default.Skills));
+        Assert.Equal(["Azure", "SQL Server"], Insights.StackOf(role, Categories.Find(Categories.DotNetKey)!.Skills));
     }
 
     [Fact]

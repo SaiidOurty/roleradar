@@ -35,7 +35,7 @@
         <table class="report">
             <thead><tr><th>Parameter</th><th>Type</th><th>Meaning</th></tr></thead>
             <tbody>
-                <tr><td><code>category</code></td><td>key</td><td>Only roles in this category, e.g. <code>dotnet</code>, <code>python</code>, <code>security</code>. Leave it out for all of UK tech.</td></tr>
+                <tr><td><code>category</code></td><td>key</td><td>Only roles in this category, e.g. <code>dotnet</code>, <code>python</code>, <code>security</code>. Leave it out, or use <code>all</code>, for all of UK tech.</td></tr>
                 <tr><td><code>minScore</code></td><td>integer 0–100</td><td>Only roles with at least this signal score.</td></tr>
                 <tr><td><code>q</code></td><td>text</td><td>Only roles whose title contains this text.</td></tr>
                 <tr><td><code>sponsor</code></td><td>true</td><td>Only roles advertised by an employer licensed to sponsor Skilled Worker visas.</td></tr>
@@ -59,6 +59,13 @@
 
 <section class="card">
     <h2><code>GET /feed.xml</code></h2>
+    <p class="note">
+        <strong>Category in links (since 19 December 2026):</strong> a link with no <code>category</code> means all of UK
+        tech everywhere: in the API and the feed, as before, and now on the site's pages too, which used to show .NET.
+        Links the site writes always state the category (<code>category=all</code> or a key), so a link opens the same roles on
+        any page, in the API and in the feed. The API's answers haven't changed.
+    </p>
+
     <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>category</code>, <code>q</code>, <code>minScore</code>, <code>sponsor</code>, <code>mode</code>, <code>contract</code> and <code>ir35</code> parameters, e.g.
         <a href="/feed.xml?category=dotnet&amp;q=blazor" data-enhance-nav="false">/feed.xml?category=dotnet&amp;q=blazor</a>.</p>
 </section>

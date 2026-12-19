@@ -7,7 +7,7 @@ public sealed class RoleCluster
     public required IReadOnlyList<JobListing> Listings { get; init; }
 
     /// <summary>Key of the <see cref="JobCategory"/> this role belongs to. Roles never span categories.</summary>
-    public string Category { get; init; } = Categories.DefaultKey;
+    public string Category { get; init; } = Categories.DotNetKey;   // internal default only: the analysis always sets it
 
     // Listings never change after construction, so each derived value is computed once on first use:
     // the UI reads Representative, Posters and friends many times per render.
@@ -170,7 +170,7 @@ public sealed record ClusterOptions
 /// </summary>
 public static class DuplicateClusterer
 {
-    public static IReadOnlyList<RoleCluster> Cluster(IReadOnlyList<JobListing> listings, ClusterOptions? options = null, string category = Categories.DefaultKey)
+    public static IReadOnlyList<RoleCluster> Cluster(IReadOnlyList<JobListing> listings, ClusterOptions? options = null, string category = Categories.DotNetKey)
     {
         options ??= new ClusterOptions();
         var n = listings.Count;

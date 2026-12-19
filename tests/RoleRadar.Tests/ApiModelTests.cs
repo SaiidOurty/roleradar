@@ -82,8 +82,8 @@ public class ApiModelTests
 
         Assert.Equal("category=javascript&q=react%20senior&minScore=70&sponsor=true&mode=remote&contract=true&ir35=outside&verdict=likelyreal",
             query.ToQueryString());
-        Assert.Equal("", new RoleQuery().ToQueryString());
-        Assert.Equal("q=" + new string('a', RoleQuery.MaxQueryLength), new RoleQuery(Q: new string('a', 500)).ToQueryString());
+        Assert.Equal("category=all", new RoleQuery().ToQueryString());   // the category is always stated (#100)
+        Assert.Equal("category=all&q=" + new string('a', RoleQuery.MaxQueryLength), new RoleQuery(Q: new string('a', 500)).ToQueryString());
     }
 
     [Fact]

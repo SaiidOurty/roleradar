@@ -29,7 +29,11 @@ public sealed record JobCategory(
 
 public static class Categories
 {
-    public const string DefaultKey = "dotnet";
+    /// <summary>
+    /// .NET's key, for internal uses only: adverts stored before categories came from .NET searches, and .NET comes first
+    /// in lists. Not a default for pages or links: a link without a category means all of UK tech (#100).
+    /// </summary>
+    public const string DotNetKey = "dotnet";
 
     /// <summary>Stands for every category together, in links, the API and market history.</summary>
     public const string AllKey = "all";
@@ -230,14 +234,12 @@ public static class Categories
 
     private static readonly Dictionary<string, JobCategory> ByKey = All.ToDictionary(c => c.Key, StringComparer.OrdinalIgnoreCase);
 
-    public static JobCategory Default => ByKey[DefaultKey];
-
     /// <summary>Where software jobs that name no stack or field go.</summary>
     public static JobCategory General => ByKey[GeneralKey];
 
     /// <summary>The order people expect to see them in: .NET first, then languages, then job families, then general.</summary>
     public static readonly IReadOnlyList<JobCategory> ForDisplay =
-        All.OrderBy(c => c.Key == DefaultKey ? 0 : c.Key == GeneralKey ? 3 : c.IsRoleFamily ? 2 : 1).ToList();
+        All.OrderBy(c => c.Key == DotNetKey ? 0 : c.Key == GeneralKey ? 3 : c.IsRoleFamily ? 2 : 1).ToList();
 
     public static JobCategory? Find(string? key) =>
         key is not null && ByKey.TryGetValue(key, out var c) ? c : null;
@@ -326,7 +328,7 @@ public static class CategoryClassifier
 
     /// <summary>Adverts stored before categories have no search: they all came from .NET searches.</summary>
     public static CategoryMatch? Match(JobListing listing) =>
-        Match(listing.Title, listing.Description, listing.SearchCategory ?? Categories.DefaultKey);
+        Match(listing.Title, listing.Description, listing.SearchCategory ?? Categories.DotNetKey);
 
     public static CategoryMatch? Match(string title, string description, string? hintKey)
     {
