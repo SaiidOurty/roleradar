@@ -1,8 +1,8 @@
 namespace RoleRadar.Core;
 
 /// <summary>
-/// A role whose advertised salary is above the upper quarter of comparable live roles that advertise one (F5, #35):
-/// "Above 3 in 4 senior roles in Data that advertise pay (42 roles)".
+/// A role whose advertised salary is above the 90th percentile of comparable live roles that advertise one (F5, #35):
+/// "Above 9 in 10 senior roles in Data that advertise pay (42 roles)".
 /// </summary>
 /// <param name="Level">The level compared within; null when the comparison is the whole category.</param>
 /// <param name="Category">The category's display name.</param>
@@ -10,17 +10,21 @@ namespace RoleRadar.Core;
 public sealed record AboveMarket(Seniority? Level, string Category, int Roles)
 {
     public string Text =>
-        $"Above 3 in 4 {(Level is { } level ? level.ToString().ToLowerInvariant() + " " : "")}roles in {Category} that advertise pay ({Roles} roles)";
+        $"Above 9 in 10 {(Level is { } level ? level.ToString().ToLowerInvariant() + " " : "")}roles in {Category} that advertise pay ({Roles} roles)";
+
+    /// <summary>The percentile a role's midpoint must be above: the 90th, so the badge stays rare (the 75th marked 17% of salaried roles).</summary>
+    public const double Percentile = 0.9;
 
     /// <summary>
     /// The roles, each with its <see cref="RoleView.AboveMarket"/> set when it is above market. Only a role advertising
     /// an annual salary with a stated period can be; a role with a scam warning never is. Its group is the live roles
     /// (<paramref name="isLive"/>) with an advertised, stated-period, plausible annual salary in the same category and level, or else the same
-    /// category, never counting the role itself, and it needs <see cref="Pay.MinimumSample"/> roles.
+    /// category, never counting the role itself, and it needs <see cref="Pay.MinimumSample"/> roles. Roles one advertiser lists
+    /// in many places (<see cref="RoleView.Spread"/>) are left out of every group, as they are of near-me and place figures.
     /// </summary>
     public static IReadOnlyList<RoleView> Mark(IReadOnlyList<RoleView> roles, Func<RoleView, bool> isLive)
     {
-        var peers = roles.Where(isLive)
+        var peers = roles.Where(r => isLive(r) && r.Spread is null)
             .Select(r => (Role: r, Mid: AdvertisedAnnualMidpoint(r)))
             .Where(x => x.Mid is not null)
             .Select(x => (x.Role.Cluster.Category, x.Role.Cluster.Seniority, Mid: x.Mid!.Value, x.Role.Cluster))
@@ -53,6 +57,6 @@ public sealed record AboveMarket(Seniority? Level, string Category, int Roles)
     private static decimal? AdvertisedAnnualMidpoint(RoleView r) =>
         SalaryFigure.Of(r) is { Basis: PayBasis.Advertised, Period: PayPeriod.Year } ? Insights.RoleMidpoint(r) : null;
 
-    /// <summary>Above the upper quarter (the 75th percentile, unrounded) of the sorted midpoints.</summary>
-    private static bool Above(decimal midpoint, IReadOnlyList<decimal> sorted) => midpoint > Pay.Percentile(sorted, 0.75);
+    /// <summary>Above the <see cref="Percentile"/> (unrounded) of the sorted midpoints.</summary>
+    private static bool Above(decimal midpoint, IReadOnlyList<decimal> sorted) => midpoint > Pay.Percentile(sorted, Percentile);
 }

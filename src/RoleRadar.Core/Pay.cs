@@ -94,14 +94,17 @@ public static class Pay
             Plausible: trusted.Count > 0);
     }
 
-    /// <summary>Linear-interpolated percentile of an already-sorted, non-empty list.</summary>
+    /// <summary>
+    /// Linear-interpolated percentile of an already-sorted, non-empty list. The rank is rounded to 10 decimal places, so
+    /// a percentile that falls on a value is that value exactly: 0.9 × 9 is 8.1, not the 8.0999… of floating point.
+    /// </summary>
     public static decimal Percentile(IReadOnlyList<decimal> sorted, double p)
     {
         if (sorted.Count == 1) return sorted[0];
-        var rank = p * (sorted.Count - 1);
+        var rank = Math.Round((decimal)p * (sorted.Count - 1), 10);
         var lower = (int)Math.Floor(rank);
         var upper = (int)Math.Ceiling(rank);
-        var weight = (decimal)(rank - lower);
+        var weight = rank - lower;
         return sorted[lower] + (sorted[upper] - sorted[lower]) * weight;
     }
 
