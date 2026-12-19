@@ -1,5 +1,6 @@
 @page "/insights"
 @inject MarketSnapshotService Snapshots
+@inject UkRegions Regions
 @inject TimeProvider Clock
 @inject Microsoft.Extensions.Options.IOptions<RoleRadarOptions> Options
 @inject MarketHistoryService History
@@ -23,17 +24,16 @@ else
     {
         <section class="card">
             <h2>Roles by category</h2>
-            <p class="muted small">Live roles in each part of the market, with the median advertised salary (midpoint of each role's range).</p>
+            <p class="muted small">Live roles in each part of the market. Their pay is in <a href="#pay-by-category">Pay by category</a>.</p>
             <div class="table-wrap">
                 <table class="report">
-                    <thead><tr><th>Category</th><th class="num">Live roles</th><th class="num">Median pay</th><th class="num">Salary hidden</th>@if (_hasSponsors) { <th class="num">From visa sponsors</th> }</tr></thead>
+                    <thead><tr><th>Category</th><th class="num">Live roles</th><th class="num">Salary hidden</th>@if (_hasSponsors) { <th class="num">From visa sponsors</th> }</tr></thead>
                     <tbody>
                         @foreach (var c in _byCategory)
                         {
                             <tr>
                                 <td><a href="@CategoryLinks.Href("/insights", c.Category.Key)">@c.Category.Name</a></td>
                                 <td class="num">@c.Roles</td>
-                                <td class="num">@(c.MedianSalary is { } m ? UiFormat.Money(m) : UiFormat.NotEnoughData(c.SalariedRoles))</td>
                                 <td class="num">@UiFormat.Percent(c.HiddenSalaryShare)</td>
                                 @if (_hasSponsors) { <td class="num">@UiFormat.Percent(c.SponsoredShare)</td> }
                             </tr>
@@ -122,42 +122,35 @@ else
 
     <GhostJobsCard Reposted="_reposted!" Reposters="_reposters!" Now="_now" HistoryDays="Options.Value.HistoryDays" Category="@_category" />
 
+    @if (_payByCategory is not null)
+    {
+        <section class="card" id="pay-by-category">
+            <h2>Pay by category</h2>
+            <p class="muted small">@PayNote</p>
+            <SalaryTable Buckets="_payByCategory" Heading="Category" />
+            <h3>Day rates by category</h3>
+            <p class="muted small">Advertised day rates of live contract roles, kept apart from salaries. Only categories with at least @Pay.MinimumSample day-rate roles.</p>
+            <SalaryTable Buckets="_dayRatesByCategory!" Heading="Category" />
+        </section>
+    }
+
     <section class="card">
         <h2>Pay by seniority</h2>
-        <p class="muted small">Advertised salaries of live roles (midpoint of each role's range; day rates excluded).</p>
+        <p class="muted small">@PayNote @UiFormat.Percent(_withoutLevel) of salaried roles don't name a level in their title, so they aren't in this table.</p>
         <SalaryTable Buckets="_bySeniority" Heading="Level" />
     </section>
 
     <OnsBenchmarkCard Comparisons="_ons!" />
 
     <section class="card">
-        <h2>Pay by location</h2>
-        <p class="muted small">Towns and cities with at least @Pay.MinimumSample salaried live roles. Districts are counted with their city, so Farringdon and the City of London are London. Roles listed under many places are left out.</p>
-        <SalaryTable Buckets="_byPlace" Heading="Location" />
+        <h2>Pay by region</h2>
+        <p class="muted small">
+            @PayNote England's regions and the other UK nations, by where each role is advertised; fully remote roles are their own row.
+            Roles listed in more than two places, or in places in different regions, are left out.
+        </p>
+        <SalaryTable Buckets="_byRegion" Heading="Region" />
     </section>
 
-    <section class="card">
-        <h2>Median advertised pay by month</h2>
-        <p class="muted small">All roles first advertised in each month, live or not. Grows as Ping collects history.</p>
-        @if (_byMonth!.Count == 0) { <p class="muted">Not enough salaried roles yet.</p> }
-        else
-        {
-            var highest = (double)(_byMonth.Max(x => x.Median) ?? 0);
-            <ul class="bars">
-                @foreach (var m in _byMonth)
-                {
-                    @if (m.Median is { } median)
-                    {
-                        <BarRow Label="@m.Month.ToString("MMM yyyy")" Value="(double)median" Max="highest">@UiFormat.Money(median) <span class="muted">(@m.Roles roles)</span></BarRow>
-                    }
-                    else
-                    {
-                        <BarRow Label="@m.Month.ToString("MMM yyyy")" Value="0" Max="Math.Max(highest, 1)"><span class="muted">@UiFormat.NotEnoughData(m.Roles)</span></BarRow>
-                    }
-                }
-            </ul>
-        }
-    </section>
 }
 
 </div>
@@ -178,9 +171,12 @@ else
     private WorkPatternSummary? _workPatterns;
     private IReadOnlyList<RepostedRole>? _reposted;
     private IReadOnlyList<AdvertiserReport>? _reposters;
-    private IReadOnlyList<SalaryBucket>? _bySeniority, _byPlace, _byMode;
+    private IReadOnlyList<SalaryBucket>? _bySeniority, _byRegion, _byMode, _payByCategory, _dayRatesByCategory;
+    private double _withoutLevel;
+
+    /// <summary>What every annual pay table counts.</summary>
+    private const string PayNote = "Advertised salaries of live roles: the midpoint of each role's range, counted once per role; day rates and estimates left out.";
     private IReadOnlyList<OnsComparison>? _ons;
-    private IReadOnlyList<MonthlySalary>? _byMonth;
     private PayStatedSummary? _payStated;
     private IReadOnlyList<PayStatedWeek> _payWeeks = [];
     private bool _payWeeksUnavailable;
@@ -210,10 +206,12 @@ else
         _reposted = Insights.MostReposted(live);
         _reposters = Insights.TopReposters(roles);
         _bySeniority = Insights.SalaryBySeniority(live);
-        _byPlace = Insights.SalaryByPlace(live);
+        _withoutLevel = Insights.SalariedWithoutLevelShare(live);
+        _byRegion = Insights.SalaryByRegion(live, place => snapshot.PointOf(place) is { } point ? Regions.Of(point) : null);
+        _payByCategory = _category is null ? Insights.PayByCategory(live) : null;
+        _dayRatesByCategory = _category is null ? Insights.DayRatesByCategory(live) : null;
         _byMode = Insights.SalaryByWorkMode(live);
         _ons = OnsBenchmarks.Compare(live);
-        _byMonth = Insights.SalaryByMonth(roles);
 
         _payStated = Insights.PayStated(live);
         var history = await History.TryGetAsync(7 * 13, _category);

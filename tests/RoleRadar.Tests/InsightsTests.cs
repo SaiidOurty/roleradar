@@ -66,14 +66,14 @@ public class InsightsTests
     }
 
     [Fact]
-    public void Salary_by_place_needs_enough_roles_per_town()
+    public void Salary_by_region_gives_a_region_its_figures_only_with_enough_roles()   // was by town, before F5 PR 4
     {
         var roles = Enumerable.Range(0, Pay.MinimumSample).Select(i => Role(Listing(location: "Leeds", min: 50_000 + i * 1000, max: 50_000 + i * 1000)))
-            .Append(Role(Listing(location: "York"))).ToList();
+            .Append(Role(Listing(location: "Cardiff"))).ToList();
 
-        var places = Insights.SalaryByPlace(roles);
+        var regions = Insights.SalaryByRegion(roles, place => place == "Leeds" ? "Yorkshire and The Humber" : "Wales");
 
-        Assert.Equal("Leeds", Assert.Single(places).Label);
+        Assert.Equal([("Yorkshire and The Humber", true), ("Wales", false)], regions.Select(r => (r.Label, r.Median is not null)));
     }
 
     [Fact]

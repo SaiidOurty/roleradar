@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Places\Data\*.csv" />
+    <EmbeddedResource Include="Places\Data\*.geojson" />
   </ItemGroup>
 
   <ItemGroup>

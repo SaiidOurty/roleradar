@@ -40,20 +40,16 @@ public class MinimumSampleTests
         Assert.Equal(("Remote", roles, (decimal?)median), (remote.Label, remote.Roles, remote.Median));
     }
 
-    [Theory]
-    [InlineData(9, false)]
-    [InlineData(10, true)]
-    public void Pay_by_place_lists_only_places_with_ten_roles(int roles, bool listed) =>
-        Assert.Equal(listed, Insights.SalaryByPlace(Salaried(roles)).Any(b => b.Label == "Leeds" && b.Median == 54_500));
-
+    // Pay by town and by month were replaced in F5 PR 4: by region (PayComparisonTests.Pay_by_region_needs_ten_roles),
+    // and the month chart is gone until pay history can show a trend.
     [Theory]
     [InlineData(9, null)]
     [InlineData(10, 54_500)]
-    public void Pay_by_month_needs_ten_roles(int roles, int? median)
+    public void Pay_by_region_needs_ten_roles(int roles, int? median)
     {
-        var month = Assert.Single(Insights.SalaryByMonth(Salaried(roles)));
+        var region = Assert.Single(Insights.SalaryByRegion(Salaried(roles), _ => "Yorkshire and The Humber"));
 
-        Assert.Equal((roles, (decimal?)median), (month.Roles, month.Median));
+        Assert.Equal((roles, (decimal?)median), (region.Roles, region.Median));
     }
 
     [Theory]
@@ -62,9 +58,9 @@ public class MinimumSampleTests
     public void A_category_median_and_the_daily_median_need_ten_roles(int roles, int? median)
     {
         var all = Salaried(roles).Append(Role(Listing(min: null, max: null))).ToList();
-        var category = Assert.Single(Insights.ByCategory(all));
+        var category = Assert.Single(Insights.PayByCategory(all));   // the category's pay row (F5 PR 4)
 
-        Assert.Equal((roles + 1, roles, (decimal?)median), (category.Roles, category.SalariedRoles, category.MedianSalary));
+        Assert.Equal((roles, (decimal?)median), (category.Roles, category.Median));
         Assert.Equal(median, (int?)Insights.MedianSalary(all));
     }
 

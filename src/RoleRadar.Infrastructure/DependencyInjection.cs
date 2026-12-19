@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddHttpClient<PlaceSearchClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddHttpClient<PostcodeDistrictClient>(c => c.Timeout = TimeSpan.FromSeconds(10));
         services.AddSingleton(_ => PlaceReferenceData.Load());   // read once from the embedded files
+        services.AddSingleton(_ => UkRegionsData.Load());        // the region outlines, for pay by region
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<ReedJobSource>());
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<AdzunaJobSource>());
 
