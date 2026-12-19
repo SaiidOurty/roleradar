@@ -47,3 +47,26 @@ public class UkRegionsTests
         Assert.Null(Regions.Of(new(48.86, 2.35)));                   // Paris
     }
 }
+
+/// <summary>The region outlines are versioned apart from the place data, and credited where visitors can see it (#104).</summary>
+public class UkRegionsVersioningTests
+{
+    [Fact]
+    public void The_place_data_version_comes_from_the_districts_and_corrections_only()
+    {
+        static string Text(string file) => PlaceReferenceData.Resource(file).ReplaceLineEndings("\n");
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(Text("uk-districts.csv") + "\n" + Text("place-corrections.csv"))))[..12].ToLowerInvariant();
+
+        Assert.Equal($"{PlaceLocator.RulesVersion}.{hash}", PlaceReferenceData.Load().Version);   // uk-regions.geojson is not in it
+    }
+
+    [Fact]
+    public void The_about_page_credits_the_ons_region_outlines()
+    {
+        var about = File.ReadAllText(Path.Combine(TestData.RepoRoot(), "src", "RoleRadar.Web", "Components", "Pages", "About.razor"));
+
+        Assert.Contains("Regions (December 2024) Boundaries EN BUC", about);
+        Assert.Contains("Open Government Licence v3.0", about[about.IndexOf("region-credits", StringComparison.Ordinal)..]);
+    }
+}
