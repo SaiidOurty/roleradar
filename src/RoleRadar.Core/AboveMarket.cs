@@ -15,13 +15,13 @@ public sealed record AboveMarket(Seniority? Level, string Category, int Roles)
     /// <summary>
     /// The roles, each with its <see cref="RoleView.AboveMarket"/> set when it is above market. Only a role advertising
     /// an annual salary with a stated period can be; a role with a scam warning never is. Its group is the live roles
-    /// (<paramref name="isLive"/>) with an advertised annual salary in the same category and level, or else the same
+    /// (<paramref name="isLive"/>) with an advertised, stated-period, plausible annual salary in the same category and level, or else the same
     /// category, never counting the role itself, and it needs <see cref="Pay.MinimumSample"/> roles.
     /// </summary>
     public static IReadOnlyList<RoleView> Mark(IReadOnlyList<RoleView> roles, Func<RoleView, bool> isLive)
     {
         var peers = roles.Where(isLive)
-            .Select(r => (Role: r, Mid: Insights.RoleMidpoint(r)))
+            .Select(r => (Role: r, Mid: AdvertisedAnnualMidpoint(r)))
             .Where(x => x.Mid is not null)
             .Select(x => (x.Role.Cluster.Category, x.Role.Cluster.Seniority, Mid: x.Mid!.Value, x.Role.Cluster))
             .ToList();
@@ -30,8 +30,7 @@ public sealed record AboveMarket(Seniority? Level, string Category, int Roles)
 
         AboveMarket? For(RoleView role)
         {
-            if (SalaryFigure.Of(role) is not { Basis: PayBasis.Advertised, Period: PayPeriod.Year }) return null;
-            if (Insights.RoleMidpoint(role) is not { } mid || role.Signal.Flags.Any(f => f.Code.StartsWith("scam.", StringComparison.Ordinal))) return null;
+            if (AdvertisedAnnualMidpoint(role) is not { } mid || role.Signal.Flags.Any(f => f.Code.StartsWith("scam.", StringComparison.Ordinal))) return null;
 
             var c = role.Cluster;
             var name = Categories.Find(c.Category)?.Name ?? c.Category;
@@ -46,6 +45,13 @@ public sealed record AboveMarket(Seniority? Level, string Category, int Roles)
 
         return roles.Select(r => For(r) is { } position ? r with { AboveMarket = position } : r).ToList();
     }
+
+    /// <summary>
+    /// The midpoint of an advertised annual salary with a stated period that's plausible; null for inferred periods, day
+    /// and hourly rates, implausible figures and estimates. Both the role and its group must have one.
+    /// </summary>
+    private static decimal? AdvertisedAnnualMidpoint(RoleView r) =>
+        SalaryFigure.Of(r) is { Basis: PayBasis.Advertised, Period: PayPeriod.Year } ? Insights.RoleMidpoint(r) : null;
 
     /// <summary>Above the upper quarter (the 75th percentile, unrounded) of the sorted midpoints.</summary>
     private static bool Above(decimal midpoint, IReadOnlyList<decimal> sorted) => midpoint > Pay.Percentile(sorted, 0.75);

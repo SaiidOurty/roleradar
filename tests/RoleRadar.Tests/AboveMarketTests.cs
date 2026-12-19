@@ -90,6 +90,17 @@ public class AboveMarketTests
     }
 
     [Fact]
+    public void The_group_holds_only_advertised_stated_period_salaries()
+    {
+        var inferred = Enumerable.Range(0, 10).Select(i => Paid(50_000 + i * 1_000, period: null));                   // period read by size
+        var estimated = Enumerable.Range(0, 10).Select(_ => Role(Listing(min: null, max: null)) with { EstimatedSalary = new SalaryEstimate(40_000, 45_000, 50_000, 12) });
+
+        Assert.Null(PositionOf(Paid(70_000), inferred));
+        Assert.Null(PositionOf(Paid(70_000), estimated));
+        Assert.Equal(10, PositionOf(Paid(70_000), TenSeniors().Concat(inferred))!.Roles);   // only the ten stated ones count
+    }
+
+    [Fact]
     public void Only_live_roles_make_up_the_group()
     {
         var stale = Enumerable.Range(0, 10).Select(i => Paid(50_000 + i * 1_000, lastSeenDaysAgo: 30));
