@@ -63,7 +63,8 @@ Before writing any of these, use the one that exists:
 | Money, money differences, "3 days ago", "2 h 10 min", percentages | `UiFormat.Money`, `MoneyDiff`, `Ago`, `Elapsed`, `Percent` |
 | What an advert's pay is per: the board's stated period, else inferred by size (over £2,000 a year, up to £150 an hour, a day between) | `Pay.Of` → `StatedPay` (`PeriodStated`); the only rule, used by annual ranges, the estimator, Insights, visa and contract checks and clustering |
 | A role's pay: the range in its main period, whether that period is stated, whether its adverts mix periods | `RoleCluster.Pay` (`Pay.OfRole` → `RolePay`), `DisclosedSalary` |
-| A role's pay and its period ("£400–£450/day"); the period shown only when stated, never guessed | `RoleCluster.SalaryPeriod`, shown by `UiFormat.Salary` |
+| A role's stated period, only when every advert in its main period states it | `RoleCluster.SalaryPeriod` |
+| The pay figure shown for a role, with its period and basis: advertised, inferred (period read by size) or estimated; the same on cards, the role page, the map, the feed and the API (`basis`, `period`) | `SalaryFigure.Of` (`PayBasis`), shown by `UiFormat.SalaryWithBasis`, `RssFeed`, `SalaryBand.From` |
 | The fewest roles a pay statistic may use (every bucket, category and month median, the daily median, estimates, skill premiums and their per-level comparison, ONS comparisons); below it a figure is null and shown "Not enough data (n roles)" | `Pay.MinimumSample` (10), `Pay.Quartiles`, `UiFormat.NotEnoughData` |
 | A stated figure implausible for its period (a year under £5,000, a day over £3,000, an hour over £500): shown as stated, left out of statistics and counted in "Pay data:" | `Pay.IsPlausible`, `StatedPay.Plausible`, `RolePay.Plausible` / `AnnualMidpoint` |
 | A salary estimate: similar roles, one figure per role | `SalaryEstimator` (pool from `RoleCluster`s) |

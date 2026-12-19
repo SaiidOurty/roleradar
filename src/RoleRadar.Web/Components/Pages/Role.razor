@@ -84,10 +84,16 @@ else
 
             <section class="card">
                 <h2>Salary</h2>
-                @if (c.DisclosedSalary is not null)
+                @if (SalaryFigure.Of(_role) is { Basis: not PayBasis.Estimated } paid)
                 {
-                    <p class="big">@UiFormat.Salary(_role)</p>
-                    <p class="muted">Stated in at least one advert for this role.</p>
+                    <p class="big">@UiFormat.SalaryWithBasis(_role)</p>
+                    <p class="muted">
+                        Stated in at least one advert for this role.
+                        @if (paid.Basis == PayBasis.Inferred)
+                        {
+                            <text>The adverts don't say what it's per, so “@SalaryFigure.Per(paid.Period)” is inferred from the size of the figures.</text>
+                        }
+                    </p>
                 }
                 else if (_role.EstimatedSalary is { } e)
                 {

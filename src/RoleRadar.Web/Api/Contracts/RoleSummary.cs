@@ -2,8 +2,17 @@ using RoleRadar.Core;
 
 namespace RoleRadar.Web.Api.Contracts;
 
-/// <summary>Salary shown for a role: the advertised range, or an estimate from similar roles.</summary>
-public sealed record SalaryBand(decimal Min, decimal Max, bool Estimated);
+/// <summary>
+/// Salary shown for a role (<see cref="SalaryFigure"/>): the advertised range, or an estimate from similar roles.
+/// <paramref name="Basis"/> is "advertised", "inferred" (the advert doesn't say what it's per) or "estimated";
+/// <paramref name="Period"/> is "year", "day" or "hour". <paramref name="Estimated"/> stays for existing clients.
+/// </summary>
+public sealed record SalaryBand(decimal Min, decimal Max, bool Estimated, string Basis, string Period)
+{
+    public static SalaryBand? From(RoleView role) => SalaryFigure.Of(role) is { } f
+        ? new(f.Min, f.Max, f.Basis == PayBasis.Estimated, f.BasisName, f.PeriodName)
+        : null;
+}
 
 /// <summary>One de-duplicated role as returned by the public API and feeds.</summary>
 /// <param name="ManyPlaces">One advertiser lists the role in 10 or more places, so it has no distance and is left out of
@@ -42,11 +51,8 @@ public sealed record RoleSummary(
     public static RoleSummary From(RoleView r, DistanceDto? distance = null)
     {
         var c = r.Cluster;
-        var salary = c.DisclosedSalary is { } d ? new SalaryBand(d.Min, d.Max, false)
-            : r.EstimatedSalary is { } e ? new SalaryBand(e.P25, e.P75, true)
-            : null;
         return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
-            c.Posters, c.AgencyPosterCount, c.RepostCount, salary, c.FirstAdvertisedAt, c.LastSeenAt,
+            c.Posters, c.AgencyPosterCount, c.RepostCount, SalaryBand.From(r), c.FirstAdvertisedAt, c.LastSeenAt,
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor,
             r.Visa?.Wording.ToString(), r.Visa?.Pay.ToString(), c.Applications?.Total,
             c.Arrangement.Mode.ToString(), c.Arrangement.OfficeDays, c.Arrangement.Contract, c.Arrangement.Ir35.ToString(),

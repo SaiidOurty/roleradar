@@ -46,6 +46,14 @@
         </table>
     </div>
     <pre><code>@RolesExample</code></pre>
+    <p>
+        <code>salary</code> is null when no advert states pay and too few similar roles do to estimate it. Its
+        <code>basis</code> says where the figure comes from: <code>advertised</code> (the adverts state it and what it's per),
+        <code>inferred</code> (they state it but not what it's per, so <code>period</code> is read from its size: over £2,000 a year,
+        up to £150 an hour, a day rate between) or <code>estimated</code> (the middle half of similar roles that state an annual salary).
+        <code>period</code> is <code>year</code>, <code>day</code> or <code>hour</code>. <code>estimated</code> is kept for existing clients:
+        it's true exactly when <code>basis</code> is <code>estimated</code>.
+    </p>
     <p><a href="/api/roles?minScore=70" data-enhance-nav="false">Try it: roles scoring 70 or more</a></p>
 </section>
 
@@ -81,7 +89,7 @@
           "stack": ["Azure", "SQL Server", "React"], "categoryReason": "Title", "location": "Leeds", "locations": ["Leeds"],
           "seniority": "Unknown", "adverts": 3, "posters": ["Agency A", "Agency B", "Employer C"],
           "agencies": 2, "reposts": 0,
-          "salary": { "min": 45000, "max": 55000, "estimated": false },
+          "salary": { "min": 45000, "max": 55000, "estimated": false, "basis": "advertised", "period": "year" },
           "firstSeen": "2026-12-04T09:00:00+00:00", "lastSeen": "2026-12-10T09:00:00+00:00",
           "score": 80, "verdict": "LikelyReal", "flags": ["direct-employer", "multi-agency"],
           "visaSponsor": true, "workMode": "Hybrid", "officeDays": 2, "contract": false, "ir35": "Unknown"
