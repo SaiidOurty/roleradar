@@ -1,0 +1,15 @@
+{
+  // Role Radar in a Linux container: the .NET 11 SDK plus PostgreSQL 17, from docker-compose.test.yml.
+  // Run the whole suite inside it with: bash .devcontainer/test.sh
+  "name": "Role Radar",
+  "dockerComposeFile": ["../docker-compose.test.yml"],
+  "service": "dev",
+  "runServices": ["dev", "postgres"],
+  "workspaceFolder": "/workspaces/roleradar",
+  "shutdownAction": "stopCompose",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-dotnettools.csdevkit"]
+    }
+  }
+}

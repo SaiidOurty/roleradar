@@ -1,0 +1,51 @@
+# The whole test suite in Linux containers, as CI runs it, with PostgreSQL 17 (the version production runs).
+# Smart App Control only checks Windows programs, so nothing in here can be blocked by it.
+#
+#   docker compose -f docker-compose.test.yml run --rm tests    # both CI passes; exit code 0 when everything passed
+#   docker compose -f docker-compose.test.yml down              # stop PostgreSQL afterwards (its data is thrown away)
+#
+# The dev container (.devcontainer/devcontainer.json) uses the "dev" service from this file.
+name: roleradar-test
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: roleradar-test   # a throwaway local server, never reachable from outside Docker
+    tmpfs:
+      - /var/lib/postgresql/data          # each test creates and drops its own database; nothing is kept
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # One run of the suite: copies the checkout (read-only, without bin/obj) and runs .devcontainer/test.sh.
+  tests:
+    image: mcr.microsoft.com/dotnet/sdk:11.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ROLERADAR_TEST_POSTGRES: Host=postgres;Port=5432;Username=postgres;Password=roleradar-test
+    volumes:
+      - .:/repo:ro
+      - nuget:/root/.nuget/packages
+    command: ["bash", "/repo/.devcontainer/test.sh", "/repo"]
+
+  # The dev container: the SDK with the checkout mounted, kept running for an editor to attach to.
+  dev:
+    image: mcr.microsoft.com/dotnet/sdk:11.0
+    profiles: ["dev"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ROLERADAR_TEST_POSTGRES: Host=postgres;Port=5432;Username=postgres;Password=roleradar-test
+    volumes:
+      - .:/workspaces/roleradar:cached
+      - nuget:/root/.nuget/packages
+    command: ["sleep", "infinity"]
+
+volumes:
+  nuget: {}
