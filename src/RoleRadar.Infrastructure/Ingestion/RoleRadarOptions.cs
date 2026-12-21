@@ -24,6 +24,12 @@ public sealed class RoleRadarOptions
     public string? PublicUrl { get; set; }
 
     /// <summary>
+    /// Old addresses of the site, comma-separated (e.g. the sslip address before roleradar.uk). Requests for them are
+    /// redirected permanently to <see cref="PublicUrl"/> with the same path and query (#122). Empty: no redirect.
+    /// </summary>
+    public string? RedirectHosts { get; set; }
+
+    /// <summary>
     /// How many calls to postcodes.io visitors' place lookups may make per minute, across the app. Answers found
     /// locally don't count. Past it, a lookup says "busy, try again" and roles are shown without distances.
     /// </summary>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure;
 using RoleRadar.Infrastructure.Ingestion;
@@ -62,6 +63,12 @@ var app = builder.Build();
 await app.Services.InitialiseRoleRadarAsync();
 
 app.UseForwardedHeaders();
+// Old addresses of the site go to the public one, before anything else runs (#122).
+var siteOptions = app.Services.GetRequiredService<IOptions<RoleRadarOptions>>().Value;
+var legacyHosts = new LegacyHostRedirect(
+    Uri.TryCreate(siteOptions.PublicUrl, UriKind.Absolute, out var publicUrl) ? publicUrl : null,
+    LegacyHostRedirect.Hosts(siteOptions.RedirectHosts));
+app.Use(legacyHosts.InvokeAsync);
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {
