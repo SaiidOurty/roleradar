@@ -19,6 +19,9 @@ services:
       RoleRadar__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
       # Coolify sets SERVICE_URL_WEB to the public address; RSS links use it rather than the request Host header.
       RoleRadar__PublicUrl: ${SERVICE_URL_WEB:-}
+      # Old addresses, sent permanently to the public one with the same path and query (#122). Coolify keeps the
+      # sslip domain on the web service so it still has a certificate to serve the redirect over https.
+      RoleRadar__RedirectHosts: roleradar.75.119.130.52.sslip.io
       # The roles map's basemap (#88), uploaded to the server per docs/map-tiles.md; never in the image. Without the
       # file the site works as before, minus the Map option.
       RoleRadar__MapFile: /data/map/uk.pmtiles
