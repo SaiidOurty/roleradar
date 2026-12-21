@@ -2,7 +2,7 @@
 
 **One real role, not six adverts.** Role Radar tracks UK tech job adverts over time. It folds the copies that several agencies post into the one job behind them, scores how real each role looks, and shows what it pays.
 
-**Live:** https://roleradar.75.119.130.52.sslip.io · Adverts come from the Reed API, refreshed every few hours, across 17 categories from .NET and Java to data, AI and cyber security.
+**Live:** https://roleradar.uk · Adverts come from the Reed API, refreshed every few hours, across 17 categories from .NET and Java to data, AI and cyber security.
 
 ![.NET roles within 25 miles of Manchester, nearest first, each with its score](docs/roles-near.png)
 
