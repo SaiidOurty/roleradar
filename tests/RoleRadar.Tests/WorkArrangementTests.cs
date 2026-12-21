@@ -81,6 +81,58 @@ public class WorkArrangementTests
     public void A_day_rate_means_a_contract() =>
         Assert.True(Read("Join our platform team.", min: 450, max: 550).Contract);
 
+    private static WorkArrangement ReadTyped(string? boardType, string description = "Build our APIs.", decimal? min = 50_000,
+        decimal? max = 60_000, string? period = null)
+    {
+        var advert = Listing(description: description, min: min, max: max);
+        advert.ContractType = boardType;
+        advert.SalaryType = period;
+        return WorkArrangements.Read(advert);
+    }
+
+    [Theory]   // #114: Reed's own job type decides first
+    [InlineData("contract", "Build our APIs.", true)]
+    [InlineData("permanent", "Initial 6 month contract, then permanent.", false)]
+    [InlineData("permanent", "Contract role, apply now.", false)]
+    [InlineData("temporary", "Contract role, apply now.", false)]
+    [InlineData("temp", "Build our APIs.", false)]
+    public void The_boards_job_type_decides_before_the_text(string type, string text, bool contract) =>
+        Assert.Equal(contract, ReadTyped(type, text).Contract);
+
+    [Fact]
+    public void Hourly_pay_alone_is_not_a_contract() =>
+        Assert.False(ReadTyped(null, min: 25, max: 30, period: "per hour").Contract);
+
+    [Fact]
+    public void Without_a_board_type_a_day_rate_or_contract_wording_still_means_a_contract()
+    {
+        Assert.True(ReadTyped(null, min: 450, max: 550, period: "per day").Contract);
+        Assert.True(ReadTyped(null, "Contract role, apply now.").Contract);
+        Assert.True(ReadTyped(null, "Hourly contract, 6 months.", min: 40, max: 50, period: "per hour").Contract);
+    }
+
+    [Theory]
+    [InlineData("permanent")]
+    [InlineData("temporary")]
+    public void A_stated_ir35_status_means_a_contract_whatever_the_type_says(string type) =>
+        Assert.True(ReadTyped(type, "Contract outside IR35.").Contract);
+
+    [Theory]
+    [InlineData("contract", "Build our APIs.", null, ContractEvidence.BoardContract)]
+    [InlineData("permanent", "Contract role.", null, ContractEvidence.BoardNotContract)]
+    [InlineData(null, "Contract role.", null, ContractEvidence.Text)]
+    [InlineData(null, "Build our APIs.", "per day", ContractEvidence.DayRate)]
+    [InlineData("permanent", "Inside IR35.", null, ContractEvidence.Ir35)]
+    [InlineData(null, "Build our APIs.", "per hour", ContractEvidence.None)]
+    public void Each_advert_says_where_its_contract_status_came_from(string? type, string text, string? period, ContractEvidence expected)
+    {
+        var advert = Listing(description: text, min: period is null ? 50_000 : 450, max: period is null ? 60_000 : 500);
+        advert.ContractType = type;
+        advert.SalaryType = period;
+
+        Assert.Equal(expected, WorkArrangements.Evidence(advert));
+    }
+
     [Fact]
     public void A_permanent_contract_of_employment_is_not_a_contract_role() =>
         Assert.False(Read("Permanent role with a generous contract of employment and pension.").Contract);

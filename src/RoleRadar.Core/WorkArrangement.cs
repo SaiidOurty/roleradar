@@ -6,11 +6,28 @@ public enum WorkMode { Unknown, Remote, Hybrid, Office }
 
 public enum Ir35 { Unknown, Outside, Inside }
 
+/// <summary>What decided whether an advert is a contract (#114), in the order the rules are tried.</summary>
+public enum ContractEvidence
+{
+    /// <summary>Nothing says contract: no IR35 status, no board type, no contract wording, no day rate.</summary>
+    None,
+    /// <summary>The advert states an IR35 status: only contractors have one, whatever the board type says.</summary>
+    Ir35,
+    /// <summary>The board's job type is contract.</summary>
+    BoardContract,
+    /// <summary>The board's job type is permanent or temporary: not a contract, whatever the text says.</summary>
+    BoardNotContract,
+    /// <summary>No board type; the text says contract or freelance, and not permanent.</summary>
+    Text,
+    /// <summary>No board type or wording; the pay is a day rate. Hourly pay alone isn't evidence: PAYE and temporary roles pay by the hour.</summary>
+    DayRate,
+}
+
 /// <summary>
 /// Where and on what terms a role is worked, as its adverts state it.
 /// </summary>
 /// <param name="OfficeDays">Days a week in the office for a hybrid role, when the adverts say.</param>
-/// <param name="Contract">Advertised as a contract or freelance role, or paid by the day.</param>
+/// <param name="Contract">A contract or freelance role (<see cref="WorkArrangements.Evidence"/>).</param>
 /// <param name="Ir35">The contract's IR35 status, when stated: outside means the contractor is taxed as a business.</param>
 public sealed record WorkArrangement(WorkMode Mode, int? OfficeDays, bool Contract, Ir35 Ir35)
 {
@@ -55,11 +72,32 @@ public static partial class WorkArrangements
 
         var ir35 = Ir35Undecided().IsMatch(text) ? Ir35.Unknown
             : OutsideIr35().IsMatch(text) ? Ir35.Outside : InsideIr35().IsMatch(text) ? Ir35.Inside : Ir35.Unknown;
-        var contract = OutsideIr35().IsMatch(text) || InsideIr35().IsMatch(text) || Contract().IsMatch(text) && !Permanent().IsMatch(text)
-                       || Pay.Of(listing) is { Period: PayPeriod.Day or PayPeriod.Hour };
+        var contract = Evidence(listing, text) is not (ContractEvidence.None or ContractEvidence.BoardNotContract);
 
         return new(mode, mode == WorkMode.Hybrid ? days : null, contract, ir35);
     }
+
+    /// <summary>
+    /// What makes an advert a contract or not (#114): a stated IR35 status; else the board's own job type (Reed's
+    /// "contract", "permanent", "temporary"); else contract wording that doesn't also say permanent; else a day rate.
+    /// </summary>
+    public static ContractEvidence Evidence(JobListing listing) =>
+        Evidence(listing, $"{listing.Title} . {listing.Location} . {listing.Description}".ToLowerInvariant());
+
+    private static ContractEvidence Evidence(JobListing listing, string text) =>
+        OutsideIr35().IsMatch(text) || InsideIr35().IsMatch(text) ? ContractEvidence.Ir35
+        : BoardSaysContract(listing.ContractType) is { } board ? (board ? ContractEvidence.BoardContract : ContractEvidence.BoardNotContract)
+        : Contract().IsMatch(text) && !Permanent().IsMatch(text) ? ContractEvidence.Text
+        : Pay.Of(listing) is { Period: PayPeriod.Day } ? ContractEvidence.DayRate
+        : ContractEvidence.None;
+
+    /// <summary>The board's job type as contract (true), permanent or temporary (false), or unknown (null).</summary>
+    private static bool? BoardSaysContract(string? type) => type?.Trim().ToLowerInvariant() switch
+    {
+        "contract" => true,
+        "permanent" or "temporary" or "temp" => false,
+        _ => null,
+    };
 
     /// <summary>
     /// One answer for a role from all its adverts: the mode most of them state, ties going to the more flexible

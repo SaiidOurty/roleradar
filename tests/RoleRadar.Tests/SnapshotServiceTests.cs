@@ -111,6 +111,43 @@ public sealed class SnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_rebuild_logs_where_the_adverts_contract_status_came_from()   // #114
+    {
+        using (var scope = _services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
+            JobListing Advert(string id, string? type, string text, string? period = null, decimal pay = 50_000)
+            {
+                var l = Listing(externalId: id, title: $"Engineer {id}", description: text, min: pay, max: pay);
+                l.ContractType = type;
+                l.SalaryType = period;
+                l.FirstSeenAt = l.LastSeenAt = _clock.Now;
+                return l;
+            }
+            db.Listings.AddRange(
+                Advert("A", "contract", "Build APIs."),
+                Advert("B", "permanent", "Contract role."),
+                Advert("C", null, "Contract role."),
+                Advert("D", null, "Build APIs.", "per day", 500),
+                Advert("E", null, "Inside IR35."),
+                Advert("F", null, "Build APIs.", "per hour", 30));
+            await db.SaveChangesAsync();
+        }
+        var logs = new LogRecorder();
+        var snapshots = new MarketSnapshotService(_services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new RoleRadarOptions()), _clock, logs.For<MarketSnapshotService>());
+
+        await snapshots.RefreshAsync();
+
+        var line = Assert.Single(logs.Starting("Contract terms:"));
+        Assert.Equal(2, line["FromReed"]);       // A contract, B permanent
+        Assert.Equal(1, line["NotContract"]);    // B
+        Assert.Equal(1, line["FromText"]);
+        Assert.Equal(1, line["FromDayRate"]);
+        Assert.Equal(1, line["FromIr35"]);
+    }
+
+    [Fact]
     public async Task The_snapshot_carries_the_located_places_and_the_rebuild_logs_how_many_roles_have_one()
     {
         await AddListingAsync("A", "Cambridge", "Senior .NET Developer");

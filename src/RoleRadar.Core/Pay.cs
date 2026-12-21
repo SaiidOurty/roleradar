@@ -23,8 +23,9 @@ public static class Pay
 
     /// <summary>
     /// Bounds outside which a stated figure is implausible for its period (#35): left out of statistics, shown as stated.
+    /// The hourly bound is £200 (#114): above it, "per hour" is almost always a day rate stated as hourly.
     /// </summary>
-    public const decimal LowestPlausibleSalary = 5_000m, HighestPlausibleDayRate = 3_000m, HighestPlausibleHourlyRate = 500m;
+    public const decimal LowestPlausibleSalary = 5_000m, HighestPlausibleDayRate = 3_000m, HighestPlausibleHourlyRate = 200m;
 
     /// <summary>Whether a midpoint is plausible for its period (see <see cref="LowestPlausibleSalary"/>).</summary>
     public static bool IsPlausible(PayPeriod period, decimal midpoint) => period switch

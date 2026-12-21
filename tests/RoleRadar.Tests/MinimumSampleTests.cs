@@ -104,8 +104,8 @@ public class MinimumSampleTests
     [InlineData(5_000, "per annum", true)]
     [InlineData(3_000, "per day", true)]
     [InlineData(3_001, "per day", false)]
-    [InlineData(500, "per hour", true)]
-    [InlineData(501, "per hour", false)]
+    [InlineData(200, "per hour", true)]
+    [InlineData(201, "per hour", false)]   // #114: "£350–£500 per hour" is a day rate stated as hourly
     [InlineData(2_500, null, false)]     // inferred annual, but under £5,000
     public void A_figure_is_plausible_only_within_its_periods_bounds(int pay, string? period, bool plausible)
     {
