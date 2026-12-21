@@ -16,6 +16,7 @@ public sealed class MarketHistoryService(
     IEnumerable<IJobSource> sources,
     IOptions<RoleRadarOptions> options,
     TimeProvider clock,
+    OverseasAdverts overseas,
     ILogger<MarketHistoryService> log)
 {
     /// <summary>Measures today, replacing an earlier measurement from today, and fills any missing past days.</summary>
@@ -23,7 +24,7 @@ public sealed class MarketHistoryService(
     {
         var now = clock.GetUtcNow();
         var today = DateOnly.FromDateTime(now.UtcDateTime);
-        var listings = await ListingsForHistoryAsync(now, ct);
+        var listings = overseas.Split(await ListingsForHistoryAsync(now, ct)).Uk;   // history leaves adverts abroad out too (#83)
         // A day with any row at all counts as recorded, whatever its categories.
         var recorded = (await db.MarketDays.Select(d => d.Day).Distinct().ToListAsync(ct)).ToHashSet();
 

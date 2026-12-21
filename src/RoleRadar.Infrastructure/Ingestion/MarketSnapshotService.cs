@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using RoleRadar.Core;
 using RoleRadar.Infrastructure.Data;
+using RoleRadar.Infrastructure.Places;
 using RoleRadar.Infrastructure.Sources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,8 +27,12 @@ public sealed class MarketSnapshotService(
     IOptions<RoleRadarOptions> options,
     TimeProvider clock,
     ILogger<MarketSnapshotService> log,
-    IHostApplicationLifetime? lifetime = null)
+    IHostApplicationLifetime? lifetime = null,
+    OverseasAdverts? overseas = null)
 {
+    /// <summary>Which adverts are for jobs abroad (#83); the shipped reviewed list unless another is given.</summary>
+    private readonly OverseasAdverts _overseas = overseas ?? OverseasPlacesData.Load();
+
     public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(30);
 
     /// <summary>After a failed rebuild, how long requests wait before starting another one.</summary>
@@ -142,7 +147,10 @@ public sealed class MarketSnapshotService(
         var sponsors = await db.VisaSponsors.AsNoTracking().ToDictionaryAsync(s => s.Key, ct);
         var places = await db.PlaceLocations.AsNoTracking().Where(p => p.Latitude != null && p.Longitude != null)
             .ToDictionaryAsync(p => p.Key, p => new GeoPoint(p.Latitude!.Value, p.Longitude!.Value), ct);
-        var snapshot = MarketAnalyzer.Analyze(listings, now, companies: companies.Count == 0 ? null : companies,
+        // Adverts for jobs abroad stay stored but are left out of everything analysed (#83).
+        var split = _overseas.Split(listings);
+        log.LogInformation("Overseas: {Overseas} adverts left out", split.Overseas.Count);
+        var snapshot = MarketAnalyzer.Analyze(split.Uk, now, companies: companies.Count == 0 ? null : companies,
             sponsors: sponsors.Count == 0 ? null : sponsors, places: places) with
         {
             LiveSince = now.AddDays(-options.Value.LiveWindowDays),

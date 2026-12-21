@@ -1,0 +1,25 @@
+# Reviewed places outside the UK that adverts name, checked by hand on 2026-12-19 for issue #83 (from the 17 December list).
+# One row per name as a location part writes it (PlaceLocator.Key form when compared). Adverts placed there are left
+# out of the analysis (OverseasAdverts). Country names ("Switzerland", "USA") need no row: the rule knows them.
+# also_uk: true when OS Open Names (via postcodes.io) has a UK place of the same name; such a name means abroad only when
+# the advert's title or the same advertiser's adverts for the same job say so.
+# evidence: the live roles naming it on 2026-12-19 (role ids from /api/roles) and the UK check.
+# This file is versioned on its own: editing it never re-checks the adverts' place names.
+name,country,also_uk,evidence
+Sydney,Australia,false,"Gedu ""Cyber Security Specialist"" (reed-57609177, 20 adverts across Sydney suburbs). OS has a Sydney suburb in Cheshire East, but no tech advert names it"
+Burwood,Australia,true,"Gedu Sydney suburbs role (reed-57609177). OS: Burwood, hamlet in Shropshire"
+Rookwood,Australia,false,"Gedu Sydney suburbs role (reed-57609177). OS: no UK place"
+Belfield,Australia,true,"Gedu Sydney suburbs role (reed-57609177). OS: Belfield, suburb of Rochdale"
+Rhode,Australia,true,"Gedu Sydney suburbs role (reed-57609177). OS: Rhode, hamlet in Somerset"
+Liberty Hill,Australia,true,"Gedu Sydney suburbs role (reed-57609177). OS: Liberty Hill, suburb of Sheffield"
+Black Point,Australia,false,"Gedu Sydney suburbs role (reed-57609177). OS: no UK place"
+Newington,Australia,true,"Gedu Sydney suburbs role (reed-57609177). OS: 8 UK places (Kent, Nottinghamshire, Shropshire, ...)"
+Wentworth,Australia,true,"Gedu Sydney suburbs role (reed-57609177). OS: villages in Rotherham, Surrey and Cambridgeshire"
+Dublin,Ireland,false,"5 live roles (reed-57657345, reed-57591360, reed-57628023, reed-57571320, reed-57533469; Adecco, Akkodis, Mason Frank, Robert Walters). OS has a hamlet in Suffolk, but no tech advert names it"
+Galway,Ireland,false,"reed-57566991 ""Senior Front end Developer Contract Galway"". OS: no UK place"
+County Galway,Ireland,false,"reed-57601857, reed-57623147 (Adecco, Hays, Randstad). OS: no UK place"
+Zurich,Switzerland,false,"reed-57687724 and the ""- Zurich"" titles (reed-57613418, reed-57654125, reed-57654120). OS: no UK place"
+Neuchatel,Switzerland,false,"Where Reed places Noir's Zurich roles (reed-57613418, reed-57654125, reed-57654120). OS: no UK place"
+Thessaloniki,Greece,false,"reed-57567191 ""Software Developer - Thessaloniki, Greece"" (DMS). OS: no UK place"
+Arnhem,Netherlands,false,"reed-57615251 ""Test Engineer - EMC & Radio Testing - Netherlands"" (Harbourne). OS: no UK place"
+District of Columbia,USA,false,"reed-57563548 ""Senior Embedded Software Engineer"" (Owen Daniels). OS: no UK place"
