@@ -156,3 +156,62 @@ Every edit to `Places/Data/place-corrections.csv`, comments included, changes th
 1. Let towns build up. Each poll's "Places:" log line names the towns sharing their name that still need review ("towns sharing their name to review: …"), for example Woodbridge and Taunton.
 2. Every few weeks, check each listed town: read a few of its adverts to see which place they mean.
 3. Add every correction row from that check (confirming the town, or giving the right place, each with its reason and evidence) in **one** pull request, so place names are re-checked once.
+
+## Running the app locally
+
+With no API keys, the app runs on a clearly labelled synthetic dataset that uses fictional companies.
+
+```bash
+dotnet run --project src/RoleRadar.Web        # http://localhost:5167, SQLite, demo data
+dotnet test
+```
+
+The local SQLite file (`src/RoleRadar.Web/roleradar.db`) is created once and never gets tables added later, because only PostgreSQL uses migrations. After pulling a change that adds a table (for example F1.1's `place_locations`), delete that file and let the app recreate it. It only holds local data. If you skip this, the analysis fails with a "no such table" error.
+
+With PostgreSQL and live data:
+
+```bash
+cp .env.example .env    # add a Reed key, optionally Companies House and Anthropic keys
+docker compose up --build   # http://localhost:8080
+```
+
+| Setting | Env var | Notes |
+|---|---|---|
+| Reed key | `Reed__ApiKey` | Free at reed.co.uk/developers |
+| Adzuna keys | `Adzuna__AppId`, `Adzuna__AppKey` | Optional; the client exists but production doesn't use it |
+| Companies House key | `CompaniesHouse__ApiKey` | Optional, free at developer.company-information.service.gov.uk; turns on advertiser checks |
+| Claude key | `Claude__ApiKey` | Optional, powers "What is this job really?" |
+| Database | `ConnectionStrings__RoleRadar` | `Host=...` uses PostgreSQL, anything else uses SQLite |
+
+The visa sponsor register needs no key: it is read from GOV.UK whenever live data is being fetched.
+
+## Deploying (Coolify)
+
+Create a **Docker Compose** resource from this repo, using `docker-compose.coolify.yml`. Coolify builds the `web` service, generates `SERVICE_PASSWORD_POSTGRES` for the database, and routes your domain to port 8080. Set the API keys as environment variables.
+
+- Production deploys by hand from `main` once CI is green, and takes a database backup first.
+- The roles map's basemap file is not in the image; how it is served and replaced is in [docs/map-tiles.md](docs/map-tiles.md).
+
+### Health endpoints
+
+| Endpoint | Answers | Use it for |
+|---|---|---|
+| `/health` | Is the process alive? Always 200 `Healthy` while it runs: it checks nothing outside the app | Docker's HEALTHCHECK, which Coolify and Traefik rely on. Never make it stricter: Traefik stops routing to an unhealthy container, so a job board outage would take the whole site offline |
+| `/health/details` | Is the database reachable, and is new data arriving? JSON with each check's status and reason | An uptime monitor (e.g. UptimeRobot) and people |
+
+`/health/details` returns **200** for Healthy and Degraded and **503** for Unhealthy.
+- **Unhealthy:** any of these:
+  - the database can't be reached;
+  - no fetch has brought in data for 2 × `RoleRadar__IngestEveryHours` + 1 hour (13 hours by default);
+  - a check failed or didn't answer within 5 seconds. This holds even when the database hangs. A request never waits longer. A read stuck on a hung database is shared by the requests that follow, not repeated, and ends when the database driver gives up (about a minute).
+- **Degraded:** data is still fresh, but the latest fetch was Partial or Failed. Also Degraded: a new site whose first fetch failed, within its first 13 hours.
+- **Healthy:** fresh data from a complete fetch. Also Healthy:
+  - with no job board configured (demo data);
+  - while the first fetch after starting is still due.
+
+A monitor that alerts on the status code therefore **won't alert on Degraded**; those fetches show in the JSON and on `/status`.
+
+Known design decisions, to revisit if they cause trouble:
+- **Partial fetches never alert.** A fetch where at least one search worked counts as new data. A run of partial fetches stays Degraded (200) however long it lasts.
+- **A fetch that found no adverts still counts as fresh data.** Freshness means the fetch worked, not that adverts arrived.
+- **More log lines during problems.** ASP.NET logs every Unhealthy result as an error (`fail:`), and EF logs connection errors too. A monitor polling every 5 minutes therefore adds several `fail:` lines an hour during an outage, and Degraded results are logged as warnings.
