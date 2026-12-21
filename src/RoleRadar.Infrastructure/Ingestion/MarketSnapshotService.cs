@@ -171,9 +171,10 @@ public sealed class MarketSnapshotService(
     {
         var counts = listings.GroupBy(WorkArrangements.Evidence).ToDictionary(g => g.Key, g => g.Count());
         int Count(ContractEvidence e) => counts.GetValueOrDefault(e);
-        log.LogInformation("Contract terms: {FromReed} adverts from Reed's type ({NotContract} permanent or temporary), {FromText} from the text, {FromDayRate} from a day rate, {FromIr35} from an IR35 status",
+        log.LogInformation("Contract terms: {FromIr35} adverts from an IR35 status, {FromDayRate} from a day rate, {FromTitleContract} from a title saying contract, {FromTitlePermanent} from a title saying permanent, {FromReed} from Reed's type ({NotContract} permanent or temporary), {FromText} from the text",
+            Count(ContractEvidence.Ir35), Count(ContractEvidence.DayRate), Count(ContractEvidence.TitleContract), Count(ContractEvidence.TitlePermanent),
             Count(ContractEvidence.BoardContract) + Count(ContractEvidence.BoardNotContract), Count(ContractEvidence.BoardNotContract),
-            Count(ContractEvidence.Text), Count(ContractEvidence.DayRate), Count(ContractEvidence.Ir35));
+            Count(ContractEvidence.Text));
     }
 
     private void LogPayQuality(PayQuality q) =>

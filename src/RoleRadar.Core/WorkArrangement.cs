@@ -6,21 +6,29 @@ public enum WorkMode { Unknown, Remote, Hybrid, Office }
 
 public enum Ir35 { Unknown, Outside, Inside }
 
-/// <summary>What decided whether an advert is a contract (#114), in the order the rules are tried.</summary>
+/// <summary>
+/// What decided whether an advert is a contract (#114, #116). The rules are tried strongest first: an IR35 status, a
+/// day rate, the title, the board's job type, the advert text. Hourly pay counts for nothing: PAYE and temporary roles
+/// pay by the hour.
+/// </summary>
 public enum ContractEvidence
 {
-    /// <summary>Nothing says contract: no IR35 status, no board type, no contract wording, no day rate.</summary>
+    /// <summary>Nothing says contract.</summary>
     None,
-    /// <summary>The advert states an IR35 status: only contractors have one, whatever the board type says.</summary>
+    /// <summary>The advert states an IR35 status: only contractors have one.</summary>
     Ir35,
+    /// <summary>The pay is a day rate.</summary>
+    DayRate,
+    /// <summary>The title names contract as the employment term ("Contract C# Developer", "– Contract", "Contract to Perm").</summary>
+    TitleContract,
+    /// <summary>The title says permanent ("– Permanent", "(Perm)", "Temp to Perm"): not a contract, whatever the board says.</summary>
+    TitlePermanent,
     /// <summary>The board's job type is contract.</summary>
     BoardContract,
-    /// <summary>The board's job type is permanent or temporary: not a contract, whatever the text says.</summary>
+    /// <summary>The board's job type is permanent or temporary.</summary>
     BoardNotContract,
     /// <summary>No board type; the text says contract or freelance, and not permanent.</summary>
     Text,
-    /// <summary>No board type or wording; the pay is a day rate. Hourly pay alone isn't evidence: PAYE and temporary roles pay by the hour.</summary>
-    DayRate,
 }
 
 /// <summary>
@@ -72,24 +80,44 @@ public static partial class WorkArrangements
 
         var ir35 = Ir35Undecided().IsMatch(text) ? Ir35.Unknown
             : OutsideIr35().IsMatch(text) ? Ir35.Outside : InsideIr35().IsMatch(text) ? Ir35.Inside : Ir35.Unknown;
-        var contract = Evidence(listing, text) is not (ContractEvidence.None or ContractEvidence.BoardNotContract);
+        var contract = Evidence(listing, text) is ContractEvidence.Ir35 or ContractEvidence.DayRate or ContractEvidence.TitleContract or ContractEvidence.BoardContract or ContractEvidence.Text;
 
         return new(mode, mode == WorkMode.Hybrid ? days : null, contract, ir35);
     }
 
     /// <summary>
-    /// What makes an advert a contract or not (#114): a stated IR35 status; else the board's own job type (Reed's
-    /// "contract", "permanent", "temporary"); else contract wording that doesn't also say permanent; else a day rate.
+    /// What makes an advert a contract or not (#114, #116), strongest evidence first: a stated IR35 status; a day rate;
+    /// the title naming contract or permanent as the employment term (not both); the board's own job type (Reed's
+    /// "contract", "permanent", "temporary"); contract wording in the text that doesn't also say permanent.
     /// </summary>
     public static ContractEvidence Evidence(JobListing listing) =>
         Evidence(listing, $"{listing.Title} . {listing.Location} . {listing.Description}".ToLowerInvariant());
 
     private static ContractEvidence Evidence(JobListing listing, string text) =>
         OutsideIr35().IsMatch(text) || InsideIr35().IsMatch(text) ? ContractEvidence.Ir35
+        : Pay.Of(listing) is { Period: PayPeriod.Day } ? ContractEvidence.DayRate
+        : TitleSays(listing.Title.ToLowerInvariant()) is { } title ? (title ? ContractEvidence.TitleContract : ContractEvidence.TitlePermanent)
         : BoardSaysContract(listing.ContractType) is { } board ? (board ? ContractEvidence.BoardContract : ContractEvidence.BoardNotContract)
         : Contract().IsMatch(text) && !Permanent().IsMatch(text) ? ContractEvidence.Text
-        : Pay.Of(listing) is { Period: PayPeriod.Day } ? ContractEvidence.DayRate
         : ContractEvidence.None;
+
+    /// <summary>The title says contract (true) or permanent (false); null when it says neither, or both.</summary>
+    private static bool? TitleSays(string title) => (TitleSaysContract(title), TitleSaysPermanent(title)) switch
+    {
+        (true, false) => true,
+        (false, true) => false,
+        _ => null,
+    };
+
+    /// <summary>
+    /// A lower-case title names contract as the employment term ("contract c# developer", "– contract", "(contract)",
+    /// "contract to perm", "contractor", "freelance"), not as part of a job about contracts ("contracts manager",
+    /// "commercial contract manager", "contract administrator").
+    /// </summary>
+    public static bool TitleSaysContract(string title) => TitleContract().IsMatch(title);
+
+    /// <summary>A lower-case title says permanent ("– permanent", "(perm)", "temp to perm"); "contract to perm" is a contract.</summary>
+    public static bool TitleSaysPermanent(string title) => TitlePermanent().IsMatch(ContractToPerm().Replace(title, " "));
 
     /// <summary>The board's job type as contract (true), permanent or temporary (false), or unknown (null).</summary>
     private static bool? BoardSaysContract(string? type) => type?.Trim().ToLowerInvariant() switch
@@ -168,4 +196,15 @@ public static partial class WorkArrangements
 
     [GeneratedRegex(@"\bpermanent\b|\bperm\b")]
     private static partial Regex Permanent();
+
+    // "contract" as the employment term: not "contracts", and not followed by a job about contracts or preceded by
+    // "commercial" (Commercial Contract Manager).
+    [GeneratedRegex(@"(?<!commercial )\bcontract\b(?![ -]?(manager|management|administrator|administration|admin|officer|specialist|analyst|negotiator|executive|co-?ordinator|lawyer|solicitor|paralegal|assistant|controller|director|surveyor|estimator|buyer|accountant)\b)|\bcontractor\b|\bfreelance\b")]
+    private static partial Regex TitleContract();
+
+    [GeneratedRegex(@"\bperm(anent)?\b")]
+    private static partial Regex TitlePermanent();
+
+    [GeneratedRegex(@"\bcontract[ -]to[ -]perm(anent)?\b")]
+    private static partial Regex ContractToPerm();
 }

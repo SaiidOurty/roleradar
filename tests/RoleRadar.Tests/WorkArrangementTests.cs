@@ -99,6 +99,64 @@ public class WorkArrangementTests
     public void The_boards_job_type_decides_before_the_text(string type, string text, bool contract) =>
         Assert.Equal(contract, ReadTyped(type, text).Contract);
 
+    private static WorkArrangement ReadTitled(string title, string? boardType, string text = "Build our APIs.", string? period = null,
+        decimal pay = 50_000)
+    {
+        var advert = Listing(title: title, description: text, min: pay, max: pay);
+        advert.ContractType = boardType;
+        advert.SalaryType = period;
+        return WorkArrangements.Read(advert);
+    }
+
+    [Theory]   // the employment term in the title beats Reed's "permanent" label
+    [InlineData("Contract C# Developer")]
+    [InlineData("Salesforce Developer - London - Contract - Investment Management")]
+    [InlineData("Senior .NET Engineer (Contract)")]
+    [InlineData(".NET Developer - Contract to Perm")]
+    [InlineData("Data Engineer - contract-to-perm")]
+    [InlineData("Python Contractor")]
+    [InlineData("Freelance React Developer")]
+    public void Contract_in_the_title_as_the_employment_term_beats_reeds_permanent_label(string title)
+    {
+        Assert.True(WorkArrangements.TitleSaysContract(title.ToLowerInvariant()));
+        Assert.True(ReadTitled(title, "permanent").Contract);
+    }
+
+    [Theory]   // a job about contracts isn't a contract job
+    [InlineData("Contracts Manager")]
+    [InlineData("Commercial Contract Manager")]
+    [InlineData("Contracts Administrator")]
+    [InlineData("Contract Administrator - Software Licensing")]
+    [InlineData("IT Contract Analyst")]
+    [InlineData("Contract Management Specialist")]
+    [InlineData("Senior Software Engineer")]
+    public void Contract_as_part_of_a_job_name_is_not_the_employment_term(string title)
+    {
+        Assert.False(WorkArrangements.TitleSaysContract(title.ToLowerInvariant()));
+        Assert.False(ReadTitled(title, "permanent").Contract);
+    }
+
+    [Theory]   // and the other way: "Permanent" or "Perm" in the title beats Reed's "contract" label
+    [InlineData("Senior Java Developer - Permanent")]
+    [InlineData("Data Analyst (Perm)")]
+    [InlineData("QA Engineer - Temp to Perm")]
+    public void Permanent_in_the_title_beats_reeds_contract_label(string title)
+    {
+        Assert.True(WorkArrangements.TitleSaysPermanent(title.ToLowerInvariant()));
+        Assert.False(ReadTitled(title, "contract").Contract);
+    }
+
+    [Theory]
+    [InlineData("Software Engineer - Permanent or Contract", "contract", true)]     // both: Reed's type decides
+    [InlineData("Software Engineer - Permanent or Contract", "permanent", false)]
+    [InlineData(".NET Developer - Contract to Perm", "contract", true)]              // contract to perm is a contract
+    public void A_title_saying_both_leaves_it_to_the_next_rule(string title, string type, bool contract) =>
+        Assert.Equal(contract, ReadTitled(title, type).Contract);
+
+    [Fact]
+    public void A_day_rate_beats_reeds_permanent_label_and_a_permanent_title() =>
+        Assert.True(ReadTitled("Cyber Security Lead - Permanent", "permanent", period: "per day", pay: 600).Contract);
+
     [Fact]
     public void Hourly_pay_alone_is_not_a_contract() =>
         Assert.False(ReadTyped(null, min: 25, max: 30, period: "per hour").Contract);
@@ -122,6 +180,7 @@ public class WorkArrangementTests
     [InlineData("permanent", "Contract role.", null, ContractEvidence.BoardNotContract)]
     [InlineData(null, "Contract role.", null, ContractEvidence.Text)]
     [InlineData(null, "Build our APIs.", "per day", ContractEvidence.DayRate)]
+    [InlineData("permanent", "Build our APIs.", "per day", ContractEvidence.DayRate)]
     [InlineData("permanent", "Inside IR35.", null, ContractEvidence.Ir35)]
     [InlineData(null, "Build our APIs.", "per hour", ContractEvidence.None)]
     public void Each_advert_says_where_its_contract_status_came_from(string? type, string text, string? period, ContractEvidence expected)
