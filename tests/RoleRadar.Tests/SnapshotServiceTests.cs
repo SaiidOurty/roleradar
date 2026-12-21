@@ -116,9 +116,9 @@ public sealed class SnapshotServiceTests : IDisposable
         using (var scope = _services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
-            JobListing Advert(string id, string? type, string text, string? period = null, decimal pay = 50_000)
+            JobListing Advert(string id, string? type, string text, string? period = null, decimal pay = 50_000, string? title = null)
             {
-                var l = Listing(externalId: id, title: $"Engineer {id}", description: text, min: pay, max: pay);
+                var l = Listing(externalId: id, title: title ?? $"Engineer {id}", description: text, min: pay, max: pay);
                 l.ContractType = type;
                 l.SalaryType = period;
                 l.FirstSeenAt = l.LastSeenAt = _clock.Now;
@@ -130,7 +130,9 @@ public sealed class SnapshotServiceTests : IDisposable
                 Advert("C", null, "Contract role."),
                 Advert("D", null, "Build APIs.", "per day", 500),
                 Advert("E", null, "Inside IR35."),
-                Advert("F", null, "Build APIs.", "per hour", 30));
+                Advert("F", null, "Build APIs.", "per hour", 30),
+                Advert("G", "permanent", "Build APIs.", title: "Contract Platform Engineer G"),
+                Advert("H", "contract", "Build APIs.", title: "Platform Engineer H - Permanent"));
             await db.SaveChangesAsync();
         }
         var logs = new LogRecorder();
@@ -145,6 +147,8 @@ public sealed class SnapshotServiceTests : IDisposable
         Assert.Equal(1, line["FromText"]);
         Assert.Equal(1, line["FromDayRate"]);
         Assert.Equal(1, line["FromIr35"]);
+        Assert.Equal(1, line["FromTitleContract"]);
+        Assert.Equal(1, line["FromTitlePermanent"]);
     }
 
     [Fact]
