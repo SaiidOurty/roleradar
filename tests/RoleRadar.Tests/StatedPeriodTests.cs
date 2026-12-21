@@ -105,11 +105,11 @@ public class StatedPeriodTests
 
     [Theory]
     [InlineData(500, "per day", true)]
-    [InlineData(30, "per hour", true)]
+    [InlineData(30, "per hour", false)]   // #114: PAYE and temporary roles pay by the hour too
     [InlineData(1_800, "per annum", false)]
     [InlineData(500, null, true)]
     [InlineData(60_000, null, false)]
-    public void Day_and_hourly_pay_mark_an_advert_as_a_contract(int pay, string? period, bool contract)
+    public void A_day_rate_marks_an_advert_as_a_contract_but_hourly_pay_alone_does_not(int pay, string? period, bool contract)
     {
         var advert = Advert(pay, pay, period);
         advert.Description = "Join our engineering team building APIs.";

@@ -150,6 +150,7 @@ public sealed class MarketSnapshotService(
         // Adverts for jobs abroad stay stored but are left out of everything analysed (#83).
         var split = _overseas.Split(listings);
         log.LogInformation("Overseas: {Overseas} adverts left out", split.Overseas.Count);
+        LogContractEvidence(split.Uk);
         var snapshot = MarketAnalyzer.Analyze(split.Uk, now, companies: companies.Count == 0 ? null : companies,
             sponsors: sponsors.Count == 0 ? null : sponsors, places: places) with
         {
@@ -163,6 +164,16 @@ public sealed class MarketSnapshotService(
             (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, listings.Count, snapshot.Roles.Count,
             withPlace.Count(r => snapshot.IsLocated(r.Cluster)), withPlace.Count);
         return snapshot;
+    }
+
+    /// <summary>How the analysed adverts got their contract status (#114), so a change in Reed's job types shows in the log.</summary>
+    private void LogContractEvidence(IReadOnlyList<JobListing> listings)
+    {
+        var counts = listings.GroupBy(WorkArrangements.Evidence).ToDictionary(g => g.Key, g => g.Count());
+        int Count(ContractEvidence e) => counts.GetValueOrDefault(e);
+        log.LogInformation("Contract terms: {FromReed} adverts from Reed's type ({NotContract} permanent or temporary), {FromText} from the text, {FromDayRate} from a day rate, {FromIr35} from an IR35 status",
+            Count(ContractEvidence.BoardContract) + Count(ContractEvidence.BoardNotContract), Count(ContractEvidence.BoardNotContract),
+            Count(ContractEvidence.Text), Count(ContractEvidence.DayRate), Count(ContractEvidence.Ir35));
     }
 
     private void LogPayQuality(PayQuality q) =>
