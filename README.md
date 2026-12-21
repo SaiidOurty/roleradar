@@ -18,7 +18,7 @@ The same UK tech vacancy is often advertised by several agencies, re-posted to l
 | **Trust score** | Every role starts at 75. Each adjustment is shown with its reason: agency-only, several agencies, re-posts, age, hidden salary, Companies House status and scam patterns. The score maps to a verdict: likely real, mixed signals or treat with caution. |
 | **Repost detection** | The same advert from the same advertiser 7 or more days later counts as a re-post. Same-day copies in other towns count as one job listed in several places. |
 | **Location search and map** | Search near a town or postcode district within a radius in miles, nearest first. The map clusters roles by town and draws a UK basemap the site serves itself, so no map service sees visitors. Places are named one way ("City of London", "Farringdon" and "Islington" are all London). |
-| **Saved searches** | Save any filter set, get its RSS feed, and export or import the list. Saved searches and the applied-jobs tracker are kept in the browser's local storage, so there are no accounts and no personal data on the server. |
+| **Saved searches** | Save any filter set, get its RSS feed, and export or import the list. Saved searches and the applied-jobs tracker are kept in the browser's local storage, so there are no accounts and nothing about visitors is stored on the server. |
 | **Salary analysis** | Every figure is labelled advertised, inferred or estimated. A hidden salary is estimated as the p25–p75 range of comparable advertised salaries, with each advertiser counted once. Insights shows pay by category, seniority, region and working pattern, with day rates in their own table. Groups under 10 roles show "Not enough data". |
 | **Pay benchmarks** | Advertised pay is compared with ONS earnings by occupation. A role is badged "Above market" when its advertised salary beats 9 in 10 similar live roles. |
 | **Advertiser checks** | Advertisers are matched to Companies House (status, age, recruitment businesses posing as employers) and to the Home Office register of visa sponsors. Only employers advertising directly can earn the sponsor badge. |
@@ -50,7 +50,7 @@ Dependencies point one way, Web → Infrastructure → Core. **Core is a functio
 | Pattern | Where | Why |
 |---|---|---|
 | Functional core, imperative shell | `RoleRadar.Core` vs `Infrastructure` | Domain rules are deterministic and quick to test; side effects stay at the edges. |
-| Union-find | `DuplicateClusterer` | If A matches B and B matches C, all three end up in one role, in near-linear time. |
+| Union-find | `DuplicateClusterer` | If A matches B and B matches C, all three end up in one role, in near-linear time. Each join is checked against the whole role it would create: one advertiser's adverts must stay within one pay band. An advert with no usable place never counts as "the same place" in a title-and-place match, so a chain of matches can't pull unrelated adverts together. |
 | Immutable snapshot, served stale while it rebuilds | `MarketSnapshotService`, `MarketSnapshot` | Pages read a finished analysis from memory and never wait for a rebuild. Concurrent callers share one rebuild, and a failure backs off instead of retrying on every request. |
 | Strategy | `IJobSource` (Reed, Adzuna) | A job board can be added or switched off without touching ingestion. |
 | Typed `HttpClient` + delegating handler | `RetryHandler`, one client per API | Timeouts and retries live in one place per external service. |
@@ -81,6 +81,7 @@ Dependencies point one way, Web → Infrastructure → Core. **Core is a functio
 | Visa sponsors | Home Office register of licensed sponsors (GOV.UK) | Open Government Licence v3.0 |
 | Earnings benchmarks | ONS Annual Survey of Hours and Earnings | Open Government Licence v3.0 |
 | Place coordinates | Ordnance Survey Open Names, searched through [postcodes.io](https://postcodes.io); ONS council districts | Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2024; ONS data © Crown copyright. |
+| Postcode districts | OS Code-Point Open (Great Britain). Northern Ireland (BT) districts are looked up through [postcodes.io](https://postcodes.io); only the district is sent, never a full postcode. | Open Government Licence v3.0. Contains OS data © Crown copyright and database right; Contains Royal Mail data © Royal Mail copyright and database right; Contains National Statistics data © Crown copyright and database right. |
 | Regions and nations | ONS Regions and Countries (December 2024, ultra generalised) | Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2024. |
 | Basemap | [Protomaps](https://protomaps.com) daily build, UK extract | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, Open Database Licence |
 
