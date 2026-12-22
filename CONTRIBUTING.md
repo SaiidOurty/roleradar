@@ -48,6 +48,7 @@ Before writing any of these, use the one that exists:
 | Reading `?category=` and building any link that carries it (links always state it, #100) | `CategoryLinks.Resolve`, `CategoryLinks.Href`; `RoleQuery.ToParameters` writes `category=all` |
 | A saved search with no category (it meant .NET) | `SavedSearches.StateCategory`, on load and import |
 | A page's title and head: description (110–160 characters), canonical (public address + path, no query), Open Graph and Twitter card; `noindex` for error and not-found pages (#126) | `<PageMeta>` on every page, never `<PageTitle>`; fixed pages' titles and descriptions in `SitePages`; a role's description from `PageDescription.ForRole`; the share card `wwwroot/og-image.png` from `tools/og-image/card.html` |
+| robots.txt, sitemap.xml (crawlable fixed pages + every live role) and llms.txt; a page that only shows browser-saved data is `Crawl: false` in `SitePages` (#128) | `CrawlFiles` (Core), served by `CrawlEndpoints` |
 | JSON-LD (Organization + WebSite on every page; no JobPosting) | `StructuredData.SiteScript`, in `App.razor` |
 | The site's address for absolute links (feed, canonicals, share tags) | `SiteAddress.Root` (`RoleRadar:PublicUrl`, else the request's), `SiteAddress.Canonical` |
 | A role's pay in words ("£60,000–£70,000/year", "around … (estimated)", "salary not stated") | `SalaryFigure.Text` |

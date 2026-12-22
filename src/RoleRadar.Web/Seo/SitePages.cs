@@ -2,10 +2,6 @@ using RoleRadar.Core;
 
 namespace RoleRadar.Web;
 
-/// <summary>A fixed page: its route, its title and the description search results and shares show (#126).</summary>
-/// <param name="Crawl">False for pages that only show what this browser saved, which are empty to a crawler.</param>
-public sealed record SitePage(string Path, string Title, string Description, bool Crawl = true);
-
 /// <summary>
 /// The site's fixed pages, the one place their titles and descriptions are written. Pages pass theirs to
 /// <c>&lt;PageMeta&gt;</c>. Descriptions are <see cref="PageDescription.Shortest"/>–<see cref="PageDescription.Longest"/> characters.
