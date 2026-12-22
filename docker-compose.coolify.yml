@@ -31,6 +31,18 @@ services:
       - /srv/roleradar/map:/data/map:ro
     expose:
       - "8080"
+    labels:
+      # http:// to https:// with a permanent redirect (#142). Coolify's own http router answers 302/307 and has no
+      # setting for it, so this router takes http for the public hosts first (higher priority) and only redirects;
+      # it never reaches the app (noop@internal). Coolify's generated labels are left as they are. To undo: delete
+      # these labels and redeploy.
+      - traefik.http.middlewares.roleradar-https-permanent.redirectscheme.scheme=https
+      - traefik.http.middlewares.roleradar-https-permanent.redirectscheme.permanent=true
+      - traefik.http.routers.roleradar-http-permanent.entrypoints=http
+      - traefik.http.routers.roleradar-http-permanent.rule=Host(`roleradar.uk`) || Host(`www.roleradar.uk`)
+      - traefik.http.routers.roleradar-http-permanent.priority=1000
+      - traefik.http.routers.roleradar-http-permanent.middlewares=roleradar-https-permanent
+      - traefik.http.routers.roleradar-http-permanent.service=noop@internal
     networks:
       # The app's own network, which Traefik routes through, and the shared one the standalone database is on.
       - iubl3mgg6zn1bptx1ddee08l
