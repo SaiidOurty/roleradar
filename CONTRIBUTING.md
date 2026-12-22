@@ -16,7 +16,7 @@ Dependencies point one way: Web → Infrastructure → Core. If Core needs somet
 ## Separation of concerns: where a new thing goes
 
 - **A rule about the market** (what counts as a repost, a day rate, a live role) goes in Core, once, with a test.
-- **A number a page shows** is worked out in Core (`Insights.*`, `OnsBenchmarks.*`, `MarketSnapshot.*`) and the page only renders it. If you're writing LINQ over roles inside a `.razor` file, it belongs in Core.
+- **A number a page shows** is worked out in Core (`Insights.*`, `OnsBenchmarks.*`, `MarketSnapshot.*`) and the page only renders it. If you're writing LINQ over roles inside a `.razor` file, it belongs in Core. The insights page reads its figures from `InsightsReports`, which works them out once per snapshot and category (#140): add a new insights figure there, not in the page.
 - **Data a page needs from the database** comes from an Infrastructure service (`SiteStatusService`, `MarketHistoryService`). Pages never inject `RoleRadarDbContext`.
 - **Display formatting** (money, dates, percentages, plurals, CSS classes) goes in `UiFormat`.
 - **A block of markup used twice** becomes a component in `Components/Shared` (`RoleCard`, `BarRow`, `SalaryTable`, the `*Card` components).
