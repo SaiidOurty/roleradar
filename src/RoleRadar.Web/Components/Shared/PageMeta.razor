@@ -1,0 +1,56 @@
+@using Microsoft.Extensions.Options
+@inject NavigationManager Navigation
+@inject IOptions<RoleRadarOptions> Options
+
+@* A page's title and head (#126): description, canonical, Open Graph and Twitter card. Every page uses this instead of
+   <PageTitle>. Error and not-found pages pass Index="false": noindex, and no canonical. *@
+<PageTitle>@TitleText</PageTitle>
+<HeadContent>
+    @if (DescriptionText is { Length: > 0 } description)
+    {
+        <meta name="description" content="@description" />
+    }
+    @if (Index)
+    {
+        <link rel="canonical" href="@Url" />
+    }
+    else
+    {
+        <meta name="robots" content="noindex" />
+    }
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Role Radar" />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:title" content="@TitleText" />
+    @if (DescriptionText is { Length: > 0 } shared)
+    {
+        <meta property="og:description" content="@shared" />
+    }
+    <meta property="og:url" content="@Url" />
+    <meta property="og:image" content="@SiteAddress.Canonical(Root, ImagePath)" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Role Radar: one real role, not six adverts. UK tech jobs with duplicates merged, ghost jobs flagged and hidden pay estimated." />
+    <meta name="twitter:card" content="summary_large_image" />
+</HeadContent>
+
+@code {
+    /// <summary>The share card every page uses: wwwroot/og-image.png, made from tools/og-image/card.html.</summary>
+    public const string ImagePath = "/og-image.png";
+
+    /// <summary>A fixed page from <see cref="SitePages"/>: its title, description and path.</summary>
+    [Parameter] public SitePage? Page { get; set; }
+
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>The canonical path, when it isn't the page's own route (a role found by an older key).</summary>
+    [Parameter] public string? Path { get; set; }
+
+    [Parameter] public bool Index { get; set; } = true;
+
+    private string TitleText => Title ?? Page?.Title ?? "Role Radar";
+    private string? DescriptionText => Description ?? Page?.Description;
+    private Uri Root => SiteAddress.Root(Options.Value.PublicUrl, new Uri(Navigation.BaseUri));
+    private string Url => SiteAddress.Canonical(Root, Path ?? Page?.Path ?? new Uri(Navigation.Uri).AbsolutePath);
+}

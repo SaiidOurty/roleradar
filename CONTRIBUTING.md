@@ -47,6 +47,10 @@ Before writing any of these, use the one that exists:
 | The "all categories" key; .NET's key for internal uses only (old adverts, clustering's default, list order). Pages have no default category: no `category` means all of UK tech | `Categories.AllKey`, `Categories.DotNetKey` |
 | Reading `?category=` and building any link that carries it (links always state it, #100) | `CategoryLinks.Resolve`, `CategoryLinks.Href`; `RoleQuery.ToParameters` writes `category=all` |
 | A saved search with no category (it meant .NET) | `SavedSearches.StateCategory`, on load and import |
+| A page's title and head: description (110–160 characters), canonical (public address + path, no query), Open Graph and Twitter card; `noindex` for error and not-found pages (#126) | `<PageMeta>` on every page, never `<PageTitle>`; fixed pages' titles and descriptions in `SitePages`; a role's description from `PageDescription.ForRole`; the share card `wwwroot/og-image.png` from `tools/og-image/card.html` |
+| JSON-LD (Organization + WebSite on every page; no JobPosting) | `StructuredData.SiteScript`, in `App.razor` |
+| The site's address for absolute links (feed, canonicals, share tags) | `SiteAddress.Root` (`RoleRadar:PublicUrl`, else the request's), `SiteAddress.Canonical` |
+| A role's pay in words ("£60,000–£70,000/year", "around … (estimated)", "salary not stated") | `SalaryFigure.Text` |
 | Verdict wording | `verdict.Label()` |
 | A score signal and its points | `SignalFlag` (with `Points`); show it with `<ScoreBreakdown>` |
 | A check that needs the whole advert's text | Add a reader to `AdvertText`: it runs once when the details are fetched and only its codes are kept |

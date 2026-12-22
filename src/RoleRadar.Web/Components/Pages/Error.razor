@@ -5,7 +5,7 @@
 
 @if (Unavailable)
 {
-    <PageTitle>Temporarily unavailable · Role Radar</PageTitle>
+    <PageMeta Title="Temporarily unavailable · Role Radar" Index="false" />
 
     <PageHero Title="Temporarily unavailable" Pose="PingPose.Sleep" Tint="peach"
               Lead="Ping can't reach the job market data just now, so the roles can't be shown. Try again in a minute.">
@@ -16,7 +16,7 @@
 }
 else
 {
-    <PageTitle>Something went wrong · Role Radar</PageTitle>
+    <PageMeta Title="Something went wrong · Role Radar" Index="false" />
 
     <PageHero Title="Something went wrong" Pose="PingPose.Oops" Tint="peach"
               Lead="Ping tripped over that request. Try again in a moment; the roles are still here.">
