@@ -8,7 +8,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <BasePath />
     <ResourcePreloader />
-    <link rel="icon" href="@PingArt.FaceDataUri()" />
+    @* Icons from Ping's face, rendered by tools/icons/render-icons.mjs; the feed is advertised to readers (#138). *@
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="alternate" type="application/rss+xml" title="Role Radar: new UK tech roles" href="/feed.xml" />
     <meta name="theme-color" content="#dbf2f4" />
     <link rel="preload" href="fonts/onest-latin-var.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="@Assets["app.css"]" />

@@ -1,6 +1,6 @@
 @page "/about"
 
-<PageMeta Page="SitePages.About" />
+<PageMeta Page="SitePages.About" JsonLd="@StructuredData.FaqScript(SiteFaq.All)" />
 
 <PageHero Title="How Role Radar works" Pose="PingPose.Wave" Tint="lilac"
           Lead="What Ping collects, how it decides two adverts are one job, and how the score is worked out." />
@@ -142,5 +142,12 @@
         Roles are shown at their town's centre, so locations are approximate, and a place you set appears at its
         postcode district's or town's centre, never closer.
     </p>
+
+    <h2 id="faq">Questions people ask</h2>
+    @foreach (var f in SiteFaq.All)
+    {
+        <h3>@f.Question</h3>
+        <p>@f.Answer</p>
+    }
 </article>
 </div>
