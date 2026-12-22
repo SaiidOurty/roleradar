@@ -1,0 +1,26 @@
+{
+  "name": "Role Radar",
+  "short_name": "Role Radar",
+  "description": "UK tech jobs with duplicate adverts merged, ghost jobs flagged and hidden pay estimated.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#dbf2f4",
+  "theme_color": "#dbf2f4",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

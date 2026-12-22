@@ -88,7 +88,7 @@ public static class PingArt
             """;
     }
 
-    /// <summary>Face only, with the antenna blip: the logo mark and favicon. Reads at 16 px.</summary>
+    /// <summary>Face only, with the antenna blip: the logo mark, and the source of wwwroot/icon.svg and the favicons (#138). Reads at 16 px.</summary>
     public static string FaceSvg(int size = 64) => $"""
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="24 10 152 152" width="{size}" height="{size}" aria-hidden="true">
         <path d="M100 52V32" stroke="{Shade}" stroke-width="8" stroke-linecap="round"/><circle cx="100" cy="24" r="12" fill="{Blip}"/>
@@ -99,7 +99,4 @@ public static class PingArt
         </svg>
         """;
 
-    /// <summary>The face as a data URI for the favicon.</summary>
-    public static string FaceDataUri() =>
-        "data:image/svg+xml," + Uri.EscapeDataString(FaceSvg(64).Replace("\n", "").Replace("        ", ""));
 }

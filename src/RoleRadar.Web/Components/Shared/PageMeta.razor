@@ -27,13 +27,13 @@
         <meta property="og:description" content="@shared" />
     }
     <meta property="og:url" content="@Url" />
-    <meta property="og:image" content="@SiteAddress.Canonical(Root, Image ?? ImagePath)" />
-    @if (Image is null)
+    <meta property="og:image" content="@SiteAddress.Canonical(Root, Image ?? Page?.Image ?? ImagePath)" />
+    @if (Image is null)   @* the site's cards (its own and each page's) are 1200 x 630; a post's image may not be *@
     {
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
     }
-    <meta property="og:image:alt" content="@(ImageAlt ?? "Role Radar: one real role, not six adverts. UK tech jobs with duplicates merged, ghost jobs flagged and hidden pay estimated.")" />
+    <meta property="og:image:alt" content="@(ImageAlt ?? (Page?.Image is not null ? Page.Description : null) ?? "Role Radar: one real role, not six adverts. UK tech jobs with duplicates merged, ghost jobs flagged and hidden pay estimated.")" />
     <meta name="twitter:card" content="summary_large_image" />
     @if (Breadcrumbs is { Count: > 0 } trail)
     {
