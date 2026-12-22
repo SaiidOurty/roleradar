@@ -2,8 +2,9 @@
 @inject MarketSnapshotService Snapshots
 @inject TimeProvider Clock
 
-@* Shown once the browser's list has loaded: JS interop isn't available while the page prerenders. *@
-@if (_loaded && _role is not null)
+@* Prerendered in its usual "Applied for this role?" state with the controls disabled, so its space is reserved and nothing
+   moves when the browser's list loads (#150); JS interop isn't available while the page prerenders. *@
+@if (_role is not null)
 {
     <section class="card applied-card @(_match is { NewAdverts.Count: > 0 } ? "applied-card--warn" : "")" aria-labelledby="applied-title">
         @if (_match is { } m)
@@ -59,7 +60,7 @@
                 Saved only in this browser: nothing is sent to Role Radar.
             </p>
             <div class="filters applied-form">
-                <select @bind="_via" aria-label="Who you applied through">
+                <select @bind="_via" aria-label="Who you applied through" disabled="@(!_loaded)">
                     <option value="">Who did you apply through? (optional)</option>
                     @foreach (var p in Role.Posters)
                     {
@@ -67,14 +68,15 @@
                     }
                     <option value="the employer directly">The employer directly</option>
                 </select>
-                <button type="button" class="btn btn--small" @onclick="AddAsync">Mark as applied</button>
+                <button type="button" class="btn btn--small" disabled="@(!_loaded)" @onclick="AddAsync">Mark as applied</button>
             </div>
         }
-        @if (!Applied.CanSave)
+        @* Storage warnings wait for the browser's answer. *@
+        @if (_loaded && !Applied.CanSave)
         {
             <p class="warn-text small">This browser blocked saving, so your list won't be kept. Private browsing often does this.</p>
         }
-        else if (Applied.Persisted == false)
+        else if (_loaded && Applied.Persisted == false)
         {
             <p class="muted small">Your browser may clear this list if it runs short of space. <a href="/applied">Download a copy</a> to keep it safe.</p>
         }
