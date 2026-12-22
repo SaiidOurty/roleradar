@@ -1,0 +1,35 @@
+@page "/blog"
+@inject BlogLibrary Blog
+
+<PageMeta Page="SitePages.Blog" />
+
+<PageHero Title="Articles" Pose="PingPose.Read" Tint="butter"
+          Lead="What Role Radar's data says about the UK tech job market: ghost jobs, reposts, hidden pay, contracts and visas." />
+
+<div class="wrap section--tight">
+    @if (_posts.Count == 0)
+    {
+        <article class="card card--big prose">
+            <p>The first articles are on their way. Until then, the <a href="/insights">market insights</a> show the live numbers.</p>
+        </article>
+    }
+    else
+    {
+        <ul class="blog-list">
+            @foreach (var post in _posts)
+            {
+                <li class="card">
+                    <h2><a href="@($"/blog/{post.Slug}")">@post.Title</a></h2>
+                    <p>@post.Description</p>
+                    <p class="small muted"><time datetime="@post.Published.ToString("yyyy-MM-dd")">@post.Published.ToString("d MMMM yyyy")</time></p>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<RoleRadar.Core.BlogPost> _posts = [];
+
+    protected override void OnInitialized() => _posts = Blog.Published();
+}

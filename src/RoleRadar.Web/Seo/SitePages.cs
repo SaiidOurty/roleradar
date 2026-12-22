@@ -26,6 +26,9 @@ public static class SitePages
     public static readonly SitePage ApiDocs = new("/api-docs", "API · Role Radar",
         "A free, read-only JSON API and RSS feeds for UK tech roles, market numbers and daily history. No key needed, 60 requests a minute, OpenAPI included.");
 
+    public static readonly SitePage Blog = new("/blog", "Articles · Role Radar",
+        "Articles on the UK tech job market from Role Radar's own data: ghost jobs, reposted adverts, hidden pay, IR35 contracts and visa sponsors.");
+
     public static readonly SitePage Status = new("/status", "Status · Role Radar",
         "What Role Radar is doing behind the scenes: which job boards it reads, when it last fetched UK tech adverts, and how fresh its market analysis is.");
 
@@ -37,5 +40,5 @@ public static class SitePages
         "Your saved UK tech job searches, with the roles that are new since you last opened each one. Saved only in this browser, never on a server.",
         Crawl: false);
 
-    public static readonly IReadOnlyList<SitePage> All = [Home, Insights, Advertisers, Check, About, ApiDocs, Status, Applied, Searches];
+    public static readonly IReadOnlyList<SitePage> All = [Home, Insights, Advertisers, Check, About, ApiDocs, Blog, Status, Applied, Searches];
 }

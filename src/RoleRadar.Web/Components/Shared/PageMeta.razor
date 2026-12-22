@@ -18,7 +18,7 @@
     {
         <meta name="robots" content="noindex" />
     }
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content="@Type" />
     <meta property="og:site_name" content="Role Radar" />
     <meta property="og:locale" content="en_GB" />
     <meta property="og:title" content="@TitleText" />
@@ -27,14 +27,21 @@
         <meta property="og:description" content="@shared" />
     }
     <meta property="og:url" content="@Url" />
-    <meta property="og:image" content="@SiteAddress.Canonical(Root, ImagePath)" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Role Radar: one real role, not six adverts. UK tech jobs with duplicates merged, ghost jobs flagged and hidden pay estimated." />
+    <meta property="og:image" content="@SiteAddress.Canonical(Root, Image ?? ImagePath)" />
+    @if (Image is null)
+    {
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+    }
+    <meta property="og:image:alt" content="@(ImageAlt ?? "Role Radar: one real role, not six adverts. UK tech jobs with duplicates merged, ghost jobs flagged and hidden pay estimated.")" />
     <meta name="twitter:card" content="summary_large_image" />
     @if (Breadcrumbs is { Count: > 0 } trail)
     {
         @((MarkupString)StructuredData.BreadcrumbScript(Root, trail))
+    }
+    @if (JsonLd is { Length: > 0 } script)
+    {
+        @((MarkupString)script)
     }
 </HeadContent>
 
@@ -55,6 +62,16 @@
 
     /// <summary>A nested page's trail, given as BreadcrumbList structured data (#130).</summary>
     [Parameter] public IReadOnlyList<Crumb>? Breadcrumbs { get; set; }
+
+    /// <summary>The page's own share image (a site path) and its alt text; without one, the site's share card (#132).</summary>
+    [Parameter] public string? Image { get; set; }
+    [Parameter] public string? ImageAlt { get; set; }
+
+    /// <summary>og:type: "website", or "article" for a blog post.</summary>
+    [Parameter] public string Type { get; set; } = "website";
+
+    /// <summary>A further JSON-LD script tag from <see cref="StructuredData"/>, such as a post's BlogPosting.</summary>
+    [Parameter] public string? JsonLd { get; set; }
 
     private string TitleText => Title ?? Page?.Title ?? "Role Radar";
     private string? DescriptionText => Description ?? Page?.Description;

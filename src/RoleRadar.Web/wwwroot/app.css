@@ -493,3 +493,11 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .map-pin:focus-visible, .map-cluster:focus-visible { outline: 3px solid var(--sunny); outline-offset: 2px; }
 .map-radius { fill: var(--action); fill-opacity: .06; stroke: var(--action); stroke-width: 1.5; }
 .map-visitor { fill: var(--sunny); fill-opacity: 1; stroke: var(--ink); stroke-width: 2; }
+
+/* Blog (#132): the index list and a post's featured image. */
+.blog-list { list-style: none; padding: 0; margin: 0; }
+.blog-list h2 { margin-bottom: .4rem; }
+.blog-featured { display: block; width: 100%; height: auto; border-radius: var(--radius); margin-bottom: var(--space-m); }
+.prose img { max-width: 100%; height: auto; border-radius: var(--radius-s); }
+.prose table { border-collapse: collapse; width: 100%; margin-block: var(--space-s); }
+.prose th, .prose td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); }

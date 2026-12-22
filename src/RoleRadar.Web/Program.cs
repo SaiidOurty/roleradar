@@ -58,6 +58,10 @@ if (!builder.Environment.IsDevelopment() &&
 // No analysis and its last rebuild just failed: 503 with Retry-After instead of a generic error (#54).
 builder.Services.AddExceptionHandler<SnapshotUnavailableHandler>();
 
+// Blog posts, read once from the build (#132).
+// A factory, not AddSingleton<BlogLibrary>(): DI would pick the constructor taking a list of files and pass an empty one.
+builder.Services.AddSingleton(sp => new BlogLibrary(sp.GetRequiredService<TimeProvider>()));
+
 var app = builder.Build();
 
 await app.Services.InitialiseRoleRadarAsync();
