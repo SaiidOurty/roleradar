@@ -1,8 +1,9 @@
 @inject AppliedStore Applied
+@inject MarketSnapshotService Snapshots
 @inject TimeProvider Clock
 
 @* Shown once the browser's list has loaded: JS interop isn't available while the page prerenders. *@
-@if (_loaded)
+@if (_loaded && _role is not null)
 {
     <section class="card applied-card @(_match is { NewAdverts.Count: > 0 } ? "applied-card--warn" : "")" aria-labelledby="applied-title">
         @if (_match is { } m)
@@ -81,7 +82,14 @@
 }
 
 @code {
-    [Parameter, EditorRequired] public RoleCluster Role { get; set; } = default!;
+    /// <summary>The role's key: a live island on the static role page (#146) takes a string and looks the role up.</summary>
+    [Parameter, EditorRequired] public string RoleKey { get; set; } = "";
+
+    private RoleCluster? _role;
+    /// <summary>Set whenever the panel shows: the buttons below exist only then.</summary>
+    private RoleCluster Role => _role!;
+
+    protected override async Task OnParametersSetAsync() => _role = (await Snapshots.GetAsync()).Find(RoleKey)?.Cluster;
 
     private bool _loaded;
     private AppliedMatch? _match;
@@ -89,7 +97,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (!firstRender || _role is null) return;
         await Applied.LoadAsync();
         _match = Applied.Match(Role);
         _loaded = true;
