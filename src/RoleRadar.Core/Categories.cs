@@ -186,7 +186,8 @@ public static class Categories
              S("GraphQL", @"\bgraphql\b"), S("Redux / state", @"\bredux\b|\bzustand\b|\bngrx\b"), S("Accessibility", @"accessibility|\bwcag\b|\ba11y\b"),
              Rest, Aws, Azure, Docker, CiCd, Testing, NoSql, Postgres]),
 
-        new("go", "Go", false,
+        // "Go (Golang)", not "Go": the name is link text, and search tools flag a link that just says "Go" (#134).
+        new("go", "Go (Golang)", false,
             // Not "Go developer": Reed matches the word "go" anywhere and returns hundreds of unrelated jobs.
             ["Golang developer"],
             ["golang", "go developer", "go engineer", "go software engineer", "go backend", "backend go"],
