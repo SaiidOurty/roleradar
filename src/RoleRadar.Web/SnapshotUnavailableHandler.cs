@@ -30,10 +30,10 @@ public sealed class SnapshotUnavailableHandler(TimeProvider clock) : IExceptionH
             await Results.Problem(Message, statusCode: StatusCodes.Status503ServiceUnavailable).ExecuteAsync(http);
             return true;
         }
-        if (path.StartsWithSegments("/feed.xml"))
+        if (path.StartsWithSegments("/feed.xml") || path.StartsWithSegments("/sitemap.xml"))
         {
             http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-            http.Response.ContentType = "text/plain; charset=utf-8";   // a feed reader shows it as text, not as broken XML
+            http.Response.ContentType = "text/plain; charset=utf-8";   // a feed reader or crawler shows it as text, not as broken XML
             await http.Response.WriteAsync(Message, ct);
             return true;
         }

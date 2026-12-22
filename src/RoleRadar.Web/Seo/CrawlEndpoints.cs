@@ -1,0 +1,30 @@
+using Microsoft.Extensions.Options;
+using RoleRadar.Core;
+using RoleRadar.Infrastructure.Ingestion;
+
+namespace RoleRadar.Web;
+
+/// <summary>/robots.txt, /sitemap.xml and /llms.txt (#128): read the options and the snapshot, build with <see cref="CrawlFiles"/>.</summary>
+public static class CrawlEndpoints
+{
+    private const string Text = "text/plain; charset=utf-8";
+
+    public static void MapRoleRadarCrawlFiles(this WebApplication app)
+    {
+        app.MapGet("/robots.txt", (HttpContext http, IOptions<RoleRadarOptions> options) =>
+                Results.Text(CrawlFiles.Robots(SiteAddress.Root(options.Value, http.Request), SitePages.All), Text))
+            .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();
+
+        app.MapGet("/llms.txt", (HttpContext http, IOptions<RoleRadarOptions> options) =>
+                Results.Text(CrawlFiles.LlmsTxt(SiteAddress.Root(options.Value, http.Request), SitePages.All, Categories.All), Text))
+            .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();
+
+        app.MapGet("/sitemap.xml", async (HttpContext http, IOptions<RoleRadarOptions> options, MarketSnapshotService snapshots, CancellationToken ct) =>
+            {
+                var snapshot = await snapshots.GetAsync(ct);
+                var sitemap = CrawlFiles.Sitemap(SiteAddress.Root(options.Value, http.Request), SitePages.All, snapshot.LiveRoles);
+                return Results.Text(sitemap.Declaration + Environment.NewLine + sitemap, "application/xml; charset=utf-8");
+            })
+            .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();
+    }
+}

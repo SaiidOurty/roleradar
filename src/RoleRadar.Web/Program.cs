@@ -91,6 +91,7 @@ app.MapRoleRadarHealthChecks();
 app.MapOpenApi().CacheOutput("api");
 
 app.MapRoleRadarApi();
+app.MapRoleRadarCrawlFiles();
 app.MapRoleRadarMapTiles();
 // Checked once at startup, so a missing map file is in the log from the first minute, not the first map visit.
 _ = app.Services.GetRequiredService<MapTiles>().IsAvailable;
