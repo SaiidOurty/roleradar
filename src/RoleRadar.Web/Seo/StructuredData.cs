@@ -8,6 +8,20 @@ namespace RoleRadar.Web;
 /// </summary>
 public static class StructuredData
 {
+    /// <summary>A BreadcrumbList for a nested page (#130): each step linked by its absolute address, the current page last and unlinked.</summary>
+    public static string BreadcrumbScript(Uri root, IReadOnlyList<Crumb> crumbs) =>
+        Script(new Dictionary<string, object>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "BreadcrumbList",
+            ["itemListElement"] = crumbs.Select((crumb, i) =>
+            {
+                var item = new Dictionary<string, object> { ["@type"] = "ListItem", ["position"] = i + 1, ["name"] = crumb.Name };
+                if (crumb.Path is { } path) item["item"] = SiteAddress.Canonical(root, path);
+                return item;
+            }).ToList(),
+        });
+
     /// <summary>The whole script tag. The serializer escapes &lt;, &gt; and &amp;, so no value can end the tag early.</summary>
     public static string SiteScript(Uri root)
     {
@@ -30,6 +44,8 @@ public static class StructuredData
                 },
             },
         };
-        return $"<script type=\"application/ld+json\">{JsonSerializer.Serialize(data)}</script>";
+        return Script(data);
     }
+
+    private static string Script(object data) => $"<script type=\"application/ld+json\">{JsonSerializer.Serialize(data)}</script>";
 }

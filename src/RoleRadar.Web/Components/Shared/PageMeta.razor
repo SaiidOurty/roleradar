@@ -32,6 +32,10 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Role Radar: one real role, not six adverts. UK tech jobs with duplicates merged, ghost jobs flagged and hidden pay estimated." />
     <meta name="twitter:card" content="summary_large_image" />
+    @if (Breadcrumbs is { Count: > 0 } trail)
+    {
+        @((MarkupString)StructuredData.BreadcrumbScript(Root, trail))
+    }
 </HeadContent>
 
 @code {
@@ -48,6 +52,9 @@
     [Parameter] public string? Path { get; set; }
 
     [Parameter] public bool Index { get; set; } = true;
+
+    /// <summary>A nested page's trail, given as BreadcrumbList structured data (#130).</summary>
+    [Parameter] public IReadOnlyList<Crumb>? Breadcrumbs { get; set; }
 
     private string TitleText => Title ?? Page?.Title ?? "Role Radar";
     private string? DescriptionText => Description ?? Page?.Description;
