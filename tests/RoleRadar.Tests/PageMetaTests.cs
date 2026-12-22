@@ -169,9 +169,11 @@ public sealed class RenderedPageMetaTests : IAsyncLifetime
         Assert.Equal(page.Description, Meta(head, "property", "og:description"));
         Assert.Equal(page.Title, Meta(head, "property", "og:title"));
         Assert.Equal($"https://roleradar.uk{canonical}", Meta(head, "property", "og:url"));
-        Assert.Equal("https://roleradar.uk/og-image.png", Meta(head, "property", "og:image"));
+        // The page's own share card when it has one, otherwise the site's (#138).
+        Assert.Equal($"https://roleradar.uk{page.Image ?? "/og-image.png"}", Meta(head, "property", "og:image"));
         Assert.Equal("summary_large_image", Meta(head, "name", "twitter:card"));
-        Assert.Single(Regex.Matches(head, "application/ld\\+json"));
+        // The site's Organization + WebSite script, plus /about's FAQPage (#138).
+        Assert.Equal(page == SitePages.About ? 2 : 1, Regex.Matches(head, "application/ld\\+json").Count);
         Assert.Null(Meta(head, "name", "robots"));
     }
 

@@ -19,7 +19,7 @@ else
 {
     var c = _role.Cluster;
     @* The canonical uses the role's current key, also when it was found by an older one. *@
-    <PageMeta Title="@($"{c.Title} · Role Radar")" Description="@PageDescription.ForRole(_role)" Path="@($"/roles/{Uri.EscapeDataString(c.Key)}")"
+    <PageMeta Title="@TitleText.ForRole(_role)" Description="@PageDescription.ForRole(_role)" Path="@($"/roles/{Uri.EscapeDataString(c.Key)}")"
               Breadcrumbs="@Breadcrumbs.ForRole(c)" />
 
     <PageHero Title="@c.Title" Tint="@HeroTint">
@@ -211,7 +211,8 @@ else
                                 <td>
                                     @if (!string.IsNullOrEmpty(l.Url))
                                     {
-                                        <a href="@l.Url" target="_blank" rel="noopener nofollow">@l.Source <Icon Name="external" Size="14" Label="opens in a new tab" /></a>
+                                        @* A CSS icon, not an inline SVG: a role can list hundreds of adverts (#140). *@
+                                        <a class="ext-link" href="@l.Url" target="_blank" rel="noopener nofollow">@l.Source<span class="visually-hidden"> (opens in a new tab)</span></a>
                                     }
                                     @if (l.ApplicationCount is { } count)
                                     {
@@ -219,7 +220,7 @@ else
                                     }
                                     @if (l.ApplyHost is { } host)
                                     {
-                                        <br /><span class="muted small" title="Applications for this advert go to another site, which often names the real employer">Apply on @host</span>
+                                        <br /><span class="muted small">Apply on @host</span>
                                     }
                                     else
                                     {
@@ -231,6 +232,11 @@ else
                     </tbody>
                 </table>
             </div>
+            @if (c.Listings.Any(l => l.ApplyHost is not null))
+            {
+                @* Said once here rather than as a tooltip on every row (#140). *@
+                <p class="small muted">"Apply on" a site means applications for that advert go to another site, which often names the real employer.</p>
+            }
         </section>
     </div>
 }

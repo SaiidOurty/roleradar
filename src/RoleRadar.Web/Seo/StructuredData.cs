@@ -23,6 +23,19 @@ public static class StructuredData
             }).ToList(),
         });
 
+    /// <summary>FAQPage for questions shown on the page (#138).</summary>
+    public static string FaqScript(IReadOnlyList<FaqEntry> faq) => Script(new Dictionary<string, object>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "FAQPage",
+        ["mainEntity"] = faq.Select(f => new Dictionary<string, object>
+        {
+            ["@type"] = "Question",
+            ["name"] = f.Question,
+            ["acceptedAnswer"] = new Dictionary<string, string> { ["@type"] = "Answer", ["text"] = f.Answer },
+        }).ToList(),
+    });
+
     /// <summary>A post's BlogPosting (#132): headline, dates, image and who publishes it.</summary>
     public static string ArticleScript(Uri root, BlogPost post)
     {
