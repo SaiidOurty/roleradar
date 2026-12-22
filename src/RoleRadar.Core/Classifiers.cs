@@ -67,6 +67,9 @@ public static partial class ScamDetector
             "Uses pressure language (\"act now\", \"limited spaces\")."),
     ];
 
+    /// <summary>What each sign looks for, in plain words, for the page that explains the check (#136).</summary>
+    public static IReadOnlyList<string> Signs { get; } = [.. Rules.Select(r => r.Message)];
+
     /// <summary>Points a scam sign takes off the score: enough for one high-risk sign to sink a role on its own.</summary>
     public static int Penalty(FlagSeverity severity) => severity switch { FlagSeverity.High => 40, FlagSeverity.Warning => 15, _ => 5 };
 

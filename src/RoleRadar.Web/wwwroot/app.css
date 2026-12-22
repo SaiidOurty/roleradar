@@ -501,3 +501,6 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .prose img { max-width: 100%; height: auto; border-radius: var(--radius-s); }
 .prose table { border-collapse: collapse; width: 100%; margin-block: var(--space-s); }
 .prose th, .prose td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); }
+
+/* Policy links in the footer's bottom row (#136). */
+.footer-legal { display: flex; flex-wrap: wrap; gap: .35rem; align-items: baseline; }

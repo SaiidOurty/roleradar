@@ -14,6 +14,17 @@
 
 <div class="wrap section--tight">
 
+@* Shown before the data loads (#136): what the figures below mean. *@
+<section class="card prose">
+    <h2>What this page shows</h2>
+    <p>
+        Role Radar fetches UK tech adverts from each job board on a schedule, then rebuilds its analysis: merging duplicate
+        adverts into roles, scoring them and recalculating the market figures. This page shows when each source was last
+        read, how many adverts each fetch added or updated, and the daily history of market figures. If a fetch fails, the
+        site keeps serving the last good analysis, and the failure shows here.
+    </p>
+</section>
+
 @if (_snapshot is null || _status is null)
 {
     <p class="muted">Loading…</p>

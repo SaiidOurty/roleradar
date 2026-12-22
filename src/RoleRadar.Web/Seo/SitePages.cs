@@ -32,6 +32,25 @@ public static class SitePages
     public static readonly SitePage Status = new("/status", "Data freshness and service status · Role Radar",
         "What Role Radar is doing behind the scenes: which job boards it reads, when it last fetched UK tech adverts, and how fresh its market analysis is.");
 
+    // Trust pages (#136): at the paths search tools and quality raters look for.
+    public static readonly SitePage Contact = new("/contact", "Contact Role Radar: corrections, bugs and questions",
+        "How to reach Role Radar about a wrong role, an advertiser report card, an article correction or a bug, and what the site can't help with.");
+
+    public static readonly SitePage Privacy = new("/privacy", "Privacy policy · Role Radar",
+        "Role Radar has no accounts, analytics or advertising. What the server sees, how place searches are cut to a district, and what stays in your browser.");
+
+    public static readonly SitePage Cookies = new("/cookies", "Cookie policy · Role Radar",
+        "The two small cookies Role Radar sets, what each one is for and how long it lasts. No analytics, advertising or third-party cookies at all.");
+
+    public static readonly SitePage Terms = new("/terms", "Terms of use · Role Radar",
+        "Role Radar's terms: a free portfolio project summarising UK tech job adverts, with automated estimates that are information, not advice.");
+
+    public static readonly SitePage Methodology = new("/methodology", "Methodology and editorial policy · Role Radar",
+        "Where Role Radar's UK tech job data comes from, what it can't tell you, and how its articles are sourced, checked and corrected.");
+
+    public static readonly SitePage Disclosure = new("/disclosure", "Advertising and affiliate disclosure · Role Radar",
+        "Role Radar carries no advertising, affiliate links or paid placements, and takes no money from Reed, recruiters or the employers it covers.");
+
     public static readonly SitePage Applied = new("/applied", "Your applications · Role Radar",
         "Track the UK tech roles you've applied to, with a warning when another advertiser lists the same job as new. Saved only in this browser.",
         Crawl: false);
@@ -40,5 +59,5 @@ public static class SitePages
         "Your saved UK tech job searches, with the roles that are new since you last opened each one. Saved only in this browser, never on a server.",
         Crawl: false);
 
-    public static readonly IReadOnlyList<SitePage> All = [Home, Insights, Advertisers, Check, About, ApiDocs, Blog, Status, Applied, Searches];
+    public static readonly IReadOnlyList<SitePage> All = [Home, Insights, Advertisers, Check, About, ApiDocs, Blog, Status, Contact, Privacy, Cookies, Terms, Methodology, Disclosure, Applied, Searches];
 }

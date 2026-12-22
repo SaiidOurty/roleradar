@@ -1,0 +1,49 @@
+@page "/methodology"
+
+<PageMeta Page="SitePages.Methodology" />
+
+<PageHero Title="Methodology and editorial policy" Pose="PingPose.Read" Tint="lagoon"
+          Lead="Where Role Radar's data comes from, what it can and can't tell you, and how its articles are researched and corrected." />
+
+<div class="wrap section--tight">
+<article class="card card--big prose">
+    <h2>Data sources</h2>
+    <ul>
+        <li><strong>Job adverts:</strong> the Reed job API, searched every few hours across @Categories.All.Count areas of UK tech. Each advert is credited to Reed and links to the original.</li>
+        <li><strong>Pay benchmarks:</strong> the Office for National Statistics' <a href="@OnsBenchmarks.SourceUrl">Annual Survey of Hours and Earnings</a>.</li>
+        <li><strong>Visa sponsors:</strong> the Home Office <a href="https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers">register of licensed sponsors</a>, published on GOV.UK.</li>
+        <li><strong>Companies:</strong> links to each employer's record on <a href="https://find-and-update.company-information.service.gov.uk">Companies House</a>.</li>
+        <li><strong>Places:</strong> postcodes turned into place names with <a href="https://postcodes.io">postcodes.io</a> open data, and a map drawn from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</li>
+    </ul>
+
+    <h2>How the figures are made</h2>
+    <p>
+        Role Radar keeps its own history of when each advert was first and last seen, merges adverts that describe the same
+        job into one role, scores how real each role looks, and estimates pay when an advert hides it. Each step is explained,
+        with its rules, on <a href="/about">How it works</a>. Market figures count roles, not adverts, so a job posted by six
+        agencies counts once.
+    </p>
+
+    <h2>What the data can't tell you</h2>
+    <ul>
+        <li>It covers one job board. Roles advertised only elsewhere, or only on an employer's own site, are missing.</li>
+        <li>Merging and scoring are automated. Two different jobs can be merged, and a real role can score low.</li>
+        <li>Pay estimates are estimates, shown as such, and official benchmarks lag the market by months.</li>
+    </ul>
+
+    <h2>How articles are written</h2>
+    <ul>
+        <li>Every article starts from Role Radar's own data or a primary source: GOV.UK, HMRC, the ONS, legislation or the organisation concerned.</li>
+        <li>Figures are dated and linked to where they came from. Claims that can't be sourced are left out.</li>
+        <li>Articles are drafted with the help of AI writing tools, then checked against the sources they cite before publishing.</li>
+        <li>No article is sponsored; see the <a href="/disclosure">disclosure</a>.</li>
+    </ul>
+
+    <h2>Corrections and updates</h2>
+    <p>
+        If you spot a mistake in a role, a figure or an article, <a href="/contact">get in touch</a> with the page and, if you
+        can, a source. Confirmed mistakes are fixed, and an article that changes shows the date it was updated. Articles on
+        rules that change, such as tax or visa thresholds, are reviewed when the rules do.
+    </p>
+</article>
+</div>
