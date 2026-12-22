@@ -1,7 +1,7 @@
 @page "/roles/{Key}"
-@rendermode InteractiveServer
+@* Static (#146): a role can list hundreds of adverts, and an interactive page made the browser rebuild them all on load.
+   The two parts you interact with are live islands: AppliedPanel and RoleExplainer. *@
 @inject MarketSnapshotService Snapshots
-@inject RoleEnricher Enricher
 @inject TimeProvider Clock
 
 @if (_role is null)
@@ -62,7 +62,7 @@ else
     </PageHero>
 
     <div class="wrap section--tight">
-        <AppliedPanel Role="c" />
+        <AppliedPanel @rendermode="InteractiveServer" RoleKey="@c.Key" />
 
         <section class="card category-card" aria-labelledby="category-title">
             <h2 id="category-title">@CategoryLinks.NameOf(c.Category)</h2>
@@ -131,47 +131,7 @@ else
             <VisaPanel Visa="visa" />
         }
 
-        <section class="card card--lilac">
-            <div class="ai-head">
-                <h2>What is this job really?</h2>
-                <span class="chip chip--white">AI analysis by Claude</span>
-            </div>
-            @if (_insight is { } i)
-            {
-                <p>@i.Summary</p>
-                <dl class="facts">
-                    <dt>Likely employer</dt><dd>@i.LikelyEndClient</dd>
-                    <dt>Sector</dt><dd>@i.Sector</dd>
-                    <dt>Tech stack</dt><dd>@i.TechStack</dd>
-                    <dt>Seniority</dt><dd>@i.Seniority</dd>
-                </dl>
-                @if (!string.IsNullOrWhiteSpace(i.Concerns))
-                {
-                    <h3>Things to check before applying</h3>
-                    <ul>
-                        @foreach (var line in i.Concerns.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-                        {
-                            <li>@line</li>
-                        }
-                    </ul>
-                }
-                <p class="muted small">Generated @UiFormat.Ago(i.GeneratedAt, _now) by @i.Model. AI can be wrong, so check the adverts too.</p>
-            }
-            else if (_insightUnavailable)
-            {
-                <p class="muted">The stored explanation is temporarily unavailable. Try again shortly.</p>
-            }
-            else if (!Enricher.IsConfigured)
-            {
-                <p class="muted">When a Claude API key is added, Ping can read the adverts and name the likely employer, the real stack and anything to check.</p>
-            }
-            else
-            {
-                <p>Claude reads the adverts for this role and explains who is probably hiring, the real stack, and what to check.</p>
-                <button class="btn" disabled="@_busy" @onclick="EnrichAsync">@(_busy ? "Reading the adverts…" : "Explain this role")</button>
-                @if (_error is not null) { <p class="error" role="alert">@_error</p> }
-            }
-        </section>
+        <RoleExplainer @rendermode="InteractiveServer" RoleKey="@c.Key" />
 
         <section class="card">
             <h2>Timeline</h2>
@@ -263,12 +223,8 @@ else
 
     private RoleView? _role;
     private MarketSnapshot? _snapshot;
-    private RoleInsight? _insight;
-    private bool _insightUnavailable;
     private DateTimeOffset _now;
     private bool _loaded;
-    private bool _busy;
-    private string? _error;
 
     private string HeroTint => _role!.Signal.Verdict switch
     {
@@ -289,20 +245,7 @@ else
         _now = Clock.GetUtcNow();
         var snapshot = _snapshot = await Snapshots.GetAsync();
         _role = snapshot.Find(Key);
-        var stored = _role is null ? null : await Enricher.TryGetCachedAsync(_role.Cluster.Key);
-        _insight = stored?.Value;
-        _insightUnavailable = stored is { Available: false };
         _loaded = true;
     }
 
-    private async Task EnrichAsync()
-    {
-        if (_role is null) return;
-        _busy = true;
-        _error = null;
-        var result = await Enricher.EnrichAsync(_role.Cluster);
-        _insight = result.Insight;
-        _error = result.Error;
-        _busy = false;
-    }
 }
