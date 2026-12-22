@@ -24,8 +24,8 @@ public sealed class RoleRadarOptions
     public string? PublicUrl { get; set; }
 
     /// <summary>
-    /// Old addresses of the site, comma-separated (e.g. the sslip address before roleradar.uk). Requests for them are
-    /// redirected permanently to <see cref="PublicUrl"/> with the same path and query (#122). Empty: no redirect.
+    /// Other addresses of the site, comma-separated (the sslip address before roleradar.uk, and www). Requests for them are
+    /// redirected permanently to <see cref="PublicUrl"/> with the same path and query (#122, #124). Empty: no redirect.
     /// </summary>
     public string? RedirectHosts { get; set; }
 

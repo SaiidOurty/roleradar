@@ -54,6 +54,16 @@ public class LegacyHostRedirectTests
     }
 
     [Fact]
+    public void Www_listed_with_the_old_address_goes_to_the_apex_too()   // #124: one canonical host
+    {
+        var redirect = new LegacyHostRedirect(new Uri("https://roleradar.uk"), LegacyHostRedirect.Hosts(Old + ",www.roleradar.uk"));
+
+        Assert.Equal((301, "https://roleradar.uk/insights?category=data"), redirect.For("www.roleradar.uk", "GET", "/insights", "?category=data"));
+        Assert.Equal(301, redirect.For(Old, "GET", "/", "")!.Value.Status);
+        Assert.Null(redirect.For("roleradar.uk", "GET", "/", ""));
+    }
+
+    [Fact]
     public void The_hosts_setting_is_a_comma_separated_list() =>
         Assert.Equal(["a.example", "b.example"], LegacyHostRedirect.Hosts(" a.example , b.example,, "));
 
