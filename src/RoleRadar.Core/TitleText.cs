@@ -30,7 +30,7 @@ public static partial class TitleText
         return WithBrand(place.Length == 0 ? title : $"{title}, {place}");
     }
 
-    /// <summary>A trailing advert reference: "(Ref: 7501)", "- REF 1234", "(Job Ref: AB-12)".</summary>
-    [GeneratedRegex(@"\s*[-–|]?\s*[(\[]?\s*(job\s*)?ref(erence)?\.?\s*(no\.?|number)?\s*[:#]?\s*[A-Z0-9][\w/-]*\s*[)\]]?\s*$", RegexOptions.IgnoreCase)]
+    /// <summary>A trailing advert reference: "(Ref: 7501)", "- REF 1234", "(Job Ref: AB-12)". The code needs a digit, so words such as "Referee" stay.</summary>
+    [GeneratedRegex(@"\s*[-–|]?\s*[(\[]?\s*\b(job\s*)?ref(erence)?\b\.?\s*(no\.?|number)?\s*[:#]?\s*(?=[\w/-]*\d)[A-Z0-9][\w/-]*\s*[)\]]?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex Reference();
 }

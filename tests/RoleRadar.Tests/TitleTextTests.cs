@@ -38,6 +38,9 @@ public class PageTitleTests
     [InlineData("DevOps Engineer Practicum | No experience needed (Ref: 7501)", "London", "DevOps Engineer Practicum | No experience needed, London")]
     [InlineData("Data Engineer - REF 1234", "Leeds", "Data Engineer, Leeds · Role Radar")]
     [InlineData("Data Engineer (Job Ref: AB-12)", "Leeds", "Data Engineer, Leeds · Role Radar")]
+    [InlineData("Football Data Referee", "Leeds", "Football Data Referee, Leeds · Role Radar")]
+    [InlineData("Prefect Engineer", "Leeds", "Prefect Engineer, Leeds · Role Radar")]
+    [InlineData("Data Engineer Reference Data", "Leeds", "Data Engineer Reference Data, Leeds · Role Radar")]
     public void Advert_reference_noise_is_dropped_from_the_title(string title, string place, string expected) =>
         Assert.Equal(expected, TitleText.ForRole(Role(Listing(title: title, location: place))));
 
