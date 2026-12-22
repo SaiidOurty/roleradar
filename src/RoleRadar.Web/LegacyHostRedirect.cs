@@ -1,8 +1,8 @@
 namespace RoleRadar.Web;
 
 /// <summary>
-/// Sends requests for an old address of the site (the sslip address it ran on before roleradar.uk) to the public
-/// address, with the same path and query (#122): 301 for GET and HEAD, 308 for anything else so the method is kept.
+/// Sends requests for another address of the site (the sslip address it ran on before roleradar.uk, and www) to the
+/// public address, with the same path and query (#122, #124): 301 for GET and HEAD, 308 for anything else so the method is kept.
 /// Only the listed hosts are redirected; localhost, internal addresses (Docker's health check) and the public address
 /// itself are always served. Without a public address or any listed host, nothing is redirected.
 /// </summary>
