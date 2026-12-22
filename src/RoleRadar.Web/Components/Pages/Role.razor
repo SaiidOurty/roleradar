@@ -19,7 +19,8 @@ else
 {
     var c = _role.Cluster;
     @* The canonical uses the role's current key, also when it was found by an older one. *@
-    <PageMeta Title="@($"{c.Title} · Role Radar")" Description="@PageDescription.ForRole(_role)" Path="@($"/roles/{Uri.EscapeDataString(c.Key)}")" />
+    <PageMeta Title="@($"{c.Title} · Role Radar")" Description="@PageDescription.ForRole(_role)" Path="@($"/roles/{Uri.EscapeDataString(c.Key)}")"
+              Breadcrumbs="@Breadcrumbs.ForRole(c)" />
 
     <PageHero Title="@c.Title" Tint="@HeroTint">
         <Before><a class="back" href="@CategoryLinks.Href("/", c.Category, "roles")"><Icon Name="back" Size="18" />All @CategoryLinks.NameOf(c.Category) roles</a></Before>
