@@ -5,7 +5,7 @@
 @inject Microsoft.Extensions.Options.IOptions<RoleRadarOptions> Options
 @inject MarketHistoryService History
 
-<PageTitle>Market insights · Role Radar</PageTitle>
+<PageMeta Page="SitePages.Insights" />
 
 <PageHero Title="@($"The UK {(_category is null ? "tech" : CategoryLinks.NameOf(_category))} market right now")" Pose="PingPose.Scan" Tint="lagoon"
           Lead="Counted per role, not per advert, so a job advertised by six agencies counts once. Skills come from titles and the short snippets job boards share, so real demand is higher than shown." />

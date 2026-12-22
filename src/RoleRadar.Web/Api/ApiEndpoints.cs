@@ -50,20 +50,11 @@ public static class ApiEndpoints
                 var (query, error) = await filter.ParseAsync(places, ct);
                 if (error is not null) return error;
                 var snapshot = await s.GetAsync(ct);
-                var feed = RssFeed.Build(snapshot.LiveRoles, SiteRoot(options.Value, http.Request), query!, clock.GetUtcNow(), snapshot.PointOf);
+                var feed = RssFeed.Build(snapshot.LiveRoles, SiteAddress.Root(options.Value, http.Request), query!, clock.GetUtcNow(), snapshot.PointOf);
                 return Results.Text(feed.Declaration + Environment.NewLine + feed.ToString(), "application/rss+xml; charset=utf-8");
             })
             .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();
     }
-
-    /// <summary>
-    /// The site's address for links in the feed: the configured public https address, or failing that the request's own,
-    /// which a client controls through the Host header.
-    /// </summary>
-    internal static Uri SiteRoot(RoleRadarOptions options, HttpRequest request) =>
-        Uri.TryCreate(options.PublicUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var configured) && configured.Scheme == Uri.UriSchemeHttps
-            ? configured
-            : new Uri($"{request.Scheme}://{request.Host}{request.PathBase}/");
 
     internal static bool UnknownCategory(string? category) =>
         !string.IsNullOrEmpty(category) && !string.Equals(category, Categories.AllKey, StringComparison.OrdinalIgnoreCase) && Categories.Find(category) is null;
