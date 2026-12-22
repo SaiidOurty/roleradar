@@ -195,7 +195,7 @@ The visa sponsor register needs no key: it is read from GOV.UK whenever live dat
 Create a **Docker Compose** resource from this repo, using `docker-compose.coolify.yml`. Coolify builds the `web` service, generates `SERVICE_PASSWORD_POSTGRES` for the database, and routes your domain to port 8080. Set the API keys as environment variables.
 
 - Production deploys by hand from `main` once CI is green, and takes a database backup first.
-- The public address is https://roleradar.uk (`RoleRadar__PublicUrl`, from Coolify's `SERVICE_URL_WEB`). Old addresses listed in `RoleRadar__RedirectHosts` (the sslip address) get a permanent redirect to it, done by `LegacyHostRedirect` (#122); keep them on the Coolify service so they still have a certificate.
+- The public address is https://roleradar.uk (`RoleRadar__PublicUrl`, from Coolify's `SERVICE_URL_WEB`). Other addresses listed in `RoleRadar__RedirectHosts` (the old sslip address and `www.roleradar.uk`) get a permanent redirect to it, done by `LegacyHostRedirect` (#122, #124); keep them on the Coolify service so they still have a certificate.
 - The roles map's basemap file is not in the image; how it is served and replaced is in [docs/map-tiles.md](docs/map-tiles.md).
 
 ### Health endpoints
