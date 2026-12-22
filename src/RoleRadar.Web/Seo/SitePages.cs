@@ -43,10 +43,10 @@ public static class SitePages
         "How to reach Role Radar about a wrong role, an advertiser report card, an article correction or a bug, and what the site can't help with.");
 
     public static readonly SitePage Privacy = new("/privacy", "Privacy policy · Role Radar",
-        "Role Radar has no accounts, analytics or advertising. What the server sees, how place searches are cut to a district, and what stays in your browser.");
+        "No accounts, no advertising, and visits counted without cookies. What the server sees, how place searches are cut to a district, and what stays in your browser.");
 
     public static readonly SitePage Cookies = new("/cookies", "Cookie policy · Role Radar",
-        "The two small cookies Role Radar sets, what each one is for and how long it lasts. No analytics, advertising or third-party cookies at all.");
+        "The two small cookies Role Radar sets, what each one is for and how long it lasts. No advertising or third-party cookies, and a visit counter that uses none.");
 
     public static readonly SitePage Terms = new("/terms", "Terms of use · Role Radar",
         "Role Radar's terms: a free portfolio project summarising UK tech job adverts, with automated estimates that are information, not advice.");

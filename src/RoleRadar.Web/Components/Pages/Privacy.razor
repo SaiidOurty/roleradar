@@ -3,7 +3,7 @@
 <PageMeta Page="SitePages.Privacy" />
 
 <PageHero Title="Privacy policy" Pose="PingPose.Read" Tint="mint"
-          Lead="Role Radar has no accounts, no analytics and no advertising. This page says exactly what it does handle." />
+          Lead="Role Radar has no accounts and no advertising, and counts visits without cookies. This page says exactly what it handles." />
 
 <div class="wrap section--tight">
 <article class="card card--big prose">
@@ -15,7 +15,7 @@
     <h2>What Role Radar doesn't do</h2>
     <ul>
         <li>No sign-up or accounts, so it holds no names, email addresses or passwords.</li>
-        <li>No analytics, advertising or tracking scripts, and no scripts, fonts or map tiles loaded from other companies' servers.</li>
+        <li>No advertising, tracking cookies or cross-site tracking, and no fonts or map tiles loaded from other companies' servers. The one outside script is the visit counter described below.</li>
         <li>No selling or sharing of visitor data.</li>
     </ul>
 
@@ -23,6 +23,21 @@
     <p>
         Like any website, the server receives your IP address so it can answer you. Role Radar uses it in memory to apply
         rate limits (for example 60 API requests a minute per address). Its own code doesn't save IP addresses in its database.
+    </p>
+
+    <h2>Counting visits</h2>
+    <p>
+        Role Radar counts page views with <a href="https://umami.is">Umami Cloud</a>, run by Umami Software, Inc., so it can
+        see which pages and articles people find useful. Umami sets no cookies and Role Radar's setup stores nothing in your
+        browser. For each page view Umami receives the page address without its query string (so searches, including any
+        postcode you type, are left out), the site you came from, the page title, your screen size and language, your browser,
+        operating system and device type, and a rough location (country, region and city) worked out from your IP address.
+    </p>
+    <p>
+        Umami doesn't store your IP address in its analytics records. It uses it, with your browser details and a value that
+        changes every month, to make an anonymous visitor code, so a return visit in the same month isn't counted twice.
+        Role Radar's data is held in Umami's EU region and kept for 6 months. If your browser sends a Do Not Track signal,
+        nothing is sent at all. Umami's own <a href="https://umami.is/privacy">privacy policy</a> has the details.
     </p>
 
     <h2>Searching near a place</h2>

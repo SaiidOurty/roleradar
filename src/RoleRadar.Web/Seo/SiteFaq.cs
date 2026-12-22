@@ -28,7 +28,7 @@ public static class SiteFaq
             "No. It means the employer advertises the role itself and holds an A-rated Skilled Worker licence on the Home Office " +
             "register, so it can sponsor. Whether it will for this role is up to the employer."),
         new("Is Role Radar free, and does it keep my data?",
-            "It's free and has no accounts. Your applications and saved searches stay in your own browser, and the site uses no " +
-            "analytics or advertising."),
+            "It's free and has no accounts. Your applications and saved searches stay in your own browser. There's no advertising, " +
+            "and visits are counted with Umami, which uses no cookies."),
     ];
 }
