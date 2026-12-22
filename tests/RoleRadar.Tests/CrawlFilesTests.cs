@@ -35,7 +35,7 @@ public class CrawlFilesTests
         var roles = new[] { Role(Listing(title: "Senior .NET Developer", externalId: "57519228")), Role(older) };
         string RoleUrl(RoleView r) => $"https://roleradar.uk/roles/{Uri.EscapeDataString(r.Cluster.Key)}";
 
-        var sitemap = CrawlFiles.Sitemap(Site, SitePages.All, roles);
+        var sitemap = CrawlFiles.Sitemap(Site, SitePages.All, roles, []);
         var urls = sitemap.Root!.Elements(Ns + "url").ToList();
         var locs = urls.Select(u => (string)u.Element(Ns + "loc")!).ToList();
 
@@ -55,7 +55,7 @@ public class CrawlFilesTests
     [Fact]
     public void Llms_txt_follows_the_llmstxt_format_with_absolute_links()
     {
-        var text = CrawlFiles.LlmsTxt(Site, SitePages.All, Categories.All);
+        var text = CrawlFiles.LlmsTxt(Site, SitePages.All, Categories.All, []);
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
 
         Assert.Equal("# Role Radar", lines[0]);

@@ -6,10 +6,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Blog posts (#132): embedded so the image and the tests read the same files. -->
+    <EmbeddedResource Include="Blog\Posts\*.md" LogicalName="blog/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="RoleRadar.Tests" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.8.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

@@ -1,0 +1,41 @@
+@page "/blog/{Slug}"
+@inject BlogLibrary Blog
+@inject NavigationManager Navigation
+@inject Microsoft.Extensions.Options.IOptions<RoleRadarOptions> Options
+
+@if (_post is { } post)
+{
+    <PageMeta Title="@($"{post.Title} · Role Radar")" Description="@post.Description" Path="@($"/blog/{post.Slug}")"
+              Image="@post.Image" ImageAlt="@post.ImageAlt" Type="article"
+              Breadcrumbs="@Breadcrumbs.ForPost(post)"
+              JsonLd="@StructuredData.ArticleScript(SiteAddress.Root(Options.Value.PublicUrl, new Uri(Navigation.BaseUri)), post)" />
+
+    <PageHero Title="@post.Title" Tint="butter">
+        <Before><a class="back" href="/blog"><Icon Name="back" Size="18" />All articles</a></Before>
+        <ChildContent>
+            <p class="small"><time datetime="@post.Published.ToString("yyyy-MM-dd")">@post.Published.ToString("d MMMM yyyy")</time>@(post.Updated is { } u ? $" · updated {u:d MMMM yyyy}" : "")</p>
+        </ChildContent>
+    </PageHero>
+
+    <div class="wrap section--tight">
+        <article class="card card--big prose">
+            @if (post.Image is { } image)
+            {
+                <img class="blog-featured" src="@image" alt="@post.ImageAlt" />
+            }
+            @((MarkupString)Blog.Html(post))
+        </article>
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+
+    private RoleRadar.Core.BlogPost? _post;
+
+    protected override void OnInitialized()
+    {
+        _post = Blog.Find(Slug);
+        if (_post is null) Navigation.NotFound();   // 404 with the not-found page, also for a post not yet published
+    }
+}

@@ -24,16 +24,20 @@ public static class CrawlFiles
     }
 
     /// <summary>The crawlable fixed pages, then every live role with the day it was last seen.</summary>
-    public static XDocument Sitemap(Uri root, IEnumerable<SitePage> pages, IEnumerable<RoleView> liveRoles) =>
+    /// <param name="posts">Published blog posts only (#132).</param>
+    public static XDocument Sitemap(Uri root, IEnumerable<SitePage> pages, IEnumerable<RoleView> liveRoles, IEnumerable<BlogPost> posts) =>
         new(new XDeclaration("1.0", "utf-8", null),
             new XElement(SitemapNs + "urlset",
                 pages.Where(p => p.Crawl).Select(p => new XElement(SitemapNs + "url", new XElement(SitemapNs + "loc", Url(root, p.Path)))),
+                posts.Select(p => new XElement(SitemapNs + "url",
+                    new XElement(SitemapNs + "loc", Url(root, "/blog/" + p.Slug)),
+                    new XElement(SitemapNs + "lastmod", Day(p.Modified)))),
                 liveRoles.Select(r => new XElement(SitemapNs + "url",
                     new XElement(SitemapNs + "loc", RoleUrl(root, r.Cluster.Key)),
-                    new XElement(SitemapNs + "lastmod", r.Cluster.LastSeenAt.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))))));
+                    new XElement(SitemapNs + "lastmod", Day(r.Cluster.LastSeenAt))))));
 
     /// <summary>llms.txt (llmstxt.org): a title, a one-line summary, then sections of "- [Title](url): note".</summary>
-    public static string LlmsTxt(Uri root, IReadOnlyList<SitePage> pages, IEnumerable<JobCategory> categories)
+    public static string LlmsTxt(Uri root, IReadOnlyList<SitePage> pages, IEnumerable<JobCategory> categories, IReadOnlyList<BlogPost> posts)
     {
         var home = pages.First(p => p.Path == "/");
         var text = new StringBuilder()
@@ -45,6 +49,12 @@ public static class CrawlFiles
             .Append("## Pages\n\n");
         foreach (var page in pages.Where(p => p.Crawl))
             text.Append(Link(page.Title, Url(root, page.Path), page.Description));
+
+        if (posts.Count > 0)
+        {
+            text.Append("\n## Articles\n\n");
+            foreach (var post in posts) text.Append(Link(post.Title, Url(root, "/blog/" + post.Slug), post.Description));
+        }
 
         text.Append("\n## Roles by category\n\n");
         foreach (var category in categories)
@@ -58,6 +68,8 @@ public static class CrawlFiles
             .Append(Link("Sitemap", Url(root, "/sitemap.xml"), "Every page and every live role."))
             .ToString();
     }
+
+    private static string Day(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static string Link(string title, string url, string note) => $"- [{title}]({url}): {note}\n";
 
