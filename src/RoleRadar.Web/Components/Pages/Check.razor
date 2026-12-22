@@ -72,6 +72,22 @@
             }
         </section>
     }
+    @* What the check looks at (#136): server-rendered, so it reads before and without the interactive form. *@
+    <section class="card prose">
+        <h2>What the check looks for</h2>
+        <p>
+            Ping reads the title and text you paste for patterns common in UK job scams, taken from Report Fraud, Which? and
+            JobsAware guidance. Each sign below is one rule; an advert can show several.
+        </p>
+        <ul>
+            @foreach (var sign in ScamDetector.Signs) { <li>@sign</li> }
+        </ul>
+        <p>
+            It then compares the advert with the roles Ping already tracks, matching on the title's words or on wording shared with one of their adverts,
+            to show whether the same job is advertised elsewhere and by whom. A clean result isn't a guarantee: check the
+            company on Companies House, and never pay to apply.
+        </p>
+    </section>
 </div>
 
 @code {

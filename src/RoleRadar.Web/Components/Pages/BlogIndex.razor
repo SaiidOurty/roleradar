@@ -7,10 +7,26 @@
           Lead="What Role Radar's data says about the UK tech job market: ghost jobs, reposts, hidden pay, contracts and visas." />
 
 <div class="wrap section--tight">
+    @* Shown with or without posts (#136): what the articles are and how they're made. *@
+    <section class="card prose">
+        <h2>How the articles are written</h2>
+        <p>
+            Role Radar reads thousands of UK tech job adverts and keeps its own history of each one: when it first appeared,
+            when it was last seen, and how many agencies posted it. The articles use that history to answer questions job
+            seekers ask, such as how to spot a ghost job, why companies repost adverts, what a contract day rate should be,
+            and which employers sponsor visas.
+        </p>
+        <p>
+            Each article starts from Role Radar's own figures or a primary source such as GOV.UK, HMRC or the ONS, dates its
+            numbers and links to where they came from. The <a href="/methodology">editorial policy</a> explains how articles
+            are checked and corrected, and the <a href="/insights">market insights</a> show the live numbers behind them.
+        </p>
+    </section>
+
     @if (_posts.Count == 0)
     {
         <article class="card card--big prose">
-            <p>The first articles are on their way. Until then, the <a href="/insights">market insights</a> show the live numbers.</p>
+            <p>The first articles are on their way.</p>
         </article>
     }
     else
