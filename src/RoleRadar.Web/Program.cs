@@ -65,6 +65,9 @@ builder.Services.AddSingleton<InsightsReports>();
 // A factory, not AddSingleton<BlogLibrary>(): DI would pick the constructor taking a list of files and pass an empty one.
 builder.Services.AddSingleton(sp => new BlogLibrary(sp.GetRequiredService<TimeProvider>()));
 
+// Cookieless page counts with Umami Cloud; off unless the "Analytics" settings name a site (#144).
+builder.Services.AddSingleton(new SiteAnalytics(builder.Configuration.GetSection("Analytics").Get<AnalyticsOptions>() ?? new()));
+
 var app = builder.Build();
 
 await app.Services.InitialiseRoleRadarAsync();
@@ -76,7 +79,7 @@ var legacyHosts = new LegacyHostRedirect(
     Uri.TryCreate(siteOptions.PublicUrl, UriKind.Absolute, out var publicUrl) ? publicUrl : null,
     LegacyHostRedirect.Hosts(siteOptions.RedirectHosts));
 app.Use(legacyHosts.InvokeAsync);
-app.UseSecurityHeaders();
+app.UseSecurityHeaders(app.Services.GetRequiredService<SiteAnalytics>().ContentSecurityPolicy);
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler(new ExceptionHandlerOptions
