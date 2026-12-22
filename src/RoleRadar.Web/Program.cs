@@ -58,6 +58,9 @@ if (!builder.Environment.IsDevelopment() &&
 // No analysis and its last rebuild just failed: 503 with Retry-After instead of a generic error (#54).
 builder.Services.AddExceptionHandler<SnapshotUnavailableHandler>();
 
+// Insights figures, worked out once per snapshot and category (#140).
+builder.Services.AddSingleton<InsightsReports>();
+
 // Blog posts, read once from the build (#132).
 // A factory, not AddSingleton<BlogLibrary>(): DI would pick the constructor taking a list of files and pass an empty one.
 builder.Services.AddSingleton(sp => new BlogLibrary(sp.GetRequiredService<TimeProvider>()));
