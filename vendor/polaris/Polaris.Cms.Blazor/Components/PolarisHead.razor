@@ -1,0 +1,42 @@
+@* Title, description, canonical, robots, share data, translations and structured data. Needs <HeadOutlet /> in App.razor. *@
+@namespace Polaris.Cms.Blazor
+
+<PageTitle>@Seo.Title</PageTitle>
+<HeadContent>
+    @if (Seo.Description.Length > 0)
+    {
+        <meta name="description" content="@Seo.Description" />
+        <meta property="og:description" content="@Seo.Description" />
+    }
+    <meta name="robots" content="@Seo.Robots" />
+    <link rel="canonical" href="@Seo.Canonical" />
+    @foreach (var a in Seo.Alternates)
+    {
+        <link rel="alternate" hreflang="@a.Lang" href="@a.Url" />
+    }
+    @if (Language is not null)
+    {
+        <link rel="alternate" type="application/rss+xml" title="@Language.Label("blog")" href="@Language.RssUrl" />
+    }
+    <meta property="og:type" content="@Seo.Type" />
+    <meta property="og:title" content="@Seo.Title" />
+    <meta property="og:url" content="@Seo.Canonical" />
+    @if (Seo.Image.Length > 0)
+    {
+        <meta property="og:image" content="@Seo.Image" />
+        <meta property="og:image:alt" content="@Seo.ImageAlt" />
+        <meta name="twitter:card" content="summary_large_image" />
+    }
+    @if (Seo.JsonLd.Length > 0)
+    {
+        @((MarkupString)$"<script type=\"application/ld+json\">{Seo.JsonLd}</script>")
+    }
+    @ChildContent
+</HeadContent>
+
+@code {
+    [Parameter, EditorRequired] public required SeoData Seo { get; set; }
+    [Parameter] public SiteLanguage? Language { get; set; }
+    /// <summary>Extra tags for the head. Blazor shows only the last HeadContent of a page, so add yours here.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

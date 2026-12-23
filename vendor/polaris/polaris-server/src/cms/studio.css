@@ -1,0 +1,14 @@
+/*
+  Polaris admin (/studio), loaded only there. The look is shared: studio-theme.css and studio-ui.css.
+  This file only names the site's own article styles and fonts, used by the preview.
+  The colour is BRAND_COLOR in studio/shell-config.tsx.
+*/
+@import "tailwindcss";
+@import "../styles/fonts.css";
+@import "../styles/prose.css";
+@import "./studio-theme.css";
+
+/* The article preview uses the public site's own styles, always on light paper. */
+.studio-preview { background: var(--card); color: var(--text); color-scheme: light; }
+.studio-preview .prose-post { max-width: 760px; margin-inline: auto; }
+.studio-boot { display: grid; place-items: center; min-height: 100dvh; color: var(--text-3); }

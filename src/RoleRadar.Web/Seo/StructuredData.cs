@@ -36,27 +36,6 @@ public static class StructuredData
         }).ToList(),
     });
 
-    /// <summary>A post's BlogPosting (#132): headline, dates, image and who publishes it.</summary>
-    public static string ArticleScript(Uri root, BlogPost post)
-    {
-        var url = SiteAddress.Canonical(root, $"/blog/{post.Slug}");
-        var data = new Dictionary<string, object>
-        {
-            ["@context"] = "https://schema.org",
-            ["@type"] = "BlogPosting",
-            ["headline"] = post.Title,
-            ["description"] = post.Description,
-            ["datePublished"] = post.Published.ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture),
-            ["dateModified"] = post.Modified.ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture),
-            ["mainEntityOfPage"] = url,
-            ["inLanguage"] = "en-GB",
-            ["author"] = new Dictionary<string, string> { ["@type"] = "Organization", ["name"] = "Role Radar", ["url"] = root.AbsoluteUri },
-            ["publisher"] = new Dictionary<string, string> { ["@id"] = root.AbsoluteUri + "#organization" },
-        };
-        if (post.Image is { } image) data["image"] = SiteAddress.Canonical(root, image);
-        return Script(data);
-    }
-
     /// <summary>The whole script tag. The serializer escapes &lt;, &gt; and &amp;, so no value can end the tag early.</summary>
     public static string SiteScript(Uri root)
     {

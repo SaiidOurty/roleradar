@@ -16,7 +16,4 @@ public static class Breadcrumbs
         new($"{CategoryLinks.NameOf(role.Category)} roles", CategoryLinks.Href("/", role.Category)),
         new(role.Title, null),
     ];
-
-    /// <summary>Articles → the post (#132).</summary>
-    public static IReadOnlyList<Crumb> ForPost(BlogPost post) => [new("Articles", "/blog"), new(post.Title, null)];
 }

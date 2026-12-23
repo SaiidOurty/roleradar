@@ -1,0 +1,17 @@
+---
+export const prerender = false;
+import Studio from "../../../layouts/Studio.astro";
+import { getAllArticlesAdmin, toSummary } from "@cms/journal/articles.server";
+
+const status = Astro.url.searchParams.get("status") ?? undefined;
+let view = "articles";
+let props: Record<string, unknown>;
+try {
+  const all = await getAllArticlesAdmin();
+  props = { articles: all.map(toSummary), initialStatus: status, total: all.length };
+} catch {
+  view = "error";
+  props = { message: "Could not load articles. Is the database reachable and migrated?" };
+}
+---
+<Studio title="Articles" view={view} props={props} />

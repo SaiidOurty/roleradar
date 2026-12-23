@@ -1,0 +1,23 @@
+{
+  "site": { "name": "Role Radar", "url": "https://roleradar.uk", "timeZone": "Europe/London", "color": "#5b32d6" },
+  "languages": [
+    { "code": "en", "name": "English", "locale": "en-GB", "blogPath": "/blog", "labels": { "blog": "Articles", "allPosts": "All articles", "noPosts": "No articles yet." } }
+  ],
+  "categories": [
+    { "key": "job-market", "label": "Job market", "description": "What Role Radar's data says about UK tech hiring." },
+    { "key": "pay", "label": "Pay", "description": "Salaries, day rates and the pay adverts leave out." },
+    { "key": "job-hunting", "label": "Job hunting", "description": "Spotting ghost jobs, reposts and agency duplicates." },
+    { "key": "contracting", "label": "Contracting", "description": "Contract roles, day rates and IR35." },
+    { "key": "visas", "label": "Visas", "description": "Roles with visa sponsorship and how to find them." }
+  ],
+  "author": { "name": "Role Radar", "bio": "The UK tech job market from live adverts, read every few hours with duplicate adverts merged." },
+  "pages": [
+    { "title": "UK tech roles", "url": "/", "keywords": ["tech jobs", "job search", "ghost jobs"] },
+    { "title": "Market insights", "url": "/insights", "keywords": ["job market", "skills demand", "pay by skill"] },
+    { "title": "Advertisers", "url": "/advertisers", "keywords": ["recruitment agencies", "reposted jobs"] },
+    { "title": "Check an advert", "url": "/check", "keywords": ["fake job", "is this job real"] },
+    { "title": "Applied roles", "url": "/applied", "keywords": ["job application tracker"] },
+    { "title": "About Role Radar", "url": "/about", "keywords": ["how it works"] },
+    { "title": "API", "url": "/api-docs", "keywords": ["job data api"] }
+  ]
+}

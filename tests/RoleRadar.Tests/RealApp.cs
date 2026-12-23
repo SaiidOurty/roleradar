@@ -13,8 +13,9 @@ namespace RoleRadar.Tests;
 /// arguments, which override appsettings.json as they would in production.
 /// <para>
 /// Nothing can reach the network: every HttpClient the app makes (job boards, registers, postcodes) fails at once, so
-/// the ingestion worker can run without touching a real service. This uses the hook Microsoft's own test host relies on:
-/// the "HostBuilding"/"HostBuilt" diagnostic events, raised on the thread that builds the host.
+/// the ingestion worker can run without touching a real service. Only a stand-in server a test runs on this machine is
+/// reachable. This uses the hook Microsoft's own test host relies on: the "HostBuilding"/"HostBuilt" diagnostic events,
+/// raised on the thread that builds the host.
 /// </para>
 /// </summary>
 public sealed class RealApp : IAsyncDisposable
@@ -84,10 +85,16 @@ public sealed class RealApp : IAsyncDisposable
         await _exited.Task.WaitAsync(StartLimit);
     }
 
-    private sealed class NoNetwork : HttpMessageHandler
+    /// <summary>
+    /// Fails every request at once, except to this machine: a test can start its own stand-in server there, such as
+    /// <see cref="FakePolaris"/> (#152). No real service the app calls lives on a loopback address.
+    /// </summary>
+    private sealed class NoNetwork() : DelegatingHandler(new SocketsHttpHandler())
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            throw new HttpRequestException($"Tests never reach the network ({request.RequestUri?.Host}).");
+            request.RequestUri is { IsLoopback: true }
+                ? base.SendAsync(request, ct)
+                : throw new HttpRequestException($"Tests never reach the network ({request.RequestUri?.Host}).");
     }
 
     private sealed class HostingObserver : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>

@@ -1,0 +1,10 @@
+@page "/blog/category/{Key}"
+@* One category of posts (#152); categories are set in polaris/polaris.config.json. *@
+
+<div class="wrap section--tight">
+    <PolarisPostList Category="@Key" />
+</div>
+
+@code {
+    [Parameter] public required string Key { get; set; }
+}

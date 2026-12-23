@@ -1,0 +1,113 @@
+@* One post: head data, title, key points, contents, text, author, translations and related posts. *@
+@namespace Polaris.Cms.Blazor
+@inject PolarisClient Polaris
+@inject NavigationManager Navigation
+
+@if (_post is not null && _language is not null)
+{
+    <PolarisHead Seo="_post.Seo" Language="_language">
+        @if (_post.MarkdownUrl.Length > 0)
+        {
+            <link rel="alternate" type="text/markdown" href="@_post.MarkdownUrl" />
+        }
+        @Head
+    </PolarisHead>
+    <article class="polaris-post" lang="@_post.Lang">
+        <header class="polaris-post__header">
+            <p class="polaris-meta"><a href="@_language.BlogUrl">@_language.Label("blog")</a> <a href="@_post.Category.Url">@_post.Category.Label</a></p>
+            <h1>@_post.Title</h1>
+            <p class="polaris-meta">
+                <span>@_language.Label("by") @_post.Author</span>
+                <time datetime="@_post.PublishedAt.UtcDateTime.ToString("O")">@_post.DateText</time>
+                @if (_post.UpdatedText.Length > 0)
+                {
+                    <span>@_language.Label("updated") <time datetime="@_post.UpdatedAt.UtcDateTime.ToString("O")">@_post.UpdatedText</time></span>
+                }
+                <span>@_language.Label("minutes").Replace("{n}", _post.ReadingMinutes.ToString())</span>
+            </p>
+            @foreach (var t in _post.Translations)
+            {
+                <p class="polaris-meta"><a href="@t.Url" lang="@t.Lang" hreflang="@t.Lang">@t.LanguageName: @t.Title</a></p>
+            }
+        </header>
+        @if (_post.Image.Length > 0)
+        {
+            <img class="polaris-post__image" src="@_post.Image" srcset="@(_post.ImageSet.Length > 0 ? _post.ImageSet : null)" sizes="(min-width: 820px) 760px, 92vw" width="@_post.ImageWidth" height="@_post.ImageHeight" alt="@_post.ImageAlt" fetchpriority="high" />
+        }
+        @if (_post.Summary.Count > 0)
+        {
+            <section class="polaris-short" aria-labelledby="polaris-short">
+                <h2 id="polaris-short">@_language.Label("inShort")</h2>
+                <ul>
+                    @foreach (var s in _post.Summary)
+                    {
+                        <li>@s</li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (_post.ShowContents)
+        {
+            <nav class="polaris-contents" aria-labelledby="polaris-contents">
+                <h2 id="polaris-contents">@_language.Label("onThisPage")</h2>
+                <ol>
+                    @foreach (var h in _post.Headings.Where(h => h.Level == 2))
+                    {
+                        <li><a href="@($"{_path}#{h.Id}")">@h.Text</a></li>
+                    }
+                </ol>
+            </nav>
+        }
+        <div class="prose-post">@((MarkupString)_post.Html)</div>
+        @ChildContent?.Invoke(_post)
+        @if (_post.AuthorBio.Length > 0)
+        {
+            <p class="polaris-author"><strong>@_post.Author</strong> @_post.AuthorBio</p>
+        }
+    </article>
+    @if (ShowRelated && _post.Related.Count > 0)
+    {
+        <section class="polaris-related" aria-labelledby="polaris-related">
+            <h2 id="polaris-related">@_language.Label("related")</h2>
+            <PolarisCards Posts="_post.Related" HeadingLevel="3" />
+        </section>
+    }
+}
+else if (_down)
+{
+    <p class="polaris-unavailable" role="status">@(_language?.Label("unavailable") ?? "The posts cannot be loaded right now. Please try again in a minute.")</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public required string Slug { get; set; }
+    /// <summary>Language code. Left out, it follows from the address of the page.</summary>
+    [Parameter] public string? Language { get; set; }
+    [Parameter] public bool ShowRelated { get; set; } = true;
+    /// <summary>Your own content after the text, for example a sign-up form.</summary>
+    [Parameter] public RenderFragment<Post>? ChildContent { get; set; }
+    /// <summary>Extra tags for the page's head.</summary>
+    [Parameter] public RenderFragment? Head { get; set; }
+    [CascadingParameter] private HttpContext? Http { get; set; }
+
+    private Post? _post;
+    private SiteLanguage? _language;
+    private string _path = "";
+    private bool _down;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // With <base href="/"> a bare "#part" would lead to the home page.
+        _path = new Uri(Navigation.Uri).AbsolutePath;
+        try
+        {
+            _language = await Polaris.GetLanguageAsync(Language ?? _path);
+            _post = await Polaris.GetPostAsync(Slug, _language.Code);
+            if (_post is null) Navigation.NotFound();
+        }
+        catch (PolarisUnavailableException)
+        {
+            _down = true;
+            if (Http is { Response.HasStarted: false }) Http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+}

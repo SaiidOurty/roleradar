@@ -3,11 +3,8 @@
   <ItemGroup>
     <ProjectReference Include="..\RoleRadar.Core\RoleRadar.Core.csproj" />
     <ProjectReference Include="..\RoleRadar.Infrastructure\RoleRadar.Infrastructure.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Blog posts (#132): embedded so the image and the tests read the same files. -->
-    <EmbeddedResource Include="Blog\Posts\*.md" LogicalName="blog/%(Filename)%(Extension)" />
+    <!-- Polaris CMS (#152), vendored unchanged from the Scentro source package; see vendor/polaris/README.md. -->
+    <ProjectReference Include="..\..\vendor\polaris\Polaris.Cms.Blazor\Polaris.Cms.Blazor.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -15,7 +12,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Markdig" Version="1.8.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

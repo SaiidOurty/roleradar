@@ -4,6 +4,13 @@
 # The database is a standalone Coolify PostgreSQL ("roleradar-db"), so Coolify backs it up nightly to S3.
 # ROLERADAR_DB_CONNECTION is set in Coolify's environment variables, as an Npgsql connection string:
 #   Host=<database uuid>;Port=5432;Database=roleradar;Username=roleradar;Password=...
+#
+# The blog's CMS, Polaris (#152), is the "polaris" service below with a database of its own: a second standalone Coolify
+# PostgreSQL ("roleradar-polaris-db"), backed up the same way. Its settings are Coolify environment variables too:
+#   POLARIS_DATABASE_URL     postgres://polaris:...@<polaris database uuid>:5432/polaris?sslmode=disable
+#   POLARIS_ADMIN_USERNAME, POLARIS_ADMIN_PASSWORD   who signs in at https://roleradar.uk/studio
+#   POLARIS_SESSION_SECRET   signs the admin's sign-in cookie; changing it signs everyone out
+#   POLARIS_CONTENT_KEY      shared by both services: the site sends it to read posts
 
 services:
   web:
@@ -26,6 +33,10 @@ services:
       # The roles map's basemap (#88), uploaded to the server per docs/map-tiles.md; never in the image. Without the
       # file the site works as before, minus the Map option.
       RoleRadar__MapFile: /data/map/uk.pmtiles
+      # The blog's CMS (#152), reached on the app's own network only. A name of its own: "polaris" could be another
+      # app's service on the shared coolify network.
+      Polaris__ServerUrl: http://roleradar-polaris:4321
+      Polaris__ContentKey: ${POLARIS_CONTENT_KEY}
     volumes:
       # Read-only: the app only reads the map file. Docker creates the server folder if it doesn't exist yet.
       - /srv/roleradar/map:/data/map:ro
@@ -47,6 +58,29 @@ services:
       # The app's own network, which Traefik routes through, and the shared one the standalone database is on.
       - iubl3mgg6zn1bptx1ddee08l
       - coolify
+
+  # Polaris CMS (#152): the admin at /studio, the publishing API and uploaded images, all served through the web
+  # service (it passes those paths on), so this has no domain of its own. The site keeps working while it's down;
+  # only the blog says it can't load the articles.
+  polaris:
+    build:
+      context: .
+      dockerfile: polaris/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${POLARIS_DATABASE_URL}
+      ADMIN_USERNAME: ${POLARIS_ADMIN_USERNAME}
+      ADMIN_PASSWORD: ${POLARIS_ADMIN_PASSWORD}
+      STUDIO_SESSION_SECRET: ${POLARIS_SESSION_SECRET}
+      POLARIS_CONTENT_KEY: ${POLARIS_CONTENT_KEY}
+    expose:
+      - "4321"
+    networks:
+      iubl3mgg6zn1bptx1ddee08l:
+        aliases:
+          - roleradar-polaris
+      # Its standalone database is on the shared network.
+      coolify: {}
 
   # One-off step (#98): puts the roles map's basemap on the server's map folder, from the GitHub release, so no server
   # login is needed. It checks the SHA-256, swaps the file in whole, does nothing when the right file is already there,

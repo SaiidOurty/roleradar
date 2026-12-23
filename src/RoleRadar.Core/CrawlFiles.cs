@@ -12,8 +12,8 @@ public static class CrawlFiles
 {
     private static readonly XNamespace SitemapNs = "http://www.sitemaps.org/schemas/sitemap/0.9";
 
-    /// <summary>Paths with nothing to index: the API, Blazor's live connection, the basemap's byte ranges, the health check.</summary>
-    private static readonly string[] NotForCrawlers = ["/api/", "/_blazor", "/map/", "/health"];
+    /// <summary>Paths with nothing to index: the API, Blazor's live connection, the basemap's byte ranges, the health check, the CMS admin.</summary>
+    private static readonly string[] NotForCrawlers = ["/api/", "/_blazor", "/map/", "/health", "/studio"];
 
     public static string Robots(Uri root, IEnumerable<SitePage> pages)
     {
@@ -24,20 +24,20 @@ public static class CrawlFiles
     }
 
     /// <summary>The crawlable fixed pages, then every live role with the day it was last seen.</summary>
-    /// <param name="posts">Published blog posts only (#132).</param>
-    public static XDocument Sitemap(Uri root, IEnumerable<SitePage> pages, IEnumerable<RoleView> liveRoles, IEnumerable<BlogPost> posts) =>
+    /// <param name="articles">Published blog articles only, from Polaris CMS (#152).</param>
+    public static XDocument Sitemap(Uri root, IEnumerable<SitePage> pages, IEnumerable<RoleView> liveRoles, IEnumerable<Article> articles) =>
         new(new XDeclaration("1.0", "utf-8", null),
             new XElement(SitemapNs + "urlset",
                 pages.Where(p => p.Crawl).Select(p => new XElement(SitemapNs + "url", new XElement(SitemapNs + "loc", Url(root, p.Path)))),
-                posts.Select(p => new XElement(SitemapNs + "url",
-                    new XElement(SitemapNs + "loc", Url(root, "/blog/" + p.Slug)),
-                    new XElement(SitemapNs + "lastmod", Day(p.Modified)))),
+                articles.Select(a => new XElement(SitemapNs + "url",
+                    new XElement(SitemapNs + "loc", Url(root, a.Path)),
+                    new XElement(SitemapNs + "lastmod", Day(a.Modified)))),
                 liveRoles.Select(r => new XElement(SitemapNs + "url",
                     new XElement(SitemapNs + "loc", RoleUrl(root, r.Cluster.Key)),
                     new XElement(SitemapNs + "lastmod", Day(r.Cluster.LastSeenAt))))));
 
     /// <summary>llms.txt (llmstxt.org): a title, a one-line summary, then sections of "- [Title](url): note".</summary>
-    public static string LlmsTxt(Uri root, IReadOnlyList<SitePage> pages, IEnumerable<JobCategory> categories, IReadOnlyList<BlogPost> posts)
+    public static string LlmsTxt(Uri root, IReadOnlyList<SitePage> pages, IEnumerable<JobCategory> categories, IReadOnlyList<Article> articles)
     {
         var home = pages.First(p => p.Path == "/");
         var text = new StringBuilder()
@@ -50,10 +50,10 @@ public static class CrawlFiles
         foreach (var page in pages.Where(p => p.Crawl))
             text.Append(Link(page.Title, Url(root, page.Path), page.Description));
 
-        if (posts.Count > 0)
+        if (articles.Count > 0)
         {
             text.Append("\n## Articles\n\n");
-            foreach (var post in posts) text.Append(Link(post.Title, Url(root, "/blog/" + post.Slug), post.Description));
+            foreach (var article in articles) text.Append(Link(article.Title, Url(root, article.Path), article.Description));
         }
 
         text.Append("\n## Roles by category\n\n");

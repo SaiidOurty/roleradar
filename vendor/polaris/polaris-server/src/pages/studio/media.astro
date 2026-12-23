@@ -1,0 +1,20 @@
+---
+export const prerender = false;
+import Studio from "../../layouts/Studio.astro";
+import { getAllArticlesAdmin } from "@cms/journal/articles.server";
+import { listMedia, type MediaItem } from "@cms/studio/media.server";
+
+let items: MediaItem[] = [];
+let loadError: string | undefined;
+const [media, articles] = await Promise.all([listMedia().catch(() => null), getAllArticlesAdmin().catch(() => [])]);
+if (media) items = media;
+else loadError = "Could not load the media library. Is the media table migrated?";
+// Which posts reference each file (body or featured image), so deletes can warn.
+const usage: Record<string, { id: number; title: string }[]> = {};
+for (const it of items) {
+  const needle = `/media/${it.id}`;
+  const used = articles.filter((a) => a.featuredImage.includes(needle) || a.content.includes(needle)).map((a) => ({ id: a.id, title: a.title }));
+  if (used.length) usage[it.id] = used;
+}
+---
+<Studio title="Media" view="media" props={{ initial: items, usage, loadError, count: items.length }} />

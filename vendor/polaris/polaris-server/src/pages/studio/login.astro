@@ -1,0 +1,6 @@
+---
+export const prerender = false;
+import Studio from "../../layouts/Studio.astro";
+import { studioConfigured } from "@cms/studio/auth";
+---
+<Studio title="Sign in" view="login" props={{ configured: studioConfigured() }} />

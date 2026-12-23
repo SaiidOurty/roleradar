@@ -77,14 +77,21 @@ public class CrawlFilesTests
 public sealed class ServedCrawlFilesTests : IAsyncLifetime
 {
     private readonly string _file = Path.Combine(Path.GetTempPath(), $"roleradar-crawl-{Guid.NewGuid():N}.db");
+    private FakePolaris _polaris = null!;
     private RealApp _app = null!;
 
-    public async Task InitializeAsync() =>
+    /// <summary>With the blog's CMS answering (#152), so the article links in llms.txt are checked too.</summary>
+    public async Task InitializeAsync()
+    {
+        _polaris = await FakePolaris.StartAsync();
         _app = await RealApp.StartAsync(new Dictionary<string, string>
         {
             ["ConnectionStrings:RoleRadar"] = $"Data Source={_file}",
             ["RoleRadar:PublicUrl"] = "https://roleradar.uk",
+            ["Polaris:ServerUrl"] = _polaris.Url,
+            ["Polaris:ContentKey"] = FakePolaris.ContentKey,
         });
+    }
 
     [Theory]
     [InlineData("/robots.txt", "text/plain")]
@@ -126,6 +133,7 @@ public sealed class ServedCrawlFilesTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await _app.DisposeAsync();
+        await _polaris.DisposeAsync();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         foreach (var file in new[] { _file, _file + "-wal", _file + "-shm" }) File.Delete(file);
     }

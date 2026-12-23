@@ -1,0 +1,11 @@
+@page "/blog/{Slug}"
+@* A post from Polaris CMS (#152), inside the site's layout. PolarisPost writes the head: title, description, canonical,
+   share data and BlogPosting; an unknown slug is the site's not-found page. *@
+
+<div class="wrap section--tight">
+    <PolarisPost Slug="@Slug" />
+</div>
+
+@code {
+    [Parameter] public required string Slug { get; set; }
+}

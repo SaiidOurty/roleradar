@@ -1,5 +1,6 @@
 @page "/blog"
-@inject BlogLibrary Blog
+@* Role Radar's own head and introduction; the posts come from Polaris CMS (#152). *@
+@inject PolarisClient Polaris
 
 <PageMeta Page="SitePages.Blog" />
 
@@ -23,7 +24,11 @@
         </p>
     </section>
 
-    @if (_posts.Count == 0)
+    @if (_down)
+    {
+        <p class="card" role="status">The articles can't be loaded right now. Please try again in a minute.</p>
+    }
+    else if (_posts.Count == 0)
     {
         <article class="card card--big prose">
             <p>The first articles are on their way.</p>
@@ -31,21 +36,30 @@
     }
     else
     {
-        <ul class="blog-list">
-            @foreach (var post in _posts)
-            {
-                <li class="card">
-                    <h2><a href="@($"/blog/{post.Slug}")">@post.Title</a></h2>
-                    <p>@post.Description</p>
-                    <p class="small muted"><time datetime="@post.Published.ToString("yyyy-MM-dd")">@post.Published.ToString("d MMMM yyyy")</time></p>
-                </li>
-            }
-        </ul>
+        <PolarisCards Posts="_posts" />
     }
 </div>
 
 @code {
-    private IReadOnlyList<RoleRadar.Core.BlogPost> _posts = [];
+    /// <summary>Polaris's largest page: every article on one page until there are more than this.</summary>
+    private const int PageSize = 100;
 
-    protected override void OnInitialized() => _posts = Blog.Published();
+    [CascadingParameter] private HttpContext? Http { get; set; }
+
+    private IReadOnlyList<PostSummary> _posts = [];
+    private bool _down;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _posts = (await Polaris.GetPostsAsync(pageSize: PageSize))?.Items ?? [];
+        }
+        catch (PolarisUnavailableException)
+        {
+            // As Polaris's own pages do: the rest of the site carries on, and crawlers are told to come back.
+            _down = true;
+            if (Http is { Response.HasStarted: false }) Http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        }
+    }
 }

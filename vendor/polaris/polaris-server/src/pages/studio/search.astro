@@ -1,0 +1,13 @@
+---
+export const prerender = false;
+import Studio from '../../layouts/Studio.astro';
+import { site } from '@cms/site';
+import { STUDIO_PATH } from '@cms/journal/config';
+import { getAllArticlesAdmin } from '@cms/journal/articles.server';
+import { urlOf } from '@cms/studio/site-adapter';
+import { searchReport } from '@cms/studio/seo.server';
+
+const [report, all] = await Promise.all([searchReport(), getAllArticlesAdmin()]);
+const edit = Object.fromEntries(all.map((a) => [new URL(urlOf(a), site.url).href.replace(/\/$/, ''), `${STUDIO_PATH}/articles/${a.id}`]));
+---
+<Studio title="Search growth" view="search" props={{ report, edit }} />

@@ -1,0 +1,10 @@
+---
+export const prerender = false;
+import Studio from "../../layouts/Studio.astro";
+import { getAllArticlesAdmin } from "@cms/journal/articles.server";
+import { buildContentGraph } from "@cms/journal/content-graph";
+import { siteHost } from "@cms/studio/indexing.server";
+
+const graph = buildContentGraph(await getAllArticlesAdmin(), siteHost());
+---
+<Studio title="Visualizer" view="visualizer" props={{ graph }} />

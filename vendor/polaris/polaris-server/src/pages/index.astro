@@ -1,0 +1,4 @@
+---
+// Nobody should land here: visitors use the site in front of this server.
+return new Response("Polaris CMS is running. Open /studio on your own site.\n", { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex" } });
+---

@@ -1,0 +1,10 @@
+---
+export const prerender = false;
+import Studio from "../../layouts/Studio.astro";
+import { site } from "@cms/site";
+import { gscConfigured, siteHost } from "@cms/studio/indexing.server";
+import { getSiteUrls } from "@cms/components/studio/tools/site-urls.server";
+
+const urls = await getSiteUrls();
+---
+<Studio title="Indexing" view="indexing" props={{ urls, configured: gscConfigured(), siteUrl: site.url, host: siteHost() }} />

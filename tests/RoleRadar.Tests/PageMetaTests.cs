@@ -21,6 +21,9 @@ public class PageMetaTests
         Assert.Equal(SitePages.All.Count, SitePages.All.Select(p => p.Description).Distinct().Count());
     }
 
+    /// <summary>A blog post or category page (#152): Polaris writes its head (PolarisHead), from what the editor set.</summary>
+    private static bool HeadFromPolaris(string razor) => razor.Contains("<PolarisPost ") || razor.Contains("<PolarisPostList ");
+
     [Fact]
     public void Every_page_sets_its_head_through_PageMeta()
     {
@@ -31,7 +34,7 @@ public class PageMetaTests
         foreach (var file in pages)
         {
             var razor = File.ReadAllText(file);
-            Assert.True(razor.Contains("<PageMeta "), $"{Path.GetFileName(file)} has no <PageMeta>");
+            Assert.True(razor.Contains("<PageMeta ") ^ HeadFromPolaris(razor), $"{Path.GetFileName(file)} needs exactly one of <PageMeta> or a Polaris page component");
             Assert.False(razor.Contains("<PageTitle>"), $"{Path.GetFileName(file)} sets <PageTitle> itself; PageMeta sets it with the share tags");
         }
         // The one site-wide description is gone: each page states its own.
