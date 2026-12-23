@@ -6,7 +6,7 @@ Polaris's RSS feed at `/blog/rss.xml`.
 
 ## How it fits together
 
-- The `polaris` service (`polaris/Dockerfile`) runs the vendored server on the app's private network, with its own
+- The `roleradar-polaris` service (`polaris/Dockerfile`) runs the vendored server on the app's private network, with its own
   PostgreSQL database. It has no public domain.
 - The web app passes `/studio`, `/api/cms`, `/api/mcp`, `/api/cron`, `/media` and `/_polaris` to it (`UsePolaris()`
   in Program.cs), so the admin, the publishing API and uploaded images all live on roleradar.uk.
