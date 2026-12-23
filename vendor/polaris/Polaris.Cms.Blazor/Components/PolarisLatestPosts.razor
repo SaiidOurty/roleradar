@@ -1,0 +1,28 @@
+@* The newest posts, for a home page. Shows nothing when there are none or the server is down. *@
+@namespace Polaris.Cms.Blazor
+@inject PolarisClient Polaris
+
+@if (_posts is { Count: > 0 })
+{
+    <PolarisCards Posts="_posts" HeadingLevel="HeadingLevel" />
+}
+
+@code {
+    [Parameter] public int Count { get; set; } = 3;
+    [Parameter] public string? Language { get; set; }
+    [Parameter] public string? Category { get; set; }
+    [Parameter] public int HeadingLevel { get; set; } = 3;
+    private IReadOnlyList<PostSummary>? _posts;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _posts = (await Polaris.GetPostsAsync(Language, Category, pageSize: Count))?.Items;
+        }
+        catch (PolarisUnavailableException)
+        {
+            _posts = null;
+        }
+    }
+}

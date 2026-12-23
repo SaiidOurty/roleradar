@@ -10,6 +10,7 @@ using RoleRadar.Web;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Web.Health;
 using RoleRadar.Web.Map;
+using Polaris.Cms.Blazor;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -61,9 +62,10 @@ builder.Services.AddExceptionHandler<SnapshotUnavailableHandler>();
 // Insights figures, worked out once per snapshot and category (#140).
 builder.Services.AddSingleton<InsightsReports>();
 
-// Blog posts, read once from the build (#132).
-// A factory, not AddSingleton<BlogLibrary>(): DI would pick the constructor taking a list of files and pass an empty one.
-builder.Services.AddSingleton(sp => new BlogLibrary(sp.GetRequiredService<TimeProvider>()));
+// The blog's CMS (#152): Polaris runs as a private server beside the app (Polaris:ServerUrl); this adds its client, and
+// UsePolaris below puts its admin, API and images on the site's own domain.
+builder.Services.AddPolaris();
+builder.Services.AddSingleton<BlogArticles>();
 
 // Cookieless page counts with Umami Cloud; off unless the "Analytics" settings name a site (#144).
 builder.Services.AddSingleton(new SiteAnalytics(builder.Configuration.GetSection("Analytics").Get<AnalyticsOptions>() ?? new()));
@@ -91,6 +93,9 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+// After the error pages and before rate limits, caching and antiforgery, as Polaris asks: /studio, /api/cms, /api/mcp
+// and /media go to the Polaris server, and an address that isn't found can be a redirect set in the admin.
+app.UsePolaris();
 app.UseRateLimiter();
 app.UseOutputCache();
 app.UseAntiforgery();

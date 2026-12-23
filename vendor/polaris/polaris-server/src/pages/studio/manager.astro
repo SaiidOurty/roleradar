@@ -1,0 +1,66 @@
+---
+export const prerender = false;
+import Studio from "../../layouts/Studio.astro";
+import { getAllArticlesAdmin } from "@cms/journal/articles.server";
+import { buildLinkIndex } from "@cms/journal/link-index.server";
+import { auditText, normalizeUrl } from "@cms/journal/link-audit";
+import { articleHref } from "@cms/journal/config";
+import { settings } from "@cms/settings";
+import { isLive } from "@cms/journal/types";
+import { siteHost } from "@cms/studio/indexing.server";
+import type { AuditRow, LinkSource, TargetRow } from "@cms/components/studio/tools/LinkManager";
+
+/** Paths that exist without being a post or a known site page. */
+const STATIC_PREFIXES = [...settings.languages.flatMap((l) => [`${l.categoryPath}/`, `${l.blogPath}/rss.xml`]), "/media/", "/?", "/#"];
+
+const host = siteHost();
+const all = await getAllArticlesAdmin();
+const generated = (await buildLinkIndex([])).filter((t) => t.type !== "Article");
+const byPath = new Map(all.map((a) => [normalizeUrl(articleHref(a.slug, a.lang)), a]));
+const targetByPath = new Map(generated.map((t) => [normalizeUrl(t.url), t]));
+const audits = all.map((a) => ({ a, audit: auditText(a.content, null, host) }));
+
+// Reverse index: who links to each post and site page.
+const inbound = new Map<string, LinkSource[]>();
+for (const { a, audit } of audits) {
+  const self = normalizeUrl(articleHref(a.slug, a.lang));
+  for (const l of audit.links) {
+    if (l.type !== "internal") continue;
+    const p = normalizeUrl(l.url, host);
+    if (p === self) continue;
+    if (!byPath.has(p) && !targetByPath.has(p)) continue;
+    const list = inbound.get(p) ?? [];
+    list.push({ id: a.id, title: a.title, url: articleHref(a.slug, a.lang), live: isLive(a), anchor: l.anchor });
+    inbound.set(p, list);
+  }
+}
+const dupKey = (l: { type: string; url: string }) => (l.type === "internal" ? normalizeUrl(l.url, host) : l.url.trim().toLowerCase().replace(/\/$/, ""));
+const rows: AuditRow[] = audits.map(({ a, audit }) => {
+  const self = normalizeUrl(articleHref(a.slug, a.lang));
+  const dups = new Set(audit.duplicates.map((d) => d.url));
+  return {
+    id: a.id,
+    title: a.title || "(untitled)",
+    url: articleHref(a.slug, a.lang),
+    status: a.status,
+    publishedAt: a.publishedAt,
+    live: isLive(a),
+    internal: audit.internal,
+    external: audit.external,
+    duplicates: audit.duplicates,
+    links: audit.links.map((l) => {
+      const dup = dups.has(dupKey(l));
+      if (l.type !== "internal") return { ...l, dup, target: "ok" as const };
+      const p = normalizeUrl(l.url, host);
+      const article = byPath.get(p);
+      const known = !!article || targetByPath.has(p) || p === "/" || STATIC_PREFIXES.some((s) => p.startsWith(s));
+      return { ...l, dup, target: article && !isLive(article) ? ("draft" as const) : known ? ("ok" as const) : ("missing" as const) };
+    }),
+    inbound: inbound.get(self) ?? [],
+  };
+});
+const targets: TargetRow[] = generated
+  .map((t) => ({ title: t.title, url: t.url, type: t.type as TargetRow["type"], meta: t.meta ?? "", inbound: inbound.get(normalizeUrl(t.url)) ?? [] }))
+  .filter((t) => t.inbound.length);
+---
+<Studio title="Link Manager" view="manager" props={{ rows, targets }} />

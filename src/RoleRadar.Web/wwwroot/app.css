@@ -494,10 +494,7 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .map-radius { fill: var(--action); fill-opacity: .06; stroke: var(--action); stroke-width: 1.5; }
 .map-visitor { fill: var(--sunny); fill-opacity: 1; stroke: var(--ink); stroke-width: 2; }
 
-/* Blog (#132): the index list and a post's featured image. */
-.blog-list { list-style: none; padding: 0; margin: 0; }
-.blog-list h2 { margin-bottom: .4rem; }
-.blog-featured { display: block; width: 100%; height: auto; border-radius: var(--radius); margin-bottom: var(--space-m); }
+/* Prose pages: images and tables inside the text. */
 .prose img { max-width: 100%; height: auto; border-radius: var(--radius-s); }
 .prose table { border-collapse: collapse; width: 100%; margin-block: var(--space-s); }
 .prose th, .prose td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); }
@@ -509,3 +506,6 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .ext-link::after { content: ""; display: inline-block; width: 14px; height: 14px; margin-left: .25em; vertical-align: -2px; background: currentColor;
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E") center / contain no-repeat;
             mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* Polaris CMS (#152): its blog components take the site's link colour, width and corners. */
+:root { --polaris-accent: var(--action); --polaris-width: 46rem; --polaris-radius: var(--radius-s); }

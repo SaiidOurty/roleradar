@@ -45,7 +45,8 @@ public sealed class TrustPagesTests : IAsyncLifetime
     [Fact]
     public async Task The_blog_and_status_pages_explain_themselves_before_any_data_loads()
     {
-        Assert.Contains("How the articles are written", await _app.Http.GetStringAsync("/blog"));
+        // Also while the blog's CMS is out of reach, as it is here (#152): the page answers 503 but still explains itself.
+        Assert.Contains("How the articles are written", await (await _app.Http.GetAsync("/blog")).Content.ReadAsStringAsync());
         Assert.Contains("What this page shows", await _app.Http.GetStringAsync("/status"));
     }
 

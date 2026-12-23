@@ -1,0 +1,53 @@
+{
+  "name": "polaris-server",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Polaris CMS as its own small server: the admin, API, MCP endpoint and a read API, for sites that are not built with Astro or Next.js.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node scripts/start.mjs --dev",
+    "build": "astro build",
+    "start": "node scripts/start.mjs",
+    "check": "astro check",
+    "db:dev": "node scripts/dev-db.mjs",
+    "test": "node --test scripts/config.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.2.2",
+    "@astrojs/react": "7.1.11",
+    "astro": "7.5.3",
+    "drizzle-orm": "0.45.4",
+    "hast-util-to-string": "3.0.1",
+    "lowlight": "3.3.0",
+    "postgres": "3.4.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "rehype-parse": "9.0.1",
+    "rehype-remark": "10.0.1",
+    "rehype-stringify": "10.0.1",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "remark-rehype": "11.1.2",
+    "remark-stringify": "11.0.0",
+    "sharp": "0.35.5",
+    "unified": "11.0.5",
+    "unist-util-visit": "5.2.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@electric-sql/pglite": "0.5.15",
+    "@electric-sql/pglite-socket": "0.2.18",
+    "@tailwindcss/vite": "4.3.4",
+    "@types/hast": "3.0.4",
+    "@types/mdast": "4.0.4",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.4",
+    "typescript": "6.0.3"
+  }
+}

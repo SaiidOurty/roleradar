@@ -19,6 +19,8 @@
     <link rel="preload" href="fonts/onest-latin-var.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["RoleRadar.Web.styles.css"]" />
+    @* The blog's cards and posts (#152); colours follow --polaris-accent in app.css. *@
+    <link rel="stylesheet" href="@Assets["_content/Polaris.Cms.Blazor/polaris.css"]" />
     @* Each page's description, canonical and share tags come from its <PageMeta>; who runs the site is the same everywhere. *@
     @((MarkupString)StructuredData.SiteScript(SiteAddress.Root(Options.Value, HttpContext.Request)))
     @* Cookieless page counts (#144); empty when analytics is off. *@

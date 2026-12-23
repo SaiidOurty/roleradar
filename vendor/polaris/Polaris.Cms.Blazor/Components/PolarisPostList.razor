@@ -1,0 +1,90 @@
+@* The blog index, or one category or tag, with paging (?page=2, ?tag=name). *@
+@namespace Polaris.Cms.Blazor
+@inject PolarisClient Polaris
+@inject NavigationManager Navigation
+
+@if (_page is not null && _language is not null)
+{
+    <PolarisHead Seo="_page.Seo" Language="_language">@Head</PolarisHead>
+    <div class="polaris-list">
+        <header class="polaris-list__header">
+            <h1>@(string.IsNullOrEmpty(Tag) ? _page.Heading : Tag)</h1>
+            @if (_page.Blurb.Length > 0)
+            {
+                <p>@_page.Blurb</p>
+            }
+            @if (_page.Categories.Count > 1)
+            {
+                <ul class="polaris-topics">
+                    <li><a href="@_language.BlogUrl" aria-current="@(Category is null && string.IsNullOrEmpty(Tag) ? "page" : null)">@_language.Label("allPosts")</a></li>
+                    @foreach (var c in _page.Categories)
+                    {
+                        <li><a href="@c.Url" aria-current="@(c.Key == Category ? "page" : null)">@c.Label</a></li>
+                    }
+                </ul>
+            }
+        </header>
+        @if (_page.Items.Count == 0)
+        {
+            <p>@_language.Label("noPosts")</p>
+        }
+        else
+        {
+            <PolarisCards Posts="_page.Items" />
+        }
+        @if (_page.TotalPages > 1)
+        {
+            <nav class="polaris-paging" aria-label="@_language.Label("allPosts")">
+                @if (_page.NewerUrl.Length > 0)
+                {
+                    <a rel="prev" href="@WithTag(_page.NewerUrl)">@_language.Label("newer")</a>
+                }
+                <span>@_page.Page / @_page.TotalPages</span>
+                @if (_page.OlderUrl.Length > 0)
+                {
+                    <a rel="next" href="@WithTag(_page.OlderUrl)">@_language.Label("older")</a>
+                }
+            </nav>
+        }
+    </div>
+}
+else if (_down)
+{
+    <p class="polaris-unavailable" role="status">@(_language?.Label("unavailable") ?? "The posts cannot be loaded right now. Please try again in a minute.")</p>
+}
+
+@code {
+    /// <summary>Key of a category; leave out for the whole blog.</summary>
+    [Parameter] public string? Category { get; set; }
+    /// <summary>Language code. Left out, it follows from the address of the page.</summary>
+    [Parameter] public string? Language { get; set; }
+    [Parameter] public int? PageSize { get; set; }
+    /// <summary>Extra tags for the page's head.</summary>
+    [Parameter] public RenderFragment? Head { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? PageNumber { get; set; }
+    [SupplyParameterFromQuery(Name = "tag")] private string? Tag { get; set; }
+    [CascadingParameter] private HttpContext? Http { get; set; }
+
+    private PostPage? _page;
+    private SiteLanguage? _language;
+    private bool _down;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _language = await Polaris.GetLanguageAsync(Language ?? new Uri(Navigation.Uri).AbsolutePath);
+            var number = int.TryParse(PageNumber, out var n) && n > 0 ? n : 1;
+            _page = await Polaris.GetPostsAsync(_language.Code, Category, Tag, number, PageSize);
+            // An unknown category, or a page after the last one.
+            if (_page is null || _page.Page != number) Navigation.NotFound();
+        }
+        catch (PolarisUnavailableException)
+        {
+            _down = true;
+            if (Http is { Response.HasStarted: false }) Http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+
+    private string WithTag(string url) => string.IsNullOrEmpty(Tag) ? url : $"{url}{(url.Contains('?') ? '&' : '?')}tag={Uri.EscapeDataString(Tag)}";
+}

@@ -1,0 +1,8 @@
+---
+export const prerender = false;
+import Studio from '../../layouts/Studio.astro';
+import { runSiteAudit } from '@cms/studio/seo.server';
+
+const audit = await runSiteAudit();
+---
+<Studio title="SEO audit" view="seo" props={{ audit }} />

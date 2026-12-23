@@ -1,0 +1,17 @@
+---
+export const prerender = false;
+import Studio from "../../layouts/Studio.astro";
+import { getAllArticlesAdmin } from "@cms/journal/articles.server";
+import { mediaStats } from "@cms/studio/media.server";
+
+let props: Record<string, unknown>;
+let view = "dashboard";
+try {
+  const [all, media] = await Promise.all([getAllArticlesAdmin(), mediaStats().then((m) => m ?? null).catch(() => null)]);
+  props = { all, media };
+} catch {
+  view = "error";
+  props = { message: "Could not load articles. Is DATABASE_URL set and the database migrated? (The container runs migrations on start.)" };
+}
+---
+<Studio title="Dashboard" view={view} props={props} />

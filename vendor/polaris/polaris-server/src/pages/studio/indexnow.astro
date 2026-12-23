@@ -1,0 +1,10 @@
+---
+export const prerender = false;
+import Studio from "../../layouts/Studio.astro";
+import { site } from "@cms/site";
+import { indexNowKey } from "@cms/studio/indexing.server";
+import { getSiteUrls } from "@cms/components/studio/tools/site-urls.server";
+
+const urls = await getSiteUrls();
+---
+<Studio title="IndexNow" view="indexnow" props={{ urls, indexNowKey: indexNowKey(), siteUrl: site.url }} />

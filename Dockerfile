@@ -8,6 +8,8 @@ COPY RoleRadar.slnx ./
 COPY src/RoleRadar.Core/RoleRadar.Core.csproj src/RoleRadar.Core/
 COPY src/RoleRadar.Infrastructure/RoleRadar.Infrastructure.csproj src/RoleRadar.Infrastructure/
 COPY src/RoleRadar.Web/RoleRadar.Web.csproj src/RoleRadar.Web/
+# The Polaris CMS client (#152), vendored: small, so copied whole for the restore.
+COPY vendor/polaris/Polaris.Cms.Blazor/ vendor/polaris/Polaris.Cms.Blazor/
 RUN dotnet restore src/RoleRadar.Web/RoleRadar.Web.csproj
 
 COPY src/ src/

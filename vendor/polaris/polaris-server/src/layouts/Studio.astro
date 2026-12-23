@@ -1,0 +1,49 @@
+---
+// Polaris CMS admin shell (served at /studio). The site's CSP allows no inline script, so the Studio is not built from
+// Astro islands (they inline a loader script): the page carries its data as a JSON data block
+// (not executed, so CSP-safe) and one bundled module (src/cms/studio-mount.tsx) renders the React
+// view into #studio-root. The saved theme comes from a cookie, so it is right from the first paint.
+import "@cms/studio.css";
+import "@cms/studio-ui.css";
+import { BRAND_COLOR } from "@cms/studio/shell-config";
+import { LOOK_COOKIE, readLook, studioThemeCss } from "@cms/studio/theme";
+import { settings } from "@cms/settings";
+
+interface Props {
+  title: string;
+  /** Key of the React view in src/cms/components/studio/pages.tsx. */
+  view: string;
+  props?: unknown;
+}
+const { title, view, props = {} } = Astro.props;
+// Second lock behind src/middleware.ts: if a request ever gets here without passing the gate, fail closed.
+if (view !== "login" && !(Astro.locals as { studio?: boolean }).studio) throw new Error("Studio page requested without a session");
+// JSON in a data block: escape "<" so the content can never close the element.
+const data = JSON.stringify({ view, props, pathname: Astro.url.pathname.replace(/\/$/, "") || "/studio" }).replace(/</g, "\\u003c");
+const siteSettings = JSON.stringify(settings).replace(/</g, "\\u003c");
+// A file, not an inline <style>: the CSP is style-src 'self'. The version changes with the colours.
+const css = studioThemeCss(BRAND_COLOR);
+const themeVersion = [...css].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+const look = readLook(Astro.cookies.get(LOOK_COOKIE)?.value);
+---
+<!doctype html>
+<html lang="en" data-theme={look.theme} data-side={look.side}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content={look.theme === 'system' ? 'light dark' : look.theme} />
+    <title>{`${title} · Polaris CMS · ${settings.site.name}`}</title>
+    <link rel="icon" href="/_polaris/polaris.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href={`/studio/theme.css?v=${themeVersion}`} />
+  </head>
+  <body>
+    <div id="studio-root"><p class="studio-boot">Loading Polaris CMS…</p></div>
+    <script type="application/json" id="polaris-settings" set:html={siteSettings}></script>
+    <script type="application/json" id="studio-data" set:html={data}></script>
+    <noscript><p class="studio-boot">Polaris CMS needs JavaScript.</p></noscript>
+    <script>
+      import "../cms/studio-mount";
+    </script>
+  </body>
+</html>

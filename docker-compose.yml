@@ -20,6 +20,9 @@ services:
       RoleRadar__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
       # Coolify sets SERVICE_URL_WEB to the public address; RSS links use it rather than the request Host header.
       RoleRadar__PublicUrl: ${SERVICE_URL_WEB:-}
+      # The blog's CMS (#152): only with --profile cms; without it /blog says the articles can't be loaded.
+      Polaris__ServerUrl: http://polaris:4321
+      Polaris__ContentKey: ${POLARIS_CONTENT_KEY:-}
     expose:
       - "8080"
 
@@ -38,5 +41,43 @@ services:
       timeout: 5s
       retries: 10
 
+  # Polaris CMS (#152) and its own database:  docker compose --profile cms up --build
+  # Set the POLARIS_* values in .env first (see .env.example); the admin is then at /studio on the web service.
+  polaris-db:
+    image: postgres:17-alpine
+    profiles: ["cms"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: polaris
+      POSTGRES_USER: polaris
+      POSTGRES_PASSWORD: ${POLARIS_DB_PASSWORD:-}
+    volumes:
+      - polarisdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U polaris -d polaris"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  polaris:
+    build:
+      context: .
+      dockerfile: polaris/Dockerfile
+    profiles: ["cms"]
+    restart: unless-stopped
+    depends_on:
+      polaris-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://polaris:${POLARIS_DB_PASSWORD}@polaris-db:5432/polaris?sslmode=disable
+      SITE_URL: http://localhost:8080
+      ADMIN_USERNAME: ${POLARIS_ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${POLARIS_ADMIN_PASSWORD:-}
+      STUDIO_SESSION_SECRET: ${POLARIS_SESSION_SECRET:-}
+      POLARIS_CONTENT_KEY: ${POLARIS_CONTENT_KEY:-}
+    expose:
+      - "4321"
+
 volumes:
   pgdata:
+  polarisdata:

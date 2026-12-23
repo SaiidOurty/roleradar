@@ -1,0 +1,14 @@
+---
+export const prerender = false;
+import Studio from "../../layouts/Studio.astro";
+import { getLiveArticles } from "@cms/journal/articles.server";
+import { buildLinkIndex } from "@cms/journal/link-index.server";
+
+const ORDER = { Article: 0, Stitch: 1, Hub: 2, Tool: 3 } as const;
+const index = await buildLinkIndex(await getLiveArticles("all"));
+// Browsing order: posts (pillars first), then pages and blog listings A-Z.
+const rows = index
+  .map(({ title, url, type, keywords, isPillar, meta }) => ({ title, url, type, keywords, isPillar: !!isPillar, ...(meta ? { meta } : {}) }))
+  .sort((a, b) => ORDER[a.type] - ORDER[b.type] || Number(b.isPillar) - Number(a.isPillar) || a.title.localeCompare(b.title));
+---
+<Studio title="Link Genius" view="links" props={{ rows }} />

@@ -1,0 +1,18 @@
+---
+export const prerender = false;
+import Studio from '../../layouts/Studio.astro';
+import { getSession, listLogins, listSessions } from '@cms/studio/auth';
+import { securityChecks } from '@cms/studio/security-checks';
+import type { LoginRow, SessionRow } from '@cms/components/studio/views/Security';
+
+let sessions: SessionRow[] = [];
+let logins: LoginRow[] = [];
+let loadError: string | undefined;
+try {
+  const me = await getSession(Astro.cookies);
+  if (me) [sessions, logins] = await Promise.all([listSessions(me.id), listLogins()]);
+} catch {
+  loadError = 'Could not load sign-ins. Is the database migrated?';
+}
+---
+<Studio title="Security" view="security" props={{ sessions, logins, checks: securityChecks(), loadError }} />

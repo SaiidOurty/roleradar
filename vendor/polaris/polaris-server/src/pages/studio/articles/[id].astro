@@ -1,0 +1,25 @@
+---
+export const prerender = false;
+import Studio from "../../../layouts/Studio.astro";
+import { getAllArticlesAdmin } from "@cms/journal/articles.server";
+import { buildLinkIndex } from "@cms/journal/link-index.server";
+import { BLOG_LANGS } from "@cms/journal/config";
+import { siteHost } from "@cms/studio/indexing.server";
+
+const id = Astro.params["id"] ?? "";
+const isNew = id === "new";
+const numericId = Number(id);
+const all = await getAllArticlesAdmin();
+const article = isNew ? null : (all.find((a) => a.id === numericId) ?? null);
+if (!isNew && !article) return new Response("Article not found", { status: 404 });
+const others = all.filter((a) => a.id !== article?.id);
+const linkIndexes = Object.fromEntries(await Promise.all(BLOG_LANGS.map(async (l) => [l, await buildLinkIndex(others, l)] as const)));
+const props = {
+  initial: article,
+  linkIndexes,
+  pillars: others.filter((a) => a.isPillar).map((a) => ({ id: a.id, title: a.title, lang: a.lang })),
+  others: others.map((a) => ({ id: a.id, title: a.title, lang: a.lang, translationKey: a.translationKey })),
+  host: siteHost(),
+};
+---
+<Studio title={isNew ? "New article" : "Edit article"} view="editor" props={props} />

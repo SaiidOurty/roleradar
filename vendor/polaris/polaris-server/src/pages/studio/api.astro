@@ -1,0 +1,15 @@
+---
+export const prerender = false;
+import Studio from "../../layouts/Studio.astro";
+import { site } from "@cms/site";
+import { listApiKeys, type ApiKeyRecord } from "@cms/studio/api-keys";
+
+let keys: ApiKeyRecord[] = [];
+let loadError: string | undefined;
+try {
+  keys = await listApiKeys();
+} catch {
+  loadError = "Could not load keys. Is the cms_api_keys table migrated?";
+}
+---
+<Studio title="API keys" view="api" props={{ keys, loadError, siteUrl: site.url }} />

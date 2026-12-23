@@ -1,0 +1,32 @@
+@* A list of posts as cards. *@
+@namespace Polaris.Cms.Blazor
+
+<ul class="polaris-cards">
+    @foreach (var p in Posts)
+    {
+        <li class="polaris-card">
+            @if (p.Image.Length > 0)
+            {
+                <img class="polaris-card__image" src="@p.Image" srcset="@(p.ImageSet.Length > 0 ? p.ImageSet : null)" sizes="(min-width: 900px) 360px, (min-width: 600px) 45vw, 92vw" alt="" loading="lazy" decoding="async" />
+            }
+            <div class="polaris-card__text">
+                <p class="polaris-meta"><a href="@p.Category.Url">@p.Category.Label</a> <time datetime="@p.PublishedAt.UtcDateTime.ToString("O")">@p.DateText</time></p>
+                @if (HeadingLevel == 3)
+                {
+                    <h3 class="polaris-card__title"><a href="@p.Url">@p.Title</a></h3>
+                }
+                else
+                {
+                    <h2 class="polaris-card__title"><a href="@p.Url">@p.Title</a></h2>
+                }
+                <p class="polaris-card__excerpt">@p.Excerpt</p>
+            </div>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public required IReadOnlyList<PostSummary> Posts { get; set; }
+    /// <summary>2 (default) or 3, to fit the headings around the list.</summary>
+    [Parameter] public int HeadingLevel { get; set; } = 2;
+}

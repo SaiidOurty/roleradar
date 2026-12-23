@@ -1,0 +1,15 @@
+---
+export const prerender = false;
+import Studio from '../../layouts/Studio.astro';
+import { listNotFound, listRedirects, type MissingRow, type RedirectRow } from '@cms/studio/redirects.server';
+
+let redirects: RedirectRow[] = [];
+let missing: MissingRow[] = [];
+let loadError: string | undefined;
+try {
+  [redirects, missing] = await Promise.all([listRedirects(), listNotFound()]);
+} catch {
+  loadError = 'Could not load redirects. Is the database migrated?';
+}
+---
+<Studio title="Redirects" view="redirects" props={{ redirects, missing, loadError }} />
