@@ -23,12 +23,14 @@ public class PolarisDeployTests
     }
 
     [Fact]
-    public void The_site_reaches_polaris_by_the_name_only_its_own_network_gives_it()
+    public void The_site_reaches_polaris_by_its_service_name()
     {
         var compose = Read("docker-compose.coolify.yml");
 
+        // The service name, not a network alias: Coolify rewrites networks and drops aliases (#154).
         Assert.Contains("Polaris__ServerUrl: http://roleradar-polaris:4321", compose);
-        Assert.Contains("- roleradar-polaris", compose);
+        Assert.Matches(new Regex("^  roleradar-polaris:$", RegexOptions.Multiline), compose);
+        Assert.DoesNotContain("aliases:", compose);
         Assert.Contains("\"ServerUrl\": \"http://roleradar-polaris:4321\"", Read("src", "RoleRadar.Web", "appsettings.json"));
         // Both sides take the same key; neither file holds a secret.
         Assert.Contains("Polaris__ContentKey: ${POLARIS_CONTENT_KEY}", compose);
