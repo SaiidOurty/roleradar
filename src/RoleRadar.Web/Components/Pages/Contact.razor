@@ -1,18 +1,70 @@
 @page "/contact"
+@using RoleRadar.Infrastructure.Contact
+@inject IContactMailer Mailer
+@inject ContactRateLimit Limit
+@inject NavigationManager Nav
+@inject TimeProvider Clock
+@inject ILogger<Contact> Log
 
 <PageMeta Page="SitePages.Contact" />
 
 <PageHero Title="Contact" Pose="PingPose.Wave" Tint="lilac"
-          Lead="Questions, corrections and bug reports about Role Radar all go to one place, so nothing gets lost." />
+          Lead="Questions, corrections and bug reports about Role Radar: write here and a person reads every message." />
 
 <div class="wrap section--tight">
 <article class="card card--big prose">
-    <h2>Open an issue on GitHub</h2>
+    <h2 id="write">Send a message</h2>
     <p>
-        Role Radar is a portfolio project by Saïd Ourty, and its code is public. The quickest way to reach the author is to
-        <a href="https://github.com/SaiidOurty/roleradar/issues">open an issue on GitHub</a>. You need a free GitHub account,
-        and what you write there is public, so please don't include personal details.
+        Your message goes to <strong>@Inbox</strong>, and the reply comes from there. You can also write to that address
+        directly. The <a href="/privacy#contact-form">privacy policy</a> says how messages are handled.
     </p>
+
+    <div id="contact-status" role="status" aria-live="polite">
+        @if (Sent == 1)
+        {
+            <p class="contact-note contact-note--ok">Thanks, your message is on its way. Replies usually come within a few days.</p>
+        }
+        else if (_outcome == Outcome.TooMany)
+        {
+            <p class="contact-note contact-note--warn">That's a lot of messages from your connection in the last hour. Please try again later, or write to @Inbox directly.</p>
+        }
+        else if (_outcome == Outcome.Unavailable)
+        {
+            <p class="contact-note contact-note--warn">The form can't send right now. Please write to @Inbox directly; your message is below so you can copy it.</p>
+        }
+        else if (_outcome == Outcome.Failed)
+        {
+            <p class="contact-note contact-note--warn">Your message didn't send. Please try again in a minute, or write to @Inbox directly; your message is below.</p>
+        }
+    </div>
+
+    <EditForm EditContext="_context" FormName="contact" OnSubmit="SendAsync" Enhance class="contact-form" novalidate>
+        <div class="field">
+            <label for="contact-name">Your name</label>
+            <InputText id="contact-name" @bind-Value="Input.Name" autocomplete="name" maxlength="@ContactForm.NameMax" required
+                       aria-describedby="@ErrorId("name")" />
+            @Error("name")
+        </div>
+        <div class="field">
+            <label for="contact-email">Your email address</label>
+            <InputText id="contact-email" type="email" @bind-Value="Input.Email" autocomplete="email" maxlength="@ContactForm.EmailMax" required
+                       aria-describedby="@ErrorId("email")" />
+            @Error("email")
+        </div>
+        <div class="field">
+            <label for="contact-message">Message</label>
+            <InputTextArea id="contact-message" rows="8" @bind-Value="Input.Message" maxlength="@ContactForm.MessageMax" required
+                           aria-describedby="@(ErrorId("message") ?? "contact-message-hint")" />
+            <span id="contact-message-hint" class="muted small">Up to @ContactForm.MessageMax.ToString("N0") characters. For a role, include its address.</span>
+            @Error("message")
+        </div>
+        @* A trap for bots: people never see or fill it. A message with it filled is answered as sent and dropped. *@
+        <div class="contact-form__trap" aria-hidden="true">
+            <label for="contact-website">Leave this empty</label>
+            <InputText id="contact-website" @bind-Value="Input.Website" tabindex="-1" autocomplete="off" />
+        </div>
+        <button type="submit" class="btn">Send message</button>
+    </EditForm>
 
     <h2>What to get in touch about</h2>
     <ul>
@@ -21,6 +73,13 @@
         <li><strong>A correction to an article.</strong> Name the article and the claim, and link a source if you have one.</li>
         <li><strong>A bug or an idea.</strong> What you did, what you expected and what happened.</li>
     </ul>
+
+    <h2>Or open an issue on GitHub</h2>
+    <p>
+        Role Radar is a portfolio project by Saïd Ourty, and its code is public. Bugs and ideas can also go in a
+        <a href="https://github.com/SaiidOurty/roleradar/issues">GitHub issue</a>. You need a free GitHub account, and what you
+        write there is public, so please don't include personal details.
+    </p>
 
     <h2>What Role Radar can't help with</h2>
     <p>
@@ -31,3 +90,82 @@
     <p>See also <a href="/methodology">how the data is gathered</a> and the <a href="/privacy">privacy policy</a>.</p>
 </article>
 </div>
+
+@code {
+    private enum Outcome { None, TooMany, Unavailable, Failed }
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "contact")] private ContactInput? Input { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sent")] private int? Sent { get; set; }
+
+    private IReadOnlyDictionary<string, string> _errors = new Dictionary<string, string>();
+    private Outcome _outcome;
+    private EditContext _context = null!;
+    private ValidationMessageStore _messages = null!;
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        _context = new EditContext(Input);
+        _messages = new ValidationMessageStore(_context);   // marks the fields invalid, so the inputs get aria-invalid
+    }
+
+    private string Inbox => Mailer.Addresses?.To ?? ContactForm.Inbox;
+
+    private async Task SendAsync()
+    {
+        var request = new ContactRequest(Input!.Name, Input.Email, Input.Message, Input.Website, "/contact");
+        if (ContactForm.IsSpam(request)) { Done(); return; }
+
+        _errors = ContactForm.Validate(request);
+        _messages.Clear();
+        foreach (var (field, message) in _errors) _messages.Add(_context.Field(FieldNames[field]), message);
+        if (_errors.Count > 0) return;
+
+        // The address is only the limiter's key: never logged, stored or put in the mail.
+        if (!Limit.TryTake(HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown")) { _outcome = Outcome.TooMany; return; }
+
+        if (Mailer.Addresses is not { } addresses)
+        {
+            Log.LogWarning("[contact] SMTP env missing: the form can't send until SMTP_* and CONTACT_* are set");
+            _outcome = Outcome.Unavailable;
+            return;
+        }
+
+        try
+        {
+            await Mailer.SendAsync(ContactForm.Mail(request, addresses.From, addresses.To, Clock.GetUtcNow()), HttpContext.RequestAborted);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.LogWarning("[contact] Sending failed: {Error}", ex.GetType().Name + ": " + ex.Message);
+            _outcome = Outcome.Failed;
+            return;
+        }
+        Done();
+    }
+
+    /// <summary>Post, then redirect: a refresh doesn't send it twice.</summary>
+    private void Done() => Nav.NavigateTo("/contact?sent=1#write");
+
+    private string? ErrorId(string field) => _errors.ContainsKey(field) ? $"contact-{field}-error" : null;
+
+    private static readonly Dictionary<string, string> FieldNames = new()
+    {
+        ["name"] = nameof(ContactInput.Name), ["email"] = nameof(ContactInput.Email), ["message"] = nameof(ContactInput.Message),
+    };
+
+    private RenderFragment? Error(string field) => _errors.TryGetValue(field, out var message)
+        ? @<span id="contact-@field-error" class="field-error">@message</span>
+        : null;
+
+    public sealed class ContactInput
+    {
+        public string? Name { get; set; }
+        public string? Email { get; set; }
+        public string? Message { get; set; }
+        public string? Website { get; set; }
+    }
+}

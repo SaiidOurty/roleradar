@@ -48,6 +48,8 @@ builder.Services.AddRateLimiter(o =>
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
 });
+// The contact form (#188): 5 messages an hour per IP, held only in memory.
+builder.Services.AddSingleton<ContactRateLimit>();
 builder.Services.AddOutputCache(o =>
     o.AddPolicy("api", p => p.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*")));
 

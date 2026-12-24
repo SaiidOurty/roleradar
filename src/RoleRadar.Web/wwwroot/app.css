@@ -528,3 +528,12 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .consent__actions { display: flex; gap: var(--space-xs); }
 .consent-status { font-weight: 650; }
 @media (max-width: 899px) { .consent { bottom: calc(96px + env(safe-area-inset-bottom)); } }
+
+/* The contact form (#188). The trap field is off-screen for people but still in the page for bots. */
+.contact-form { margin: var(--space-m) 0 var(--space-l); max-width: 40rem; }
+.contact-form__trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.field-error { color: var(--bad); font-weight: 600; font-size: .95rem; }
+.field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--bad); }
+.contact-note { border-radius: var(--radius); padding: var(--space-s) var(--space-m); font-weight: 600; }
+.contact-note--ok { background: var(--mint); color: var(--good); }
+.contact-note--warn { background: var(--peach); color: var(--bad); }
