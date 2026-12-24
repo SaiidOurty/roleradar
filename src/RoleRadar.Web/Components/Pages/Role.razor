@@ -27,7 +27,11 @@ else
         <Before><a class="back" href="@CategoryLinks.Href("/", c.Category, "roles")"><Icon Name="back" Size="18" />All @CategoryLinks.NameOf(c.Category) roles</a></Before>
         <ChildContent>
             <div class="role-hero__meta">
-                <span class="chip chip--white"><Icon Name="pin" Size="16" />@(_role.Spread is null && c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(4)) + (c.Locations.Count > 4 ? $" +{c.Locations.Count - 4}" : "") : UiFormat.Places(_role))</span>
+                <span class="chip chip--white"><Icon Name="pin" Size="16" />@(!RoleQuery.IsRemote(_role) && _role.Spread is null && c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(4)) + (c.Locations.Count > 4 ? $" +{c.Locations.Count - 4}" : "") : UiFormat.Places(_role))</span>
+                @if (UiFormat.AdvertisedUnder(_role) is { } under)
+                {
+                    <span class="chip chip--quiet" title="The city an agency advertises a remote role under is usually its own office">@under</span>
+                }
                 <a class="chip chip--white" href="@CategoryLinks.Href("/insights", c.Category)">@CategoryLinks.NameOf(c.Category)</a>
                 <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
                 <span class="chip chip--white"><Icon Name="clock" Size="16" />First advertised @UiFormat.Ago(c.FirstAdvertisedAt, _now)</span>
@@ -36,7 +40,7 @@ else
                 {
                     <span class="chip chip--white" title="@($"Applications made on Reed, as of {apps.AsOf:d MMM yyyy}. Applications on an employer's own site aren't counted, and someone who applied to two adverts counts twice.")">@UiFormat.Count(apps.Total, "application") on Reed</span>
                 }
-                @if (c.Arrangement.ModeText is { Length: > 0 } mode)
+                @if (c.Arrangement.ModeText is { Length: > 0 } mode && !RoleQuery.IsRemote(_role))   @* remote: the place chip says it *@
                 {
                     <span class="chip chip--white"><Icon Name="home" Size="16" />@mode</span>
                 }
