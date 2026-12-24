@@ -23,6 +23,7 @@ public sealed class SavedSearchPagesTests : IAsyncLifetime
     [InlineData("category=all&mode=remote&contract=true&ir35=outside", "UK tech · Remote · Contract, outside IR35")]
     [InlineData("category=data&contract=false&verdict=likelyreal&sponsor=true", "Data · Permanent · Likely real · Visa sponsors")]
     [InlineData("category=all&near=Leeds&radius=10", "UK tech · Within 10 miles of Leeds")]
+    [InlineData("category=data&skills=SQL%7CPython", "Data · Skills: Python, SQL")]
     [InlineData("category=all&near=PE1&radius=25&remote=false", "UK tech · Within 25 miles of PE1 · Not remote")]
     [InlineData("category=all&near=PE1&radius=5&unlocated=true", "UK tech · Within 5 miles of PE1 · With unlocated roles")]
     public void A_saved_search_is_named_after_what_it_finds(string query, string name) =>

@@ -34,6 +34,25 @@ public sealed class RoleSkillsPageTests : IAsyncLifetime
         Assert.Equal(["Azure"], skills.GetProperty("niceToHave").EnumerateArray().Select(e => e.GetString()!));
     }
 
+    [Fact]
+    public async Task The_skills_filter_hides_roles_needing_a_skill_you_dont_have_in_the_api_and_the_list()
+    {
+        async Task<string[]> Ids(string query) =>
+            JsonDocument.Parse(await _app.Http.GetStringAsync($"/api/roles?{query}")).RootElement.EnumerateArray()
+                .Select(r => r.GetProperty("id").GetString()!).ToArray();
+        var everyone = await Ids("");
+
+        Assert.DoesNotContain("demo-1008", await Ids("skills=C%23"));   // it also needs Entity Framework
+        Assert.Contains("demo-1008", await Ids("skills=c%23%7Centity%20framework"));
+        Assert.Equal(everyone.Length - 1, (await Ids("skills=C%23")).Length);   // roles not read for skills stay
+        Assert.Equal(HttpStatusCode.BadRequest, (await _app.Http.GetAsync("/api/roles?skills=Juggling")).StatusCode);
+
+        var list = WebUtility.HtmlDecode(await _app.Http.GetStringAsync("/?category=dotnet&skills=C%23"));
+        Assert.Contains("Skills I have (1)", list);
+        Assert.Contains("Entity Framework", list);   // offered: the category's roles call it essential
+        Assert.DoesNotContain("/roles/demo-1008", list);
+    }
+
     public async Task DisposeAsync()
     {
         await _app.DisposeAsync();

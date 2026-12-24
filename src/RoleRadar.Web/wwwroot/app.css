@@ -106,6 +106,9 @@ img, svg { max-width: 100%; }
 .skill-needs { margin-top: 1rem; }
 .skill-needs__title { font-size: 1rem; margin: .75rem 0 .4rem; }
 .skill-needs > .muted { margin-top: .6rem; }
+.skills-filter { flex-basis: 100%; }
+.skills-filter > summary { cursor: pointer; font-weight: 700; padding: .35rem 0; }
+.skills-filter__ticks { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .4rem; }
 .chip--applied { background: var(--lilac); color: var(--ink); }
 .chips { display: flex; flex-wrap: wrap; gap: .45rem; }
 

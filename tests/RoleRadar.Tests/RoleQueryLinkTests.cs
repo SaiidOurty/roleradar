@@ -15,6 +15,7 @@ public class RoleQueryLinkTests
         new RoleQuery(Category: "data", Contract: true, Ir35: Ir35.Inside, Verdict: Verdict.MixedSignals, Mode: WorkMode.Hybrid),
         new RoleQuery(Near: Island),
         new RoleQuery(Near: Island, Radius: 10, IncludeRemote: false, IncludeUnlocated: true),
+        new RoleQuery(Skills: SkillSet.Of("SQL", "C#", "Certifications (CISSP, CISM...)")),   // #162: a name with a comma
     };
 
     [Theory, MemberData(nameof(Searches))]
@@ -58,6 +59,7 @@ public class RoleQueryLinkTests
     [InlineData("near=CB2%201TN", "near", "near takes a town, city or postcode district: send CB2, not a full postcode.")]
     [InlineData("near=CB2&radius=7", "radius", "radius must be 5, 10, 25, 50, 100 (miles).")]
     [InlineData("radius=10", "radius", "radius, remote and unlocated need near (a town, city or postcode district).")]
+    [InlineData("skills=Juggling%7CC%23", "skills", "Unknown skill: Juggling. Skill names are as /api/roles lists them, separated by |.")]
     [InlineData("unlocated=true", "unlocated", "radius, remote and unlocated need near (a town, city or postcode district).")]
     public void A_bad_value_is_named_and_left_out_and_the_rest_is_kept(string bad, string parameter, string message)
     {
@@ -66,6 +68,16 @@ public class RoleQueryLinkTests
         var problem = Assert.Single(read.Problems);
         Assert.Equal((parameter, message), (problem.Parameter, problem.Message));
         Assert.Equal("react", read.Query.Q);
+    }
+
+    [Fact]
+    public void Skills_are_read_whatever_their_case_and_kept_under_their_own_names()
+    {
+        var read = RoleQueryLink.Read(ValuesOf("skills=sql%7C%20c%23%20%7Cpower%20bi%7C"));
+
+        Assert.Empty(read.Problems);
+        Assert.Equal(SkillSet.Of("C#", "Power BI", "SQL"), read.Query.Skills);
+        Assert.Equal("category=all&skills=C%23%7CPower%20BI%7CSQL", read.Query.ToQueryString());
     }
 
     [Fact]
