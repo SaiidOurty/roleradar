@@ -124,6 +124,13 @@ img, svg { max-width: 100%; }
 @media (max-width: 899px) {
     .main-nav, .header-action { display: none; }
 }
+/* Seven menu links (#160): no wrapping, and tighter spacing until the header has room. */
+.brand, .main-nav a { white-space: nowrap; }
+@media (min-width: 900px) and (max-width: 1099px) {
+    .header-inner { gap: .75rem; }
+    .main-nav { gap: 0; }
+    .main-nav a { padding: .5rem .45rem; font-size: .94rem; }
+}
 
 /* ---------- Phone tab bar: a floating bar with a raised scope button ---------- */
 .tabbar { display: none; }
