@@ -33,7 +33,13 @@ public static class AdvertText
     public static void Apply(JobListing listing, AdvertDetails? details, DateTimeOffset now)
     {
         listing.DetailsReadAt = now;
-        if (details is null) return;   // the board answered with a blank job: read, nothing to record
+        if (details is null)
+        {
+            // The board has no job for this advert any more: it's closed (#165), since when it first said so.
+            listing.ClosedAt ??= now;
+            return;
+        }
+        listing.ClosedAt = null;
         listing.SalaryType = details.SalaryType;
         listing.ContractType = details.ContractType;
         listing.ApplyUrl = details.ApplyUrl;

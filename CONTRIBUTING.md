@@ -59,6 +59,7 @@ Before writing any of these, use the one that exists:
 | Verdict wording | `verdict.Label()` |
 | A score signal and its points | `SignalFlag` (with `Points`); show it with `<ScoreBreakdown>` |
 | A check that needs the whole advert's text | Add a reader to `AdvertText`: it runs once when the details are fetched and only its codes are kept |
+| Whether an advert is closed (Reed's details call has no job, or its closing date has passed), and so whether a role is live | `AdvertClosure.IsClosed` (`JobListing.ClosedAt` set by `AdvertText.Apply`); used by `MarketSnapshot.IsLive` and `MarketHistory.Measure`; quiet adverts re-checked by `AdvertDetailService` |
 | Scam signs in an advert (snippet and full text) | `ScamDetector.ForListing`; new text patterns go in `ScamDetector.Rules` |
 | An advert's stated annual salary (no day rates, no guesses) | `JobListing.AnnualSalaryRange` |
 | Visa sponsorship wording, pay against the Skilled Worker thresholds | `VisaChecks` (`RoleView.Visa`); show it with `<VisaPanel>` |

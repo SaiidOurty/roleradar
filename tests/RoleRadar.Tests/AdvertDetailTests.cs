@@ -237,6 +237,40 @@ public class ApplicationCountTests : IDisposable
         Assert.Equal(Now, stored.DetailsReadAt);
     }
 
+    [Fact]
+    public async Task Adverts_gone_quiet_are_rechecked_first_and_closed_when_reed_has_no_job()
+    {
+        // #165: missing from searches for over a day and not read since: checked ahead of the weekly refresh.
+        var quiet = Listing(externalId: "1");
+        quiet.LastSeenAt = Now.AddHours(-30);
+        quiet.DetailsReadAt = Now.AddDays(-2);
+        var seen = Listing(externalId: "2");   // seen in the latest search, read two days ago: not due
+        seen.DetailsReadAt = Now.AddDays(-2);
+        var stale = Listing(externalId: "3");
+        stale.DetailsReadAt = Now.AddDays(-9);
+        var closed = Listing(externalId: "4");   // already closed: never read again
+        closed.LastSeenAt = Now.AddHours(-30);
+        closed.DetailsReadAt = Now.AddDays(-2);
+        closed.ClosedAt = Now.AddDays(-1);
+        _db.Context.Listings.AddRange(quiet, seen, stale, closed);
+        await _db.Context.SaveChangesAsync();
+        var paths = new List<string>();
+        var board = new Board(r =>
+        {
+            paths.Add(r.RequestUri!.AbsolutePath);
+            return r.RequestUri.AbsolutePath.EndsWith("/1")
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"jobId":3,"jobTitle":"Dev","jobDescription":"Role"}""") };
+        });
+
+        Assert.Equal(2, await Service(board).RunAsync());
+
+        Assert.Equal(["/api/1.0/jobs/1", "/api/1.0/jobs/3"], paths);
+        var stored = await _db.NewContext().Listings.ToDictionaryAsync(l => l.ExternalId);
+        Assert.Equal(Now, stored["1"].ClosedAt);
+        Assert.Null(stored["3"].ClosedAt);
+    }
+
     private sealed class Board(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>

@@ -8,8 +8,9 @@ using Microsoft.Extensions.Options;
 namespace RoleRadar.Infrastructure.Ingestion;
 
 /// <summary>
-/// Reads Reed's details for live adverts not yet read (newest first), then for those last read over a week ago so their
-/// applications count stays current; a capped number per poll.
+/// Reads Reed's details for live adverts not yet read (newest first), then for adverts that have gone quiet (missing from
+/// recent searches) to see whether Reed has closed them (#165), then for those last read over a week ago so their
+/// applications count stays current; a capped number per poll. Closed adverts aren't read again.
 /// Only what the details say is kept (pay period, contract type, expiry, apply link, signal codes), never the full text.
 /// </summary>
 public sealed class AdvertDetailService(
@@ -27,9 +28,13 @@ public sealed class AdvertDetailService(
         var now = clock.GetUtcNow();
         var liveFrom = now.AddDays(-radar.Value.LiveWindowDays);
         var staleBefore = now.AddDays(-options.Value.RefreshDetailsAfterDays);
+        var quietBefore = now.AddHours(-options.Value.RecheckQuietAfterHours);
         var due = await db.Listings
-            .Where(l => l.Source == JobSource.Reed && l.LastSeenAt >= liveFrom && (l.DetailsReadAt == null || l.DetailsReadAt < staleBefore))
+            .Where(l => l.Source == JobSource.Reed && l.LastSeenAt >= liveFrom && l.ClosedAt == null
+                        && (l.DetailsReadAt == null || l.DetailsReadAt < staleBefore
+                            || (l.LastSeenAt < quietBefore && l.DetailsReadAt < l.LastSeenAt)))   // quiet, not re-read since
             .OrderBy(l => l.DetailsReadAt != null)
+            .ThenBy(l => !(l.LastSeenAt < quietBefore && l.DetailsReadAt < l.LastSeenAt))
             .ThenBy(l => l.DetailsReadAt)
             .ThenByDescending(l => l.FirstSeenAt)
             .Take(options.Value.MaxDetailsPerRun)
