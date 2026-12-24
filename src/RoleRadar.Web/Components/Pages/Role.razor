@@ -3,6 +3,7 @@
    The two parts you interact with are live islands: AppliedPanel and RoleExplainer. *@
 @inject MarketSnapshotService Snapshots
 @inject TimeProvider Clock
+@inject SiteAnalytics Analytics
 
 @if (_role is null)
 {
@@ -172,7 +173,7 @@ else
                                     @if (!string.IsNullOrEmpty(l.Url))
                                     {
                                         @* A CSS icon, not an inline SVG: a role can list hundreds of adverts (#140). *@
-                                        <a class="ext-link" href="@l.Url" target="_blank" rel="noopener nofollow">@l.Source<span class="visually-hidden"> (opens in a new tab)</span></a>
+                                        <a class="ext-link" href="@l.Url" target="_blank" rel="noopener nofollow" data-umami-event="@Analytics.Track(AnalyticsEvents.AdvertClick)" data-umami-event-source="@Analytics.Track(l.Source.ToString().ToLowerInvariant())">@l.Source<span class="visually-hidden"> (opens in a new tab)</span></a>
                                     }
                                     @if (l.ApplicationCount is { } count)
                                     {

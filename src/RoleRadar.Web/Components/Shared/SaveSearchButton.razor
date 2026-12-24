@@ -1,6 +1,7 @@
 @* "Save this search" on the roles page: keeps the search's parameters and a name in this browser. *@
 @inject SavedSearchStore Searches
 @inject TimeProvider Clock
+@inject SiteAnalytics Analytics
 
 @if (Saved is { } saved)
 {
@@ -8,7 +9,7 @@
 }
 else
 {
-    <button type="button" class="link-button" @onclick="SaveAsync">Save this search</button>
+    <button type="button" class="link-button" @onclick="SaveAsync" data-umami-event="@Analytics.Track(AnalyticsEvents.SearchSave)">Save this search</button>
 }
 @if (_error is not null)
 {

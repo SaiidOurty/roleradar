@@ -37,6 +37,12 @@ public sealed partial class SiteAnalytics
     /// <summary>The site's policy, plus Umami's script and send origins when analytics is on.</summary>
     public string ContentSecurityPolicy { get; }
 
+    /// <summary>
+    /// A data-umami-event name or property value (#157), or null when analytics is off, so Blazor leaves the attribute out
+    /// and a page carries nothing from Umami.
+    /// </summary>
+    public string? Track(string value) => Enabled ? value : null;
+
     [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")]
     private static partial Regex HostName();
 }
