@@ -23,13 +23,18 @@
     <link rel="stylesheet" href="@Assets["_content/Polaris.Cms.Blazor/polaris.css"]" />
     @* Each page's description, canonical and share tags come from its <PageMeta>; who runs the site is the same everywhere. *@
     @((MarkupString)StructuredData.SiteScript(SiteAddress.Root(Options.Value, HttpContext.Request)))
-    @* Cookieless page counts (#144); empty when analytics is off. *@
-    @((MarkupString)Analytics.ScriptTag)
+    @* Google Analytics with consent (#186): the site's own script, which loads Google's tag only after Accept. Deferred,
+       so it runs after blazor.web.js and can follow enhanced page changes. Nothing when analytics is off. *@
+    @if (Analytics.Enabled)
+    {
+        <script defer src="@Assets["js/analytics.js"]" data-measurement-id="@Analytics.MeasurementId" data-domain="@Analytics.Domain"></script>
+    }
     <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 
 <body>
     <Routes />
+    <ConsentBanner />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>

@@ -3,7 +3,7 @@
 <PageMeta Page="SitePages.Privacy" />
 
 <PageHero Title="Privacy policy" Pose="PingPose.Read" Tint="mint"
-          Lead="Role Radar has no accounts and no advertising, and counts visits without cookies. This page says exactly what it handles." />
+          Lead="Role Radar has no accounts and no advertising, and counts visits with Google Analytics only if you accept. This page says exactly what it handles." />
 
 <div class="wrap section--tight">
 <article class="card card--big prose">
@@ -15,7 +15,7 @@
     <h2>What Role Radar doesn't do</h2>
     <ul>
         <li>No sign-up or accounts, so it holds no names, email addresses or passwords.</li>
-        <li>No advertising, tracking cookies or cross-site tracking, and no fonts or map tiles loaded from other companies' servers. The one outside script is the visit counter described below.</li>
+        <li>No advertising, no advertising cookies and no cross-site tracking, and no fonts or map tiles loaded from other companies' servers. The one outside script is Google Analytics, described below, and it loads only if you accept it.</li>
         <li>No selling or sharing of visitor data.</li>
     </ul>
 
@@ -27,11 +27,18 @@
 
     <h2>Counting visits</h2>
     <p>
-        Role Radar counts page views with <a href="https://umami.is">Umami Cloud</a>, run by Umami Software, Inc., so it can
-        see which pages and articles people find useful. Umami sets no cookies and Role Radar's setup stores nothing in your
-        browser. For each page view Umami receives the page address without its query string (so searches, including any
-        postcode you type, are left out), the site you came from, the page title, your screen size and language, your browser,
-        operating system and device type, and a rough location (country, region and city) worked out from your IP address.
+        Role Radar counts visits with <a href="https://marketingplatform.google.com/about/analytics/">Google Analytics</a>,
+        provided in the UK by Google Ireland Limited, so it can see which pages and articles people find useful. It runs
+        only if you accept it on the cookie banner, which is the legal basis for it: your consent. Until then nothing from
+        Google loads, and if your browser sends a Global Privacy Control signal it stays off unless you turn it on. You can
+        change your choice at any time on the <a href="/cookies">cookie policy</a>.
+    </p>
+    <p>
+        If you accept, Google Analytics sets two cookies holding a random visitor number, and for each page view receives the
+        page address without its query string (so searches, including any postcode you type, are left out), the page you came
+        from (also without its query string), the page title, your screen size and language, your browser, operating system
+        and device type, and a rough location (country, region and city) worked out from your IP address. It also records
+        how far you scroll and the links you follow to other sites.
     </p>
     <p>
         It also counts a few button clicks by name, so Role Radar knows which features are used: opening an advert (with
@@ -40,10 +47,11 @@
         what you typed, searched for or pasted.
     </p>
     <p>
-        Umami doesn't store your IP address in its analytics records. It uses it, with your browser details and a value that
-        changes every month, to make an anonymous visitor code, so a return visit in the same month isn't counted twice.
-        Role Radar's data is held in Umami's EU region and kept for 6 months. If your browser sends a Do Not Track signal,
-        nothing is sent at all. Umami's own <a href="https://umami.is/privacy">privacy policy</a> has the details.
+        Google says Google Analytics doesn't log or store IP addresses. Role Radar has turned off Google signals and ad
+        personalisation, so the data isn't linked to your Google account or used for advertising, and it keeps the detailed
+        records for 2 months, the shortest period Google offers. Google may process the data outside the UK, including in
+        the United States. Google's <a href="https://business.safety.google/privacy/">business privacy page</a> has the
+        details.
     </p>
 
     <h2>Searching near a place</h2>
@@ -62,7 +70,8 @@
         Your applications and saved searches are kept in your own browser's storage (localStorage, under
         <code>roleradar.applied.v1</code> and <code>roleradar.searches.v1</code>). The page reads them while you use it so it
         can show them, but Role Radar doesn't store them. Clearing this site's data in your browser deletes them.
-        The site also uses two small cookies, listed on the <a href="/cookies">cookie policy</a>.
+        Your Google Analytics choice is kept there too, under <code>roleradar.analytics</code>. The site also uses two small
+        cookies of its own, and Google Analytics' two if you accept, all listed on the <a href="/cookies">cookie policy</a>.
     </p>
 
     <h2>Links to other sites</h2>

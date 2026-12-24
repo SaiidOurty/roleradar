@@ -516,3 +516,13 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 
 /* Polaris CMS (#152): its blog components take the site's link colour, width and corners. */
 :root { --polaris-accent: var(--action); --polaris-width: 46rem; --polaris-radius: var(--radius-s); }
+
+/* Cookie choice for Google Analytics (#186): a card at the bottom, above the phone tab bar; Reject and Accept look alike. */
+.consent { position: fixed; z-index: 50; inset: auto var(--space-s) var(--space-s); max-width: 40rem; margin-inline: auto;
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-s); padding: var(--space-s) var(--space-m);
+    background: var(--card); border-radius: var(--radius); box-shadow: var(--lift-2), 0 0 0 1px var(--line); }
+.consent[hidden] { display: none; }
+.consent p { margin: 0; flex: 1 1 20rem; font-size: var(--step--1); line-height: 1.5; }
+.consent__actions { display: flex; gap: var(--space-xs); }
+.consent-status { font-weight: 650; }
+@media (max-width: 899px) { .consent { bottom: calc(96px + env(safe-area-inset-bottom)); } }

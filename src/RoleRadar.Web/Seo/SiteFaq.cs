@@ -29,6 +29,6 @@ public static class SiteFaq
             "register, so it can sponsor. Whether it will for this role is up to the employer."),
         new("Is Role Radar free, and does it keep my data?",
             "It's free and has no accounts. Your applications and saved searches stay in your own browser. There's no advertising, " +
-            "and visits are counted with Umami, which uses no cookies."),
+            "and visits are counted with Google Analytics only if you accept its cookies."),
     ];
 }
