@@ -43,6 +43,13 @@ public sealed record MarketSnapshot(
     public bool IsLive(RoleCluster cluster) =>
         cluster.LastSeenAt >= LiveSince && cluster.Listings.Any(l => l.LastSeenAt >= LiveSince && !AdvertClosure.IsClosed(l, GeneratedAt));
 
+    /// <summary>Seen in the live window but every advert there is closed (#165): Reed says the job has expired.</summary>
+    public bool IsClosed(RoleCluster cluster) => cluster.LastSeenAt >= LiveSince && !IsLive(cluster);
+
+    /// <summary>"Still advertised", "Advert closed" or "Last seen 5 days ago": the role page and the applied list agree.</summary>
+    public string AdvertisedText(RoleCluster cluster, Func<DateTimeOffset, string> ago) =>
+        IsLive(cluster) ? "Still advertised" : IsClosed(cluster) ? "Advert closed" : $"Last seen {ago(cluster.LastSeenAt)}";
+
     /// <summary>The snapshot with each role's <see cref="RoleView.AboveMarket"/> set against the live roles; call once <see cref="LiveSince"/> is set.</summary>
     public MarketSnapshot WithAboveMarket() => this with { Roles = AboveMarket.Mark(Roles, r => IsLive(r.Cluster)) };
 

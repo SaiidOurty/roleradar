@@ -40,7 +40,7 @@ public sealed class AdvertDetailService(
             .Take(options.Value.MaxDetailsPerRun)
             .ToListAsync(ct);
 
-        int read = 0, signals = 0;
+        int read = 0, signals = 0, closed = 0;
         IReadOnlyList<string>? fields = null;
         foreach (var listing in due)
         {
@@ -50,14 +50,15 @@ public sealed class AdvertDetailService(
             AdvertText.Apply(listing, result.Details, now);
             read++;
             if (!string.IsNullOrEmpty(listing.TextSignals)) signals++;
+            if (listing.ClosedAt == now) closed++;
             if (read % 25 == 0) await db.SaveChangesAsync(ct);
         }
         await db.SaveChangesAsync(ct);
         if (read > 0)
         {
             // Field names only, never values: shows what Reed's details actually carry (an applications count, say).
-            log.LogInformation("Reed details: read {Read} of {Due} adverts due, {Signals} with signals in the full text; fields: {Fields}",
-                read, due.Count, signals, fields is null ? "none" : string.Join(", ", fields));
+            log.LogInformation("Reed details: read {Read} of {Due} adverts due, {Signals} with signals in the full text, {Closed} closed by Reed; fields: {Fields}",
+                read, due.Count, signals, closed, fields is null ? "none" : string.Join(", ", fields));
         }
         return read;
     }

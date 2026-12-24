@@ -43,6 +43,21 @@ public class AdvertClosureTests
     }
 
     [Fact]
+    public void The_role_page_and_applied_list_say_the_advert_closed_rather_than_when_it_was_last_seen()
+    {
+        static string Ago(DateTimeOffset when) => "2 hours ago";
+
+        var closed = Snapshot(Seen(2, closed: Now.AddHours(-1)));
+        var open = Snapshot(Seen(2));
+        var gone = Snapshot(Seen(24 * 5));   // out of the live window: not closed, just not seen
+
+        Assert.Equal("Advert closed", closed.AdvertisedText(closed.Roles[0].Cluster, Ago));
+        Assert.Equal("Still advertised", open.AdvertisedText(open.Roles[0].Cluster, Ago));
+        Assert.Equal("Last seen 2 hours ago", gone.AdvertisedText(gone.Roles[0].Cluster, Ago));
+        Assert.False(gone.IsClosed(gone.Roles[0].Cluster));
+    }
+
+    [Fact]
     public void A_role_with_one_open_advert_stays_live()
     {
         var closed = Seen(2, closed: Now.AddHours(-1));

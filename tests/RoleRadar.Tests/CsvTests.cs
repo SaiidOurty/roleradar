@@ -48,4 +48,16 @@ public class CsvTests
         Assert.Equal($"Senior .NET Developer,Leeds,{Now.AddDays(-2):yyyy-MM-dd},Hays,Still advertised,{Now.AddDays(5):yyyy-MM-dd},https://roleradar.example/roles/{Uri.EscapeDataString(role.Cluster.Key)}", lines[1]);
         Assert.Equal($"Old Role,,{Now.AddDays(-30):yyyy-MM-dd},Not noted,No longer tracked,,", lines[2]);
     }
+
+    [Fact]
+    public void An_application_whose_advert_reed_has_closed_says_so()
+    {
+        // #165: Reed's search still returned it, but its details call had no job.
+        var listing = Listing(company: "Hays", location: "Leeds");
+        listing.ClosedAt = Now.AddHours(-1);
+        var snapshot = MarketAnalyzer.Analyze([listing], Now) with { LiveSince = Now.AddDays(-3) };
+        var applied = Applications.Record(Assert.Single(snapshot.Roles).Cluster, "Hays", Now.AddDays(-2));
+
+        Assert.Equal("Advert closed", AppliedRow.For(applied, snapshot).StatusText(Now));
+    }
 }
