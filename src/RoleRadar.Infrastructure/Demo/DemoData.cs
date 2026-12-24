@@ -74,6 +74,11 @@ public static class DemoData
             "No experience needed! Earn £400 per day from home. Message our hiring manager on WhatsApp to start today. " +
             "A one-off training fee of £149 covers your laptop setup. Contact quickhire.jobs@gmail.com", 1);
 
+        // 4b. A paid-training scheme (#167): sells a course with a "job guarantee".
+        Add("Data Analyst Trainee", "Brightpath Career Academy", PosterType.DirectEmployer, "Leicester", 25_000, 40_000,
+            "Start a new career in data. Complete our study programme with official certification and get a job, or get your " +
+            "course fees back. Flexible payment options let you spread the cost of your training.", 2);
+
         // 5. Ordinary roles with disclosed salaries (also feed the salary estimator).
         Add("Blazor Developer", "Fabrikam Systems", PosterType.DirectEmployer, "Cambridge", 50_000, 60_000,
             "Build our Blazor Server field-service app used by 4,000 engineers. .NET 10, MudBlazor, PostgreSQL, Azure DevOps.", 9);

@@ -17,10 +17,12 @@ namespace RoleRadar.Core;
 /// located place are left out (unless <paramref name="IncludeUnlocated"/>), and <see cref="UnlocatedLeftOut"/> counts them.
 /// Roles one advertiser lists in many places (<see cref="RoleView.Spread"/>) are always left out: they are near everyone.
 /// </param>
+/// <param name="IncludeTrainingSchemes">False to leave out paid-training schemes (<see cref="RoleView.TrainingScheme"/>).</param>
 /// <param name="Radius">Miles from <paramref name="Near"/>: one of <see cref="RadiusOptions"/>; null for <see cref="DefaultRadius"/>.</param>
 public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null, bool VisaSponsor = false,
     WorkMode? Mode = null, bool? Contract = null, Ir35? Ir35 = null, Verdict? Verdict = null,
-    VisitorLocation? Near = null, int? Radius = null, bool IncludeRemote = true, bool IncludeUnlocated = false)
+    VisitorLocation? Near = null, int? Radius = null, bool IncludeRemote = true, bool IncludeUnlocated = false,
+    bool IncludeTrainingSchemes = true)
 {
     public static readonly IReadOnlyList<int> RadiusOptions = [5, 10, 25, 50, 100];
     public const int DefaultRadius = 25;
@@ -48,6 +50,7 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
              .Where(r => Contract is null || r.Cluster.Arrangement.Contract == Contract)
              .Where(r => Ir35 is null || r.Cluster.Arrangement.Ir35 == Ir35)
              .Where(r => Verdict is null || r.Signal.Verdict == Verdict)
+             .Where(r => IncludeTrainingSchemes || !r.TrainingScheme)
              .Where(r => search is null ||
                          r.Cluster.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                          (tokens!.Count > 0 && tokens.All(r.Cluster.TitleTokens.Contains)))
@@ -109,6 +112,7 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
         if (Contract is { } c) parts.Add(("contract", c ? "true" : "false"));
         if (Ir35 is RoleRadar.Core.Ir35.Outside or RoleRadar.Core.Ir35.Inside) parts.Add(("ir35", Ir35.ToString()!.ToLowerInvariant()));
         if (Verdict is { } v) parts.Add(("verdict", v.ToString().ToLowerInvariant()));
+        if (!IncludeTrainingSchemes) parts.Add(("training", "false"));
         // Only the label: never a full postcode, which is never kept (see VisitorPlaceInput).
         if ((Near?.Label ?? nearLabel?.Trim()) is { Length: > 0 } label)
         {

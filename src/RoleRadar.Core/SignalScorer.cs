@@ -78,6 +78,7 @@ public static class SignalScorer
             .SelectMany(ScamDetector.ForListing)
             .DistinctBy(f => f.Code));
         if (ScamDetector.UnrealisticPay(cluster, typicalPay) is { } tooGood) flags.Add(tooGood);
+        if (TrainingScheme.Flag(cluster, spread) is { } scheme) flags.Insert(0, scheme);   // a label first, not a penalty
 
         var score = Math.Clamp(Baseline + flags.Sum(f => f.Points), 0, 100);
         var verdict = score switch

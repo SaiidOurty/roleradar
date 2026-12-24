@@ -44,6 +44,10 @@ else
                 {
                     <span class="chip chip--white" title="@Ir35Help(c.Arrangement)">@terms</span>
                 }
+                @if (_role.TrainingScheme)
+                {
+                    <span class="chip chip--white">@TrainingScheme.Label</span>
+                }
                 @if (_role.VisaSponsor)
                 {
                     <span class="chip chip--white" title="The employer advertises this itself and is an A-rated Skilled Worker sponsor on the Home Office register">Visa sponsor</span>

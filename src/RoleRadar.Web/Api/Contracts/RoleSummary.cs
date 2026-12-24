@@ -17,6 +17,7 @@ public sealed record SalaryBand(decimal Min, decimal Max, bool Estimated, string
 /// <summary>One de-duplicated role as returned by the public API and feeds.</summary>
 /// <param name="ManyPlaces">One advertiser lists the role in 10 or more places, so it has no distance and is left out of
 /// <c>near</c> searches.</param>
+/// <param name="TrainingScheme">Likely a paid course rather than a job: a training provider's trainee advert (#167).</param>
 public sealed record RoleSummary(
     string Id,
     string Title,
@@ -45,7 +46,8 @@ public sealed record RoleSummary(
     bool Contract,
     string Ir35,
     bool ManyPlaces,
-    DistanceDto? Distance = null)
+    DistanceDto? Distance = null,
+    bool TrainingScheme = false)
 {
     /// <param name="distance">How far it is from the search's <c>near</c> place, when one was given.</param>
     public static RoleSummary From(RoleView r, DistanceDto? distance = null)
@@ -56,6 +58,6 @@ public sealed record RoleSummary(
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor,
             r.Visa?.Wording.ToString(), r.Visa?.Pay.ToString(), c.Applications?.Total,
             c.Arrangement.Mode.ToString(), c.Arrangement.OfficeDays, c.Arrangement.Contract, c.Arrangement.Ir35.ToString(),
-            r.Spread is not null, distance);
+            r.Spread is not null, distance, r.TrainingScheme);
     }
 }

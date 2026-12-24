@@ -130,6 +130,7 @@
                 {
                     <label class="check" title="Advertised by the employer itself, which is on the Home Office register of licensed Skilled Worker sponsors"><input type="checkbox" @bind="_filters.SponsorsOnly" @bind:after="FiltersChanged" /> Visa sponsors only</label>
                 }
+                <label class="check" title="Trainee adverts from training providers, which usually sell a course rather than offer a job"><input type="checkbox" @bind="_filters.HideTrainingSchemes" @bind:after="FiltersChanged" /> Hide training schemes</label>
                 @if (_applied.Count > 0)
                 {
                     <label class="check" title="Roles you marked as applied, saved in this browser"><input type="checkbox" @bind="_hideApplied" @bind:after="ApplyFilters" /> Hide roles I've applied to</label>
@@ -354,8 +355,9 @@
         _category = CategoryLinks.Resolve(CategoryQuery);
         var clean = new Uri(Nav.Uri).Query is var link && link != _linkSeen && ReadLink(link);
         if (_snapshot is null) return;
-        // A live role that shows several kinds of score change makes the best worked example.
+        // A live role that shows several kinds of score change makes the best worked example; never a paid course (#167).
         _example = _snapshot.LiveRolesIn(_category)
+            .Where(r => !r.TrainingScheme)
             .OrderByDescending(r => r.Signal.Flags.Select(f => f.Severity).Distinct().Count())
             .ThenByDescending(r => r.Signal.Flags.Count)
             .FirstOrDefault();
