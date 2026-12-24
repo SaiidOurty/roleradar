@@ -361,6 +361,8 @@ label { font-weight: 700; }
 .footer-card .ping { width: 84px; height: auto; flex: none; }
 .footer-card p { margin: 0; color: var(--ink-2); }
 .footer-card strong { color: var(--ink); }
+.scentro-credit { display: inline-flex; align-items: center; gap: .5em; font-size: .8125rem; line-height: 1; color: inherit; opacity: .85; }
+.scentro-credit__logo { display: block; height: 1.15em; width: auto; flex: none; transform: translateY(.12em); }
 .footer-links h2 { font-size: var(--step-0); letter-spacing: -0.01em; margin-bottom: var(--space-2xs); }
 .footer-links ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .15rem; }
 .footer-links a { color: var(--ink-2); text-decoration: none; font-weight: 600; display: inline-block; padding: .3rem 0; }
