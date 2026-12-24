@@ -67,7 +67,7 @@ builder.Services.AddSingleton<InsightsReports>();
 builder.Services.AddPolaris();
 builder.Services.AddSingleton<BlogArticles>();
 
-// Cookieless page counts with Umami Cloud; off unless the "Analytics" settings name a site (#144).
+// Google Analytics 4, loaded only after the visitor accepts; off unless the "Analytics" settings name a site (#144, #186).
 builder.Services.AddSingleton(new SiteAnalytics(builder.Configuration.GetSection("Analytics").Get<AnalyticsOptions>() ?? new()));
 
 var app = builder.Build();

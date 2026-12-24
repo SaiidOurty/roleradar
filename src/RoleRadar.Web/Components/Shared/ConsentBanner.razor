@@ -1,0 +1,16 @@
+@inject SiteAnalytics Analytics
+@* The cookie choice for Google Analytics (#186). It starts hidden; js/analytics.js shows it until the visitor chooses, and
+   data-permanent keeps it as it is across Blazor's enhanced page changes. Reject and Accept look the same on purpose. *@
+@if (Analytics.Enabled)
+{
+    <section id="consent" class="consent" data-permanent hidden aria-label="Cookie choice">
+        <p>
+            <strong>Can Role Radar count your visit?</strong> With your OK it uses Google Analytics cookies to see which pages
+            are useful. Nothing from Google loads unless you accept. <a href="/cookies">Cookie policy</a>
+        </p>
+        <div class="consent__actions">
+            <button type="button" class="btn btn--small btn--ghost" data-consent="denied">Reject</button>
+            <button type="button" class="btn btn--small btn--ghost" data-consent="granted">Accept</button>
+        </div>
+    </section>
+}
