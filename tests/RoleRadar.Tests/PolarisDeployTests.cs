@@ -38,6 +38,16 @@ public class PolarisDeployTests
     }
 
     [Fact]
+    public void Polaris_gets_the_indexnow_key_in_both_compose_files()
+    {
+        // #156: without INDEXNOW_KEY Polaris never pings IndexNow and serves no key file. Optional, so a missing
+        // value leaves the server starting as before.
+        Assert.Contains("INDEXNOW_KEY: ${POLARIS_INDEXNOW_KEY:-}", Read("docker-compose.coolify.yml"));
+        Assert.Contains("INDEXNOW_KEY: ${POLARIS_INDEXNOW_KEY:-}", Read("docker-compose.yml"));
+        Assert.Contains("POLARIS_INDEXNOW_KEY=", Read(".env.example"));
+    }
+
+    [Fact]
     public void The_app_image_copies_the_vendored_client_before_restoring()
     {
         var dockerfile = Read("Dockerfile");

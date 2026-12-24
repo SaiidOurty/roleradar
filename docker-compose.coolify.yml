@@ -11,6 +11,8 @@
 #   POLARIS_ADMIN_USERNAME, POLARIS_ADMIN_PASSWORD   who signs in at https://roleradar.uk/studio
 #   POLARIS_SESSION_SECRET   signs the admin's sign-in cookie; changing it signs everyone out
 #   POLARIS_CONTENT_KEY      shared by both services: the site sends it to read posts
+#   POLARIS_INDEXNOW_KEY     optional (#156): Polaris pings IndexNow for each post that goes live and serves /<key>.txt;
+#                            public by design, 8 to 128 letters, digits or dashes
 
 services:
   web:
@@ -73,6 +75,7 @@ services:
       ADMIN_PASSWORD: ${POLARIS_ADMIN_PASSWORD}
       STUDIO_SESSION_SECRET: ${POLARIS_SESSION_SECRET}
       POLARIS_CONTENT_KEY: ${POLARIS_CONTENT_KEY}
+      INDEXNOW_KEY: ${POLARIS_INDEXNOW_KEY:-}
     expose:
       - "4321"
     networks:
