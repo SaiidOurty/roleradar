@@ -24,6 +24,7 @@ public sealed class PostgresIntegrationTests : IDisposable
     private const string PlaceLocations = "20261213120000_AddPlaceLocations";
     private const string SharedNameCount = "20261214120000_AddPlaceSharedNameCount";
     private const string PayHistory = "20261217120000_AddPayHistory";
+    private const string SkillNeedsMigration = "20261224120000_AddSkillNeeds";
 
     private readonly string? _database = Postgres.Available ? Postgres.CreateDatabase() : null;
 
@@ -35,7 +36,7 @@ public sealed class PostgresIntegrationTests : IDisposable
         await db.Database.MigrateAsync();
 
         Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(PayHistory, (await db.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.Equal(SkillNeedsMigration, (await db.Database.GetAppliedMigrationsAsync()).Last());
         Assert.False(db.Database.HasPendingModelChanges());
         await db.Database.MigrateAsync();   // a second start finds nothing to do
     }
@@ -63,6 +64,31 @@ public sealed class PostgresIntegrationTests : IDisposable
         Assert.Equal(((int?)null, (int?)null), (rows[0].SalaryRoles, rows[0].DayRateRoles));
         Assert.Equal((12, 52_500m, 60_000m), (rows[1].SalaryRoles, rows[1].SalaryP25, rows[1].SalaryP75));
         Assert.Equal((11, 450m, 502.5m, 575m), (rows[1].DayRateRoles, rows[1].DayRateP25, rows[1].DayRateMedian, rows[1].DayRateP75));
+    }
+
+    [PostgresFact]
+    public async Task The_skill_needs_column_comes_and_goes_without_touching_the_adverts()
+    {
+        // #162, both ways: Down drops only the column and keeps the adverts; Up again gives them back as "not read for
+        // skills yet" (null), which the details service re-reads.
+        await using var db = Context();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync();
+        var listing = Listing("Data Analyst");
+        listing.SkillNeeds = "+SQL;~Python";
+        db.Listings.Add(listing);
+        await db.SaveChangesAsync();
+        Assert.Equal(["SkillNeeds character varying(1000) YES"], await Rows(db, """
+            SELECT column_name || ' ' || data_type || '(' || character_maximum_length || ') ' || is_nullable
+            FROM information_schema.columns WHERE table_name = 'listings' AND column_name = 'SkillNeeds'
+            """));
+
+        await migrator.MigrateAsync(PayHistory);
+        Assert.Empty(await Rows(db, "SELECT column_name FROM information_schema.columns WHERE table_name = 'listings' AND column_name = 'SkillNeeds'"));
+        Assert.Equal(["Data Analyst"], await Rows(db, """SELECT "Title" FROM listings"""));
+
+        await migrator.MigrateAsync();
+        Assert.Equal(["not read"], await Rows(db, """SELECT coalesce("SkillNeeds", 'not read') FROM listings"""));
     }
 
     [PostgresFact]
@@ -109,9 +135,11 @@ public sealed class PostgresIntegrationTests : IDisposable
     {
         await using var db = Context();
         var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync(Outcome);
-        db.Listings.Add(Listing(location: "Cambridge"));   // the adverts table is the same before and after this migration
+        // An advert stored first: saved with today's model, then the schema is taken back to before this migration.
+        await migrator.MigrateAsync();
+        db.Listings.Add(Listing(location: "Cambridge"));
         await db.SaveChangesAsync();
+        await migrator.MigrateAsync(Outcome);
 
         await migrator.MigrateAsync();
         await db.Database.ExecuteSqlRawAsync("""

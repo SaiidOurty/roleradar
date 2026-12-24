@@ -28,7 +28,7 @@ public sealed class AdvertDetailService(
         var liveFrom = now.AddDays(-radar.Value.LiveWindowDays);
         var staleBefore = now.AddDays(-options.Value.RefreshDetailsAfterDays);
         var due = await db.Listings
-            .Where(l => l.Source == JobSource.Reed && l.LastSeenAt >= liveFrom && (l.DetailsReadAt == null || l.DetailsReadAt < staleBefore))
+            .Where(l => l.Source == JobSource.Reed && l.LastSeenAt >= liveFrom && (l.DetailsReadAt == null || l.DetailsReadAt < staleBefore || l.SkillNeeds == null))
             .OrderBy(l => l.DetailsReadAt != null)
             .ThenBy(l => l.DetailsReadAt)
             .ThenByDescending(l => l.FirstSeenAt)

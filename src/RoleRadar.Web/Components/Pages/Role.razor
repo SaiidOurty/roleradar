@@ -77,6 +77,26 @@ else
             {
                 <p class="muted small">@why.Explain()</p>
             }
+            @if (SkillNeeds.For(c) is { Any: true } needs)
+            {
+                <div class="skill-needs">
+                    @if (needs.Essential.Count > 0)
+                    {
+                        <h3 class="skill-needs__title">Essential skills</h3>
+                        <div class="chips" aria-label="Skills its adverts say are essential">
+                            @foreach (var s in needs.Essential) { <span class="chip chip--essential">@s</span> }
+                        </div>
+                    }
+                    @if (needs.NiceToHave.Count > 0)
+                    {
+                        <h3 class="skill-needs__title">Nice to have</h3>
+                        <div class="chips" aria-label="Skills its adverts say are nice to have">
+                            @foreach (var s in needs.NiceToHave) { <span class="chip">@s</span> }
+                        </div>
+                    }
+                    <p class="muted small">Read from the full advert text: skills listed under its requirements, or called essential or a bonus.</p>
+                </div>
+            }
         </section>
 
         <div class="grid-2">
