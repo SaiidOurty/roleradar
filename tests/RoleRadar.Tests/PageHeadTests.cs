@@ -53,6 +53,25 @@ public sealed class PageHeadTests : IAsyncLifetime
         Assert.Contains("Blazor:{\"type\":\"server\"", nav);   // the nav's link counts new roles once connected
     }
 
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/about")]
+    public async Task The_top_menu_and_the_phone_tab_bar_both_link_to_the_articles(string path)
+    {
+        // #160: the blog was linked only from the footer, so it looked missing.
+        var page = await _app.Http.GetStringAsync(path);
+        string Section(string marker)
+        {
+            var start = page.IndexOf(marker, StringComparison.Ordinal);
+            return page[start..page.IndexOf("</nav>", start, StringComparison.Ordinal)];
+        }
+
+        Assert.Matches(@"<a href=""/blog""[^>]*>\s*Articles\s*</a>", Section("class=\"main-nav\""));
+        var tabs = Section("class=\"tabbar\"");
+        Assert.Matches(@"<a href=""/blog""[^>]*>\s*<svg[\s\S]*?</svg>\s*Articles\s*</a>", tabs);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(tabs, "<a ").Count);   // the bar's grid has five columns
+    }
+
     public async Task DisposeAsync()
     {
         await _app.DisposeAsync();
