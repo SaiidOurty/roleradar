@@ -71,6 +71,11 @@ else
     </PageHero>
 
     <div class="wrap section--tight">
+        <p class="compare-add">
+            <button type="button" class="btn btn--ghost" data-compare-add="@c.Key">Compare</button>
+            <a href="/compare?roles=@Uri.EscapeDataString(c.Key)" data-compare-link>Compare roles</a>
+            <span class="muted small" data-compare-status>Put this role side by side with up to @(RoleComparison.MaxRoles - 1) others.</span>
+        </p>
         <AppliedPanel @rendermode="InteractiveServer" RoleKey="@c.Key" />
 
         <section class="card category-card" aria-labelledby="category-title">
