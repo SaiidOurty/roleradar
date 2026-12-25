@@ -47,8 +47,8 @@ public static class StructuredData
             {
                 new Dictionary<string, object>
                 {
-                    ["@type"] = "Organization", ["@id"] = url + "#organization", ["name"] = "Role Radar", ["url"] = url,
-                    ["sameAs"] = new[] { "https://github.com/SaiidOurty/roleradar" },
+                    ["@type"] = "Organization", ["@id"] = url + "#organization", ["name"] = SiteIdentity.Name, ["url"] = url,
+                    ["email"] = SiteIdentity.ContactEmail,   // no sameAs: the site has no social profiles, and its code repository isn't the same entity (#190)
                 },
                 new Dictionary<string, object>
                 {
