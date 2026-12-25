@@ -168,7 +168,7 @@
                 {
                     <span class="view-switch" role="group" aria-label="Show roles as">
                         <button type="button" aria-pressed="@(_mapView ? "false" : "true")" @onclick="() => SetViewAsync(map: false)">List</button>
-                        <button type="button" aria-pressed="@(_mapView ? "true" : "false")" @onclick="() => SetViewAsync(map: true)" data-umami-event="@Analytics.Track(AnalyticsEvents.MapView)">Map</button>
+                        <button type="button" aria-pressed="@(_mapView ? "true" : "false")" @onclick="() => SetViewAsync(map: true)" data-track="@Analytics.Track(AnalyticsEvents.MapView)">Map</button>
                     </span>
                 }
             </p>

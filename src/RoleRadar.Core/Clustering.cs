@@ -36,7 +36,15 @@ public sealed class RoleCluster
 
     public string Title => Representative.Title;
     public string Location => Representative.Location;
-    public Seniority Seniority => SeniorityClassifier.FromTitle(Title);
+    /// <summary>
+    /// The title's level; when the title doesn't say, the level most of its adverts describe in their full text (#163).
+    /// Grouping adverts into roles still compares titles only.
+    /// </summary>
+    public Seniority Seniority => _seniority ??= SeniorityClassifier.FromTitle(Title) is var titled and not Seniority.Unknown
+        ? titled
+        : Listings.Select(l => ArrangementText.Level(AdvertText.Codes(l.TextSignals))).Where(s => s != Seniority.Unknown)
+            .GroupBy(s => s).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).Select(g => g.Key).FirstOrDefault();
+    private Seniority? _seniority;
 
     /// <summary>Title tokens, kept for search so typing doesn't re-tokenise every title.</summary>
     public IReadOnlySet<string> TitleTokens => _titleTokens ??= Text.TitleTokens(Title);

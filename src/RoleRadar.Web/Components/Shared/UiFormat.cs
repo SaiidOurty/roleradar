@@ -119,27 +119,42 @@ public static class UiFormat
             _ => "OK",
         }) + (run.Retries > 0 ? $", {Count(run.Retries, "retry", "retries")}" : "");
 
+    /// <summary>Where a remote role is (#164): the advertised city is usually the agency's, not where you'd work.</summary>
+    public const string RemoteUk = "Remote (UK)";
+
+    /// <summary>How many advertised cities <see cref="AdvertisedUnder"/> names before "+N".</summary>
+    private const int CitiesNamed = 4;
+
     /// <summary>
-    /// "Leeds" or "Leeds +2" when the same role is listed under several towns; "Advertised in 12 places" when one
-    /// advertiser lists it in many (<see cref="PlaceSpread"/>), counting places as the score does.
+    /// "Remote (UK)" for a remote role; otherwise "Leeds" or "Leeds +2" when the same role is listed under several towns,
+    /// and "Advertised in 12 places" when one advertiser lists it in many (<see cref="PlaceSpread"/>), counting places as
+    /// the score does.
     /// </summary>
     public static string Places(RoleView role) =>
-        role.Spread is { } spread ? $"Advertised in {spread.Places} places"
+        RoleQuery.IsRemote(role) ? RemoteUk
+        : role.Spread is { } spread ? $"Advertised in {spread.Places} places"
         : role.Cluster.Locations switch { [] => "Location not stated", [var only] => only, var all => $"{all[0]} +{all.Count - 1}" };
 
     /// <summary>
     /// The place line on a card: how far the role is once the visitor has given a place, otherwise where it is
-    /// ("Remote" for a remote role advertised with no place, rather than "Location not stated").
+    /// ("Remote (UK)" for a remote role, whatever city it was advertised under).
     /// </summary>
     public static string PlaceLine(RoleView role, bool measured, RoleDistance? distance) =>
-        role.Spread is not null ? Places(role)
-        : measured ? PlacesFrom(role, distance)
-        : role.Cluster.Locations.Count == 0 && RoleQuery.IsRemote(role) ? "Remote"
-        : Places(role);
+        RoleQuery.IsRemote(role) || role.Spread is not null || !measured ? Places(role) : PlacesFrom(role, distance);
+
+    /// <summary>
+    /// The cities a remote role was advertised under, as secondary detail: "Advertised under Halton, Glasgow"; null when
+    /// it isn't remote or names no city.
+    /// </summary>
+    public static string? AdvertisedUnder(RoleView role) =>
+        !RoleQuery.IsRemote(role) || role.Cluster.Locations.Count == 0 ? null
+        : "Advertised under " + string.Join(", ", role.Cluster.Locations.Take(CitiesNamed))
+          + (role.Cluster.Locations.Count > CitiesNamed ? $" +{role.Cluster.Locations.Count - CitiesNamed}" : "");
 
     /// <summary>The place line's tooltip: what a distance is measured to, or simply the role's places.</summary>
     public static string PlaceTitle(RoleView role, bool measured, RoleDistance? distance)
     {
+        if (RoleQuery.IsRemote(role)) return AdvertisedUnder(role) is { } under ? $"Remote within the UK. {under}" : "Remote within the UK";
         var places = string.Join(", ", role.Cluster.Locations);
         return measured && distance is not null ? $"Straight-line distance to the role's nearest place ({places}), not a commute" : places;
     }
@@ -215,7 +230,7 @@ public static class UiFormat
     /// "Remote", or its places with "location not precise" when none of them has a location.
     /// </summary>
     public static string PlacesFrom(RoleView role, RoleDistance? distance) =>
-        RoleQuery.IsRemote(role) ? "Remote"
+        RoleQuery.IsRemote(role) ? RemoteUk
         : distance is not null ? $"{distance.Text} · {distance.Place}"
         : $"{Places(role)} · location not precise";
 

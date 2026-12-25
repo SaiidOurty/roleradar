@@ -3,7 +3,7 @@ namespace RoleRadar.Web;
 /// <summary>
 /// Browser hardening headers on every response. The CSP allows only this site's own scripts,
 /// styles, images and Blazor's WebSocket; inline styles are allowed because Blazor's reconnect
-/// UI and some components set style attributes. <see cref="SiteAnalytics"/> adds Umami's origins when analytics is on.
+/// UI and some components set style attributes. <see cref="SiteAnalytics"/> adds Google Analytics' origins when analytics is on.
 /// </summary>
 public static class SecurityHeaders
 {

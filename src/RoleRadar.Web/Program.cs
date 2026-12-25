@@ -48,6 +48,8 @@ builder.Services.AddRateLimiter(o =>
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
 });
+// The contact form (#188): 5 messages an hour per IP, held only in memory.
+builder.Services.AddSingleton<ContactRateLimit>();
 builder.Services.AddOutputCache(o =>
     o.AddPolicy("api", p => p.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*")));
 
@@ -67,7 +69,7 @@ builder.Services.AddSingleton<InsightsReports>();
 builder.Services.AddPolaris();
 builder.Services.AddSingleton<BlogArticles>();
 
-// Cookieless page counts with Umami Cloud; off unless the "Analytics" settings name a site (#144).
+// Google Analytics 4, loaded only after the visitor accepts; off unless the "Analytics" settings name a site (#144, #186).
 builder.Services.AddSingleton(new SiteAnalytics(builder.Configuration.GetSection("Analytics").Get<AnalyticsOptions>() ?? new()));
 
 var app = builder.Build();
