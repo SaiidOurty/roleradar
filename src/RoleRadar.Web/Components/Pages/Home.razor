@@ -135,6 +135,19 @@
                 {
                     <label class="check" title="Roles you marked as applied, saved in this browser"><input type="checkbox" @bind="_hideApplied" @bind:after="ApplyFilters" /> Hide roles I've applied to</label>
                 }
+                @if (OfferedSkills.Count > 0)
+                {
+                    <details class="skills-filter" open="@(_filters.Skills.Count > 0)">
+                        <summary>Skills I have@(_filters.Skills.Count > 0 ? $" ({_filters.Skills.Count})" : "")</summary>
+                        <p class="muted small">Tick the skills you have to hide roles whose adverts call another skill essential. Roles not read for skills yet stay in the list.</p>
+                        <div class="skills-filter__ticks" role="group" aria-label="Skills I have">
+                            @foreach (var skill in OfferedSkills)
+                            {
+                                <label class="check"><input type="checkbox" checked="@_filters.Skills.Contains(skill)" @onchange="e => ToggleSkillAsync(skill, e)" /> @skill</label>
+                            }
+                        </div>
+                    </details>
+                }
             </div>
 
             <p class="result-count" aria-live="polite">
@@ -156,7 +169,7 @@
                 {
                     <span class="view-switch" role="group" aria-label="Show roles as">
                         <button type="button" aria-pressed="@(_mapView ? "false" : "true")" @onclick="() => SetViewAsync(map: false)">List</button>
-                        <button type="button" aria-pressed="@(_mapView ? "true" : "false")" @onclick="() => SetViewAsync(map: true)" data-umami-event="@Analytics.Track(AnalyticsEvents.MapView)">Map</button>
+                        <button type="button" aria-pressed="@(_mapView ? "true" : "false")" @onclick="() => SetViewAsync(map: true)" data-track="@Analytics.Track(AnalyticsEvents.MapView)">Map</button>
                     </span>
                 }
             </p>
@@ -361,6 +374,7 @@
             .OrderByDescending(r => r.Signal.Flags.Select(f => f.Severity).Distinct().Count())
             .ThenByDescending(r => r.Signal.Flags.Count)
             .FirstOrDefault();
+        _categorySkills = SkillNeeds.MostAskedEssential(_snapshot.LiveRolesIn(_category), SkillsOffered);
         ApplyFilters();
         // The notice says what was left out; the address keeps only what's used, so a refresh doesn't repeat it.
         if (clean) WriteLink();
@@ -431,6 +445,23 @@
         _nearLabel = _near?.Label ?? read.Near;
         if (_near is null && _sort == RoleSort.Nearest) _sort = RememberedSort ?? RoleSort.Default;
         return (_leftOut.Count > 0 || _mapWanted && !_mapAvailable) && read.Problems.All(p => p.Parameter != "near");
+    }
+
+    /// <summary>How many skills the "Skills I have" filter offers: enough for most roles, few enough to scan.</summary>
+    private const int SkillsOffered = 30;
+
+    /// <summary>The skills this category's live roles most often call essential, counted when the category is set.</summary>
+    private IReadOnlyList<string> _categorySkills = [];
+
+    /// <summary>The skills the filter offers (#162): the category's, plus any ticked (a link can tick one that isn't among them).</summary>
+    private IReadOnlyList<string> OfferedSkills =>
+        _categorySkills.Concat(_filters.Skills.Order(StringComparer.Ordinal)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private async Task ToggleSkillAsync(string skill, ChangeEventArgs e)
+    {
+        if (e.Value is true) _filters.Skills.Add(skill);
+        else _filters.Skills.Remove(skill);
+        await FiltersChanged();
     }
 
     /// <summary>A search filter changed: show the roles and put the search in the URL.</summary>

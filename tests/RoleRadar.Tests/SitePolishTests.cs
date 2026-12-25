@@ -42,7 +42,8 @@ public class SitePolishTests
         var remoteContract = Role(Listing(location: "Remote", min: 400, max: 450, description: "Fully remote contract, outside IR35. " + CloudPlatformAd));
 
         Assert.Equal("", UiFormat.WorkLine(remote.Cluster.Arrangement, UiFormat.PlaceLine(remote, measured: false, null)));
-        Assert.Equal("Remote", UiFormat.WorkLine(remoteFromLeeds.Cluster.Arrangement, UiFormat.PlaceLine(remoteFromLeeds, measured: false, null)));
+        // #164: a remote role's place line says "Remote (UK)" even when it was advertised under a city, so not again here.
+        Assert.Equal("", UiFormat.WorkLine(remoteFromLeeds.Cluster.Arrangement, UiFormat.PlaceLine(remoteFromLeeds, measured: false, null)));
         Assert.Equal("", UiFormat.WorkLine(remoteFromLeeds.Cluster.Arrangement, UiFormat.PlaceLine(remoteFromLeeds, measured: true, null)));
         Assert.Equal("Contract, outside IR35", UiFormat.WorkLine(remoteContract.Cluster.Arrangement, UiFormat.PlaceLine(remoteContract, measured: true, null)));
     }
@@ -56,7 +57,7 @@ public class SitePolishTests
         Assert.Equal("Straight-line distance to the role's nearest place (Cambridge, Ely), not a commute",
             UiFormat.PlaceTitle(office, measured: true, new RoleDistance("Ely", 3)));
         Assert.Equal("Cambridge, Ely", UiFormat.PlaceTitle(office, measured: true, null));    // location not precise
-        Assert.Equal("Leeds", UiFormat.PlaceTitle(remote, measured: true, null));
+        Assert.Equal("Remote within the UK. Advertised under Leeds", UiFormat.PlaceTitle(remote, measured: true, null));   // #164
         Assert.Equal("Cambridge, Ely", UiFormat.PlaceTitle(office, measured: false, null));
     }
 

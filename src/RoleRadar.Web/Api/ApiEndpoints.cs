@@ -36,7 +36,7 @@ public static class ApiEndpoints
                 if (query.Near is not null) roles = query.NearestFirst(roles, snapshot.PointOf);
                 return Results.Ok(roles.Select(r => RoleSummary.From(r, DistanceDto.From(query.DistanceTo(r, snapshot.PointOf), query.Near))).ToList());
             })
-            .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100), a title search (q), sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false, ir35=outside|inside and verdict=likelyreal|mixedsignals|treatwithcaution. " +
+            .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100), a title search (q), sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false, ir35=outside|inside, verdict=likelyreal|mixedsignals|treatwithcaution and skills=<the skills you have, separated by |> (roles needing another essential skill are left out). " +
                          "near=<town, city or postcode district such as CB2> keeps roles within radius=5|10|25|50|100 miles (default 25) in a straight line, nearest first, each with its distance; remote roles stay unless remote=false, and roles with no precise location are left out unless unlocated=true. A full postcode is refused: send its district.");
 
         api.MapGet("/history", async (MarketHistoryService h, int? days, string? category, CancellationToken ct) =>
@@ -73,6 +73,7 @@ public sealed class RoleFilter
     [FromQuery(Name = "contract")] public bool? Contract { get; init; }
     [FromQuery(Name = "ir35")] public string? Ir35 { get; init; }
     [FromQuery(Name = "verdict")] public string? Verdict { get; init; }
+    [FromQuery(Name = "skills")] public string? Skills { get; init; }
     [FromQuery(Name = "training")] public bool? Training { get; init; }
     [FromQuery(Name = "near")] public string? Near { get; init; }
     [FromQuery(Name = "radius")] public int? Radius { get; init; }
@@ -124,6 +125,7 @@ public sealed class RoleFilter
         "contract" => Flag(Contract),
         "ir35" => Ir35,
         "verdict" => Verdict,
+        "skills" => Skills,
         "training" => Flag(Training),
         "near" => Near,
         "radius" => Radius?.ToString(CultureInfo.InvariantCulture),

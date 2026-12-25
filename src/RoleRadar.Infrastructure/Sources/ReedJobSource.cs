@@ -17,6 +17,13 @@ public sealed class ReedOptions
 
     /// <summary>Live adverts are read again after this many days, to keep their applications count current.</summary>
     public int RefreshDetailsAfterDays { get; set; } = 7;
+
+    /// <summary>
+    /// An advert missing from Reed's searches for this many hours has "gone quiet": its details are read again, ahead of
+    /// the weekly refresh, to see whether Reed has closed it (#165). Searches run every few hours, so a day is well past
+    /// one missed run.
+    /// </summary>
+    public int RecheckQuietAfterHours { get; set; } = 24;
 }
 
 /// <summary>
@@ -105,7 +112,8 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
             FullText: text,
             // Reed's public API answered 0 for every advert read in production, old and new, so 0 means "not shared"
             // rather than "nobody has applied": only a positive count is kept.
-            Applications: j.Int("applicationCount") is > 0 and var applications ? applications : null);
+            Applications: j.Int("applicationCount") is > 0 and var applications ? applications : null,
+            Lines: SourceText.Lines(j.Str("jobDescription")));
     }
 
     private static string? Label(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();

@@ -21,6 +21,8 @@ public sealed class RoleListFilters
     public int Radius { get; set; } = RoleQuery.DefaultRadius;
     public bool IncludeRemote { get; set; } = true;
     public bool IncludeUnlocated { get; set; }
+    /// <summary>The skills ticked under "Skills I have" (#162), by their vocabulary names.</summary>
+    public HashSet<string> Skills { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The filters a link sets, and the parameters left out: bad values, and ones the page has no control for
@@ -50,6 +52,7 @@ public sealed class RoleListFilters
             Radius = q.RadiusMiles,
             IncludeRemote = q.IncludeRemote,
             IncludeUnlocated = q.IncludeUnlocated,
+            Skills = new(q.Skills?.Names ?? [], StringComparer.OrdinalIgnoreCase),
         };
         return (filters, ignored);
     }
@@ -64,5 +67,6 @@ public sealed class RoleListFilters
         Ir35: Terms == "outside" ? Ir35.Outside : null,
         Verdict: Enum.TryParse<Core.Verdict>(Verdict, out var verdict) ? verdict : null,
         Near: near, Radius: Radius, IncludeRemote: IncludeRemote, IncludeUnlocated: IncludeUnlocated,
+        Skills: Skills.Count > 0 ? SkillSet.Of(Skills) : null,
         IncludeTrainingSchemes: !HideTrainingSchemes);
 }

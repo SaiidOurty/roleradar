@@ -3,8 +3,11 @@ namespace RoleRadar.Core;
 /// <summary>What a job board's details call says about one advert beyond the search result.</summary>
 /// <param name="Applications">Applications made through the job board so far, when it says.</param>
 /// <param name="FullText">The whole advert, read for signals and then dropped: full advert text is never stored.</param>
+/// <param name="Lines">The same text one paragraph, heading or list item per line ("- " for items), for readers that
+/// need the advert's layout (#162); also dropped after reading. Null means use <paramref name="FullText"/>.</param>
 public sealed record AdvertDetails(
-    string? SalaryType, string? ContractType, DateTimeOffset? ExpiresAt, string? ApplyUrl, string FullText, int? Applications = null);
+    string? SalaryType, string? ContractType, DateTimeOffset? ExpiresAt, string? ApplyUrl, string FullText, int? Applications = null,
+    string? Lines = null);
 
 /// <summary>
 /// Reads the full text of an advert once, when its details are fetched, and keeps only signal codes.
@@ -17,6 +20,7 @@ public static class AdvertText
         text => ScamDetector.Check(text).Select(f => f.Code),
         VisaChecks.Codes,
         TrainingScheme.Codes,
+        ArrangementText.Codes,
     ];
 
     /// <summary>The codes the text produces, comma separated for storage; empty when there are none.</summary>
@@ -34,12 +38,19 @@ public static class AdvertText
     public static void Apply(JobListing listing, AdvertDetails? details, DateTimeOffset now)
     {
         listing.DetailsReadAt = now;
-        if (details is null) return;   // the board answered with a blank job: read, nothing to record
+        if (details is null)
+        {
+            // The board has no job for this advert any more: it's closed (#165), since when it first said so.
+            listing.ClosedAt ??= now;
+            return;
+        }
+        listing.ClosedAt = null;
         listing.SalaryType = details.SalaryType;
         listing.ContractType = details.ContractType;
         listing.ApplyUrl = details.ApplyUrl;
         listing.ApplicationCount = details.Applications ?? listing.ApplicationCount;
         listing.ExpiresAt = details.ExpiresAt ?? listing.ExpiresAt;
         listing.TextSignals = Signals(details.FullText);
+        listing.SkillNeeds = SkillNeeds.Store(SkillNeeds.Read(details.Lines ?? details.FullText));
     }
 }

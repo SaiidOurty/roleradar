@@ -67,7 +67,8 @@ public static class DemoData
         // 3. A clean, fresh junior role from a direct employer.
         Add("Junior .NET Developer", "Contoso Health", PosterType.DirectEmployer, "Peterborough", 30_000, 35_000,
             "Join our NHS-facing product team building patient booking services in C#, ASP.NET Core and Entity Framework. " +
-            "Structured mentoring, pair programming and a clear path to mid-level.", 3);
+            "Structured mentoring, pair programming and a clear path to mid-level.", 3)
+            .SkillNeeds = "+C#;+Entity Framework;~Azure";   // as read from its full advert (#162)
 
         // 4. A scam advert.
         Add("Remote Junior Developer - No Experience Needed", "QuickHire Solutions", PosterType.Unknown, "Remote", null, null,

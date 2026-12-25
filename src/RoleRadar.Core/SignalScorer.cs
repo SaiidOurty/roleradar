@@ -15,6 +15,21 @@ public static class SignalScorer
 
     public const int FreshWithinDays = 7;
 
+    /// <summary>
+    /// Points off when only agencies advertise the role, so the end client isn't named. Most UK tech jobs are advertised
+    /// through agencies, so on its own this is a small doubt, not a warning sign: a clean agency advert still scores
+    /// <see cref="LikelyRealFrom"/> (#168). It was 10, which put 803 of 1,779 live roles in "Mixed signals" with nothing
+    /// else wrong.
+    /// </summary>
+    public const int AgencyOnlyPenalty = 5;
+
+    /// <summary>
+    /// Verdict bands (#168): no concern is "Likely real"; one real concern (hidden pay, a repost, open a long time) is
+    /// "Mixed signals"; two or more, or a scam sign, is "Treat with caution".
+    /// </summary>
+    public const int LikelyRealFrom = 70;
+    public const int MixedSignalsFrom = 50;
+
     /// <param name="companies">Companies House records by advertiser name, when checks are switched on.</param>
     /// <param name="typicalPay">Pay for similar roles in the same field, to spot pay that looks too good to be true.</param>
     /// <param name="spread">Set when one advertiser lists the role in many places (<see cref="PlaceSpread"/>).</param>
@@ -27,7 +42,7 @@ public static class SignalScorer
         if (cluster.HasDirectEmployer)
             Add("direct-employer", FlagSeverity.Positive, +10, "Advertised directly by the employer.");
         else if (cluster.AgencyPosterCount > 0)
-            Add("agency-only", FlagSeverity.Info, -10, "Only advertised by agencies, so the end client isn't named.");
+            Add("agency-only", FlagSeverity.Info, -AgencyOnlyPenalty, "Only advertised by agencies, so the end client isn't named.");
 
         if (cluster.AgencyPosterCount >= 2)
         {
@@ -81,12 +96,14 @@ public static class SignalScorer
         if (TrainingScheme.Flag(cluster, spread) is { } scheme) flags.Insert(0, scheme);   // a label first, not a penalty
 
         var score = Math.Clamp(Baseline + flags.Sum(f => f.Points), 0, 100);
-        var verdict = score switch
-        {
-            >= 70 => Verdict.LikelyReal,
-            >= 40 => Verdict.MixedSignals,
-            _ => Verdict.TreatWithCaution,
-        };
-        return new RoleSignal(score, verdict, flags);
+        return new RoleSignal(score, VerdictFor(score), flags);
     }
+
+    /// <summary>The verdict a score gets, by the bands above.</summary>
+    public static Verdict VerdictFor(int score) => score switch
+    {
+        >= LikelyRealFrom => Verdict.LikelyReal,
+        >= MixedSignalsFrom => Verdict.MixedSignals,
+        _ => Verdict.TreatWithCaution,
+    };
 }

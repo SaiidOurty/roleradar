@@ -14,6 +14,15 @@ public sealed record SalaryBand(decimal Min, decimal Max, bool Estimated, string
         : null;
 }
 
+/// <summary>
+/// The skills a role's adverts call essential and those they call nice to have (#162), read from the full advert text.
+/// Both empty when its adverts haven't been read for skills yet or name none.
+/// </summary>
+public sealed record RoleSkillsDto(IReadOnlyList<string> Essential, IReadOnlyList<string> NiceToHave)
+{
+    public static RoleSkillsDto From(RoleSkills skills) => new(skills.Essential, skills.NiceToHave);
+}
+
 /// <summary>One de-duplicated role as returned by the public API and feeds.</summary>
 /// <param name="ManyPlaces">One advertiser lists the role in 10 or more places, so it has no distance and is left out of
 /// <c>near</c> searches.</param>
@@ -47,6 +56,7 @@ public sealed record RoleSummary(
     string Ir35,
     bool ManyPlaces,
     DistanceDto? Distance = null,
+    RoleSkillsDto? Skills = null,
     bool TrainingScheme = false)
 {
     /// <param name="distance">How far it is from the search's <c>near</c> place, when one was given.</param>
@@ -58,6 +68,6 @@ public sealed record RoleSummary(
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor,
             r.Visa?.Wording.ToString(), r.Visa?.Pay.ToString(), c.Applications?.Total,
             c.Arrangement.Mode.ToString(), c.Arrangement.OfficeDays, c.Arrangement.Contract, c.Arrangement.Ir35.ToString(),
-            r.Spread is not null, distance, r.TrainingScheme);
+            r.Spread is not null, distance, RoleSkillsDto.From(SkillNeeds.For(c)), r.TrainingScheme);
     }
 }
