@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddSingleton<VisitorLookupCache>();             // shared by every visitor
         services.AddSingleton<VisitorCallBudget>();
         services.AddScoped<VisitorLocationService>();
+        services.AddScoped<VisitorKey>();   // the web app replaces it with the client's address for requests
         services.AddScoped<RoleEnricher>();
         services.AddScoped<SiteStatusService>();
         services.AddSingleton<SiteHealthService>();   // holds the reads in flight, shared by every request

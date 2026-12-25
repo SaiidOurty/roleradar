@@ -10,12 +10,14 @@ using RoleRadar.Web;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Web.Health;
 using RoleRadar.Web.Map;
+using RoleRadar.Web.Places;
 using Polaris.Cms.Blazor;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddRoleRadar(builder.Configuration);
+builder.Services.AddVisitorKeys();   // whose share of the place-lookup calls a lookup takes (#63)
 builder.Services.AddRoleRadarHealthChecks(startedAt: TimeProvider.System.GetUtcNow());
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.SavedSearchStore>();
@@ -77,6 +79,8 @@ var app = builder.Build();
 await app.Services.InitialiseRoleRadarAsync();
 
 app.UseForwardedHeaders();
+// Behind Cloudflare's proxy, the visitor's own address, so per-IP limits stay per visitor (#121). A no-op with the proxy off.
+app.Use((http, next) => { CloudflareClientIp.Apply(http); return next(http); });
 // Old addresses of the site go to the public one, before anything else runs (#122).
 var siteOptions = app.Services.GetRequiredService<IOptions<RoleRadarOptions>>().Value;
 var legacyHosts = new LegacyHostRedirect(
