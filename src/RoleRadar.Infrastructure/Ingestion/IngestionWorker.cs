@@ -63,6 +63,8 @@ public sealed class IngestionWorker(
             await DataStepAsync("Companies House checks", async () => await sp.GetRequiredService<Companies.CompanyCheckService>().RunAsync(ct) > 0);
             // Reads each new advert's full details once.
             await DataStepAsync("Reading advert details", async () => await sp.GetRequiredService<AdvertDetailService>().RunAsync(ct) > 0);
+            // Live adverts' pages, once a day: a page Reed has taken down closes its advert the same day.
+            await DataStepAsync("Checking advert pages", async () => await sp.GetRequiredService<AdvertPageCheckService>().RunAsync(ct) > 0);
             // The register is republished most working days; a new edition is read once.
             await DataStepAsync("Reading the visa sponsor register", () => sp.GetRequiredService<Companies.VisaSponsorService>().RefreshAsync(ct));
         }
