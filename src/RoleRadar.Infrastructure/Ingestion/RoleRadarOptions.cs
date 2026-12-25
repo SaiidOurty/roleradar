@@ -35,6 +35,9 @@ public sealed class RoleRadarOptions
     /// </summary>
     public int VisitorLookupsPerMinute { get; set; } = 30;
 
+    /// <summary>Of those, how many one visitor (an IP address, or a page's circuit) may use each minute (#63).</summary>
+    public int VisitorLookupsPerVisitorPerMinute { get; set; } = 10;
+
     /// <summary>
     /// Path to the UK basemap for the roles map (#88), a PMTiles archive kept on a volume outside the image (see
     /// docs/map-tiles.md). Unset, missing or unreadable: the map view is hidden and the role list works as before.

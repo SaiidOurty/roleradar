@@ -28,17 +28,19 @@ public sealed class VisitorLocationServiceTests : IDisposable
     private readonly LogRecorder _logs = new();
     private readonly FakePostcodesIo _http = new();
     private readonly MutableClock _clock = new(Now);
-    private readonly VisitorLookupCache _cache = new();
+    private readonly VisitorLookupCache _cache;
     private readonly RoleRadarOptions _options = new();
     private VisitorCallBudget? _budget;
+
+    public VisitorLocationServiceTests() => _cache = new(_clock);
 
     private RoleRadarDbContext Db => _store.Context;
     private VisitorCallBudget Budget => _budget ??= new(_clock, Options.Create(_options));
 
-    private VisitorLocationService Service() => new(Districts, Reference,
+    private VisitorLocationService Service(string visitor = "visitor-a") => new(Districts, Reference,
         new PlaceSearchClient(new HttpClient(_http), _logs.For<PlaceSearchClient>()) { PauseBetweenCalls = TimeSpan.Zero },
         new PostcodeDistrictClient(new HttpClient(_http), _logs.For<PostcodeDistrictClient>()),
-        _cache, Budget, Scopes(), _logs.For<VisitorLocationService>());
+        _cache, Budget, Scopes(), _logs.For<VisitorLocationService>(), new VisitorKey(visitor));
 
     /// <summary>Gives the service this test's database, as the app's scopes would.</summary>
     private IServiceScopeFactory Scopes() =>
@@ -164,6 +166,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
     [Fact]
     public async Task Every_label_given_out_resolves_back_to_the_same_place()
     {
+        _options.VisitorLookupsPerVisitorPerMinute = 600;   // 18 lookups in a row: this is about labels, not limits
         var labels = new List<string>();
         foreach (var typed in new[] { "Cambridge", "newport", "Richmond", "Elmbridge", "Belfast", "Hull", "CB2 1TN", "ec1a", "BT1", "Farnham", "St. Albans", "Chester Le Street", "Ashford", "Sutton",
                      "Newport, Isle of Wight", "Newport, Telford and Wrekin", "Newport, Sir Benfro - Pembrokeshire", "Newport, Casnewydd - Newport" })
@@ -184,7 +187,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
         VisitorLocationService Fresh() => new(Districts, Reference,
             new PlaceSearchClient(new HttpClient(_http), _logs.For<PlaceSearchClient>()) { PauseBetweenCalls = TimeSpan.Zero },
             new PostcodeDistrictClient(new HttpClient(_http), _logs.For<PostcodeDistrictClient>()),
-            new VisitorLookupCache(), new VisitorCallBudget(_clock, Options.Create(new RoleRadarOptions { VisitorLookupsPerMinute = 600 })),
+            new VisitorLookupCache(), new VisitorCallBudget(_clock, Options.Create(new RoleRadarOptions { VisitorLookupsPerMinute = 600, VisitorLookupsPerVisitorPerMinute = 600 })),
             Scopes(), _logs.For<VisitorLocationService>());
     }
 
@@ -259,6 +262,56 @@ public sealed class VisitorLocationServiceTests : IDisposable
             Assert.DoesNotContain(postcode.Replace(" ", ""), everything, StringComparison.OrdinalIgnoreCase);
         }
         Assert.All(answers, a => Assert.True(a.WasFullPostcode));
+    }
+
+    [Fact]
+    public async Task A_name_postcodes_io_doesnt_know_is_asked_about_once_in_ten_minutes()
+    {
+        // #63: "not found" from postcodes.io is remembered briefly, so repeating a made-up name costs one call.
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("Nowhereville")).Status);
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("nowhereville")).Status);
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("BT99")).Status);
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("BT99")).Status);
+        Assert.Equal(2, _http.Requests.Count);
+
+        _clock.Now += VisitorLookupCache.KeepMissingFor;
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("Nowhereville")).Status);
+        Assert.Equal(3, _http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Failures_are_never_remembered_as_not_found()
+    {
+        _http.Fail = true;
+        Assert.Equal(VisitorLookupStatus.Unavailable, (await Resolve("Nowhereville")).Status);
+        _http.Fail = false;
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("Nowhereville")).Status);
+        Assert.Equal(2, _http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task One_visitor_past_their_own_limit_is_asked_to_wait_while_others_still_get_answers()
+    {
+        // #63: one client can't use up the allowance everyone shares.
+        _options.VisitorLookupsPerVisitorPerMinute = 2;
+        Assert.NotEqual(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere One")).Status);
+        Assert.NotEqual(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere Two")).Status);
+        Assert.Equal(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere Three")).Status);
+        Assert.True((await Service("a").ResolveAsync("Hull")).Found);          // local answers stay unlimited
+        Assert.True((await Service("b").ResolveAsync(Searched)).Found);        // someone else is unaffected
+
+        _clock.Now += TimeSpan.FromMinutes(1);
+        Assert.NotEqual(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere Three")).Status);
+    }
+
+    [Fact]
+    public async Task A_visitor_refused_by_their_own_limit_doesnt_use_the_shared_allowance()
+    {
+        _options.VisitorLookupsPerMinute = 2;
+        _options.VisitorLookupsPerVisitorPerMinute = 1;
+        await Service("a").ResolveAsync("Nowhere One");
+        Assert.Equal(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere Two")).Status);
+        Assert.True((await Service("b").ResolveAsync(Searched)).Found);
     }
 
     public void Dispose()
