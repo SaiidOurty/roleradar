@@ -30,8 +30,7 @@ public static class RssFeed
                 var link = new Uri(siteRoot, $"roles/{Uri.EscapeDataString(r.Cluster.Key)}").AbsoluteUri;
                 var c = r.Cluster;
                 var salary = SalaryFigure.Text(r);
-                var where = query.Near is null ? c.Location
-                    : RoleQuery.IsRemote(r) ? $"{c.Location} · Remote"
+                var where = query.Near is null || RoleQuery.IsRemote(r) ? RoleLocation.Primary(r)
                     : query.DistanceTo(r, pointOf!) is { } d2 ? $"{d2.Place} · {d2.Text} away in a straight line" : $"{c.Location} · location not precise";
                 var summary = $"{where} · {salary} · {c.Listings.Count} advert(s) from {c.Posters.Count} advertiser(s) · " +
                               $"signal score {r.Signal.Score}/100";
