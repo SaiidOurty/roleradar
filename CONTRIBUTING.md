@@ -67,6 +67,7 @@ Before writing any of these, use the one that exists:
 | Whether an advert is closed (Reed's details call has no job, or its closing date has passed), and so whether a role is live | `AdvertClosure.IsClosed` (`JobListing.ClosedAt` set by `AdvertText.Apply`); used by `MarketSnapshot.IsLive` and `MarketHistory.Measure`; quiet adverts re-checked by `AdvertDetailService` |
 | Which roles on the list are one advertiser's same advert in other places, folded under the first | `AdvertCopies.Collapse` → `ListEntry` (list display only; roles are not merged), used by `Home.razor` |
 | Which advert link a role shows in the API, and one role with all its adverts | `RoleCluster.AdvertUrl`; contracts `RoleSummary.Url` and `RoleDetail`/`AdvertDto` (Web/Api/Contracts), served at `/api/roles/{id}` |
+| Roles side by side, and which differences are marked | `RoleComparison.Of` (rows `CompareRow`, keys from `RoleComparison.Keys`); the /compare page only renders it |
 | Pay over time (weekly, annual and day rates apart, shown from 8 weeks) | `PayTrends.ByWeek` (Core/Insights), shown by `PayTrendCard` on Insights |
 | The visitor's real address behind Cloudflare's proxy | `Web/CloudflareClientIp` (dated list of Cloudflare ranges; refresh from cloudflare.com/ips-v4 and ips-v6), run right after `UseForwardedHeaders` |
 | Where a link to an advert left out of the analysis (abroad, board switched off) leads | `FormerRoles.Map` (built in `MarketSnapshotService`), used by `MarketSnapshot.Find`; `FoundThroughExcludedAdvert` drives the role page note |
