@@ -1,12 +1,15 @@
 namespace RoleRadar.Core;
 
 /// <summary>
-/// A role the user marked as applied. Kept only in their own browser, never on the server.
-/// <paramref name="Adverts"/> holds the source keys of every advert the role had when they applied,
-/// so adverts that join it later can be told apart. <paramref name="FollowUpOn"/> is the day to chase it, if any.
+/// A role on the visitor's tracker: one they applied to, or (F4) saved as Interested first. Kept only in their own
+/// browser, never on the server. <paramref name="Adverts"/> holds the source keys of every advert the role had when it
+/// was added, so adverts that join it later can be told apart. <paramref name="FollowUpOn"/> is the day to chase it, if any.
+/// <paramref name="AppliedAt"/> is when they applied, or when they saved it while only Interested.
+/// <paramref name="Status"/>, <paramref name="History"/> and <paramref name="Notes"/> came with F4: lists saved before
+/// them have none, and read as Applied with one step on <paramref name="AppliedAt"/> (<see cref="Applications.StatusOf"/>).
 /// </summary>
 public sealed record AppliedRole(string Key, string Title, IReadOnlyList<string> Adverts, string? Via, DateTimeOffset AppliedAt,
-    DateOnly? FollowUpOn = null);
+    DateOnly? FollowUpOn = null, ApplicationStatus? Status = null, IReadOnlyList<StatusChange>? History = null, string? Notes = null);
 
 /// <summary>An application matched to a role, with the adverts for that role that appeared after it.</summary>
 public sealed record AppliedMatch(AppliedRole Applied, IReadOnlyList<JobListing> NewAdverts)
@@ -21,22 +24,68 @@ public sealed record AppliedMerge(IReadOnlyList<AppliedRole> Applications, int A
 
 public static class Applications
 {
-/// <summary>Days after applying that a follow-up is first suggested; the visitor can change or clear it.</summary>
+    /// <summary>Days after applying that a follow-up is first suggested; the visitor can change or clear it.</summary>
     public const int FollowUpAfterDays = 7;
+
+    /// <summary>Longest note kept, and most history steps kept (the latest), so a list stays small in the browser.</summary>
+    public const int MaxNoteLength = 2_000, MaxHistory = 50;
+
+    /// <summary>The status, Applied for lists saved before statuses existed.</summary>
+    public static ApplicationStatus StatusOf(AppliedRole a) => a.Status ?? ApplicationStatus.Applied;
+
+    /// <summary>The dated steps, oldest first; one step on the day it was added for lists saved before history existed.</summary>
+    public static IReadOnlyList<StatusChange> HistoryOf(AppliedRole a) =>
+        a.History is { Count: > 0 } h ? h : [new(StatusOf(a), a.AppliedAt)];
+
+    /// <summary>Not yet closed by an offer or a rejection.</summary>
+    public static bool IsActive(AppliedRole a) => StatusOf(a) is not (ApplicationStatus.Offer or ApplicationStatus.Rejected);
+
+    /// <summary>Has actually been applied to: everything but Interested. Hiding applied roles leaves Interested ones in view.</summary>
+    public static bool HasApplied(AppliedRole a) => StatusOf(a) != ApplicationStatus.Interested;
+
+    /// <summary>Saving a role before applying: no follow-up until they do.</summary>
+    public static AppliedRole Interested(RoleCluster role, DateTimeOffset at) =>
+        new(role.Key, role.Title, AdvertKeys(role), null, at, null, ApplicationStatus.Interested, [new(ApplicationStatus.Interested, at)]);
+
+    /// <summary>
+    /// Moving to another status, dated. Applying after interest dates the application then and suggests a follow-up a
+    /// week on; an offer or a rejection closes it, so its follow-up goes. The same status again changes nothing.
+    /// </summary>
+    public static AppliedRole Move(AppliedRole a, ApplicationStatus status, DateTimeOffset at)
+    {
+        var from = StatusOf(a);
+        if (from == status) return a;
+        var moved = a with { Status = status, History = HistoryOf(a).Append(new(status, at)).TakeLast(MaxHistory).ToList() };
+        if (from == ApplicationStatus.Interested && status == ApplicationStatus.Applied)
+            moved = moved with { AppliedAt = at, FollowUpOn = FirstFollowUp(at) };
+        return IsActive(moved) ? moved : moved with { FollowUpOn = null };
+    }
+
+    /// <summary>The application with this note: trimmed, cut to <see cref="MaxNoteLength"/>, none when blank.</summary>
+    public static AppliedRole Note(AppliedRole a, string? text) => a with { Notes = CleanNote(text) };
+
+    public static string? CleanNote(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : text.Trim() is var t && t.Length > MaxNoteLength ? t[..MaxNoteLength] : text.Trim();
+
+    /// <summary>Counts at every status in journey order, and the follow-ups due among active applications.</summary>
+    public static TrackerOverview Overview(IReadOnlyList<AppliedRole> applied, DateOnly today) => new(
+        Enum.GetValues<ApplicationStatus>().Select(s => (s, applied.Count(a => StatusOf(a) == s))).ToList(),
+        applied.Where(a => FollowUpDue(a, today)).OrderBy(a => a.FollowUpOn).ToList());
 
     /// <summary>
     /// Recording an application: the role's key and title, every advert it has now, who it went through, and a
     /// reminder to follow up a week later.
     /// </summary>
     public static AppliedRole Record(RoleCluster role, string? via, DateTimeOffset at) =>
-        new(role.Key, role.Title, AdvertKeys(role), string.IsNullOrWhiteSpace(via) ? null : via.Trim(), at,
-            DateOnly.FromDateTime(at.UtcDateTime).AddDays(FollowUpAfterDays));
+        new(role.Key, role.Title, AdvertKeys(role), string.IsNullOrWhiteSpace(via) ? null : via.Trim(), at, FirstFollowUp(at));
+
+    private static DateOnly FirstFollowUp(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime).AddDays(FollowUpAfterDays);
 
     /// <summary>The application with a new follow-up day, or none.</summary>
     public static AppliedRole FollowUp(AppliedRole applied, DateOnly? on) => applied with { FollowUpOn = on };
 
-    /// <summary>The follow-up day has come.</summary>
-    public static bool FollowUpDue(AppliedRole applied, DateOnly today) => applied.FollowUpOn is { } on && on <= today;
+    /// <summary>The follow-up day has come, on an application still open.</summary>
+    public static bool FollowUpDue(AppliedRole applied, DateOnly today) => IsActive(applied) && applied.FollowUpOn is { } on && on <= today;
 
     /// <summary>
     /// The application for this role, if there is one: same role key, or failing that any advert in common.
@@ -72,7 +121,8 @@ public static class Applications
 
     /// <summary>
     /// Adds imported applications to the ones already saved, so importing never loses anything. The same role in both
-    /// is one application: every advert either knew of, the earlier date, and the note already saved here if it has one.
+    /// is one application: every advert either knew of, the earlier date, who it went through and the note already saved
+    /// here if it has them, every dated step either recorded, and the status of the latest step.
     /// </summary>
     public static AppliedMerge Merge(IReadOnlyList<AppliedRole> saved, IReadOnlyList<AppliedRole> imported)
     {
@@ -88,14 +138,21 @@ public static class Applications
                 continue;
             }
             var current = merged[i];
+            var history = HistoryOf(current).Union(HistoryOf(incoming)).OrderBy(s => s.At).TakeLast(MaxHistory).ToList();
             var combined = current with
             {
                 Adverts = current.Adverts.Union(incoming.Adverts, StringComparer.Ordinal).ToList(),
                 Via = current.Via ?? incoming.Via,
                 FollowUpOn = current.FollowUpOn ?? incoming.FollowUpOn,
                 AppliedAt = current.AppliedAt <= incoming.AppliedAt ? current.AppliedAt : incoming.AppliedAt,
+                Notes = current.Notes ?? incoming.Notes,
+                History = history,
+                Status = history[^1].Status,
             };
-            if (combined.Adverts.Count != current.Adverts.Count || combined.Via != current.Via || combined.FollowUpOn != current.FollowUpOn || combined.AppliedAt != current.AppliedAt)
+            if (!IsActive(combined)) combined = combined with { FollowUpOn = null };
+            if (combined.Adverts.Count != current.Adverts.Count || combined.Via != current.Via || combined.FollowUpOn != current.FollowUpOn
+                || combined.AppliedAt != current.AppliedAt || combined.Notes != current.Notes || StatusOf(combined) != StatusOf(current)
+                || !history.SequenceEqual(HistoryOf(current)))
             {
                 merged[i] = combined;
                 updated++;
