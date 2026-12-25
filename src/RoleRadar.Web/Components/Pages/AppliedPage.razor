@@ -9,7 +9,7 @@
 <PageMeta Page="SitePages.Applied" />
 
 <PageHero Title="Your applications" Pose="PingPose.Read" Tint="lilac"
-          Lead="Roles you've marked as applied, with a warning when another advertiser lists the same job as new. Saved only in this browser: Role Radar doesn't store them, and clearing your browser data deletes them." />
+          Lead="Roles you're interested in or have applied to, from first look to offer, with a warning when another advertiser lists the same job as new. Saved only in this browser: Role Radar doesn't store them, and clearing your browser data deletes them." />
 
 <div class="wrap section--tight">
 @if (!_loaded)
@@ -20,8 +20,8 @@ else if (_rows.Count == 0)
 {
     <div class="card empty">
         <Ping Pose="PingPose.Think" Size="120" />
-        <h3>No applications marked yet</h3>
-        <p class="muted">Open any role and use "Mark as applied". It'll show up here, and on the role list.</p>
+        <h3>Nothing tracked yet</h3>
+        <p class="muted">Open any role and use "Interested" or "Mark as applied". It'll show up here, and on the role list.</p>
         <div class="actions"><a class="btn" href="/#roles">Browse roles</a></div>
     </div>
     <section class="card">
@@ -31,7 +31,7 @@ else if (_rows.Count == 0)
 }
 else
 {
-    var warned = _rows.Count(r => r.Match?.NewAdverts.Count > 0);
+    var warned = _rows.Count(r => r.Status == AppliedStatus.NewAdverts);
     @if (warned > 0)
     {
         <div class="note">
@@ -39,15 +39,16 @@ else
             <p><strong>@warned of your applications @UiFormat.Plural(warned, "has", "have") new adverts</strong> since you applied. They're the same jobs, so there's no need to apply again.</p>
         </div>
     }
+    <TrackerOverviewCard Overview="_overview" />
     <section class="card">
         <div class="section-head">
-            <h2>@UiFormat.Count(_rows.Count, "application")</h2>
+            <h2>@UiFormat.Count(_rows.Count, "role") tracked</h2>
             <button type="button" class="btn btn--small btn--ghost" @onclick="DownloadCsvAsync">Download as spreadsheet</button>
         </div>
         @if (_csvFailed) { <p class="warn-text small" role="status">Your browser blocked the download. Try again, or allow downloads from this site.</p> }
         <div class="table-wrap">
             <table class="report">
-                <thead><tr><th>Role</th><th>Applied</th><th>Through</th><th>Now</th><th>Follow up</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                <thead><tr><th>Role</th><th>Stage</th><th>Applied</th><th>Through</th><th>Now</th><th>Follow up</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                     @foreach (var row in _rows)
                     {
@@ -62,8 +63,29 @@ else
                                 {
                                     @row.Applied.Title
                                 }
+                                <details class="tracker-more">
+                                    <summary>History and notes@(row.Applied.Notes is not null ? " (1 note)" : "")</summary>
+                                    <ol class="tracker-history">
+                                        @foreach (var step in Applications.HistoryOf(row.Applied))
+                                        {
+                                            <li><strong>@step.Status</strong> <span class="muted">@step.At.ToString("d MMM yyyy")</span></li>
+                                        }
+                                    </ol>
+                                    <label class="tracker-note">
+                                        <span>Your notes (only in this browser)</span>
+                                        <textarea rows="3" maxlength="@Applications.MaxNoteLength" value="@row.Applied.Notes" @onchange="e => NoteAsync(row.Applied, e)"></textarea>
+                                    </label>
+                                </details>
                             </td>
-                            <td>@row.Applied.AppliedAt.ToString("d MMM yyyy")</td>
+                            <td>
+                                <select class="stage-select stage--@row.Stage.ToString().ToLowerInvariant()" value="@row.Stage" aria-label="@($"Stage for {row.Title}")" @onchange="e => MoveAsync(row.Applied, e)">
+                                    @foreach (var stage in Enum.GetValues<ApplicationStatus>())
+                                    {
+                                        <option value="@stage">@stage</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>@(row.Stage == ApplicationStatus.Interested ? "Not yet" : row.Applied.AppliedAt.ToString("d MMM yyyy"))</td>
                             <td>@row.Via</td>
                             <td><span class="@StatusClass(row.Status)">@row.StatusText(_now)</span></td>
                             <td><span class="@(row.FollowUpDue(_now) ? "chip chip--warn" : "muted")">@row.FollowUpText(_now)</span></td>
@@ -88,6 +110,7 @@ else
 @code {
     private bool _loaded;
     private List<AppliedRow> _rows = [];
+    private TrackerOverview _overview = Applications.Overview([], default);
     private bool _csvFailed;
     private DateTimeOffset _now;
 
@@ -106,8 +129,10 @@ else
         var snapshot = await Snapshots.GetAsync();
         _rows = Applied.Items
             .Select(a => AppliedRow.For(a, snapshot))
-            .OrderByDescending(r => r.Match?.NewAdverts.Count > 0).ThenByDescending(r => r.FollowUpDue(_now)).ThenByDescending(r => r.Applied.AppliedAt)
+            .OrderByDescending(r => Applications.IsActive(r.Applied))   // offers and rejections last
+            .ThenByDescending(r => r.Status == AppliedStatus.NewAdverts).ThenByDescending(r => r.FollowUpDue(_now)).ThenByDescending(r => r.Applied.AppliedAt)
             .ToList();
+        _overview = Applications.Overview(Applied.Items, UiFormat.UkDate(_now));
     }
 
     private static string StatusClass(AppliedStatus status) => status switch
@@ -121,6 +146,19 @@ else
     {
         var csv = AppliedRow.ToCsv(_rows, _now, new Uri(Navigation.BaseUri));
         _csvFailed = !await Download.SaveAsync($"roleradar-applications-{_now:yyyy-MM-dd}.csv", csv, FileDownload.Csv);
+    }
+
+    private async Task MoveAsync(AppliedRole applied, ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<ApplicationStatus>(e.Value?.ToString(), out var stage)) return;
+        await Applied.MoveAsync(applied, stage, Clock.GetUtcNow());
+        await BuildRowsAsync();
+    }
+
+    private async Task NoteAsync(AppliedRole applied, ChangeEventArgs e)
+    {
+        await Applied.NoteAsync(applied, e.Value?.ToString());
+        await BuildRowsAsync();
     }
 
     private async Task RemoveAsync(AppliedRole applied)

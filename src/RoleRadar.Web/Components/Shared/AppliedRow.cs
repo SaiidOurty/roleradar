@@ -20,11 +20,14 @@ public sealed record AppliedRow(AppliedRole Applied, RoleView? Role, AppliedMatc
 
     public AppliedStatus Status =>
         Role is null ? AppliedStatus.NoLongerTracked
-        : Match?.NewAdverts.Count > 0 ? AppliedStatus.NewAdverts
+        : Match?.NewAdverts.Count > 0 && Applications.HasApplied(Applied) ? AppliedStatus.NewAdverts   // only matters once applied
         : Live ? AppliedStatus.StillAdvertised
         : AppliedStatus.LastSeen;
 
     public string Title => Role?.Cluster.Title ?? Applied.Title;
+
+    /// <summary>Where the application has got to (F4): Interested, Applied, Interview, Offer or Rejected.</summary>
+    public ApplicationStatus Stage => Applications.StatusOf(Applied);
 
     public string Via => Applied.Via ?? "Not noted";
 
@@ -50,11 +53,13 @@ public sealed record AppliedRow(AppliedRole Applied, RoleView? Role, AppliedMatc
             [
                 r.Title,
                 r.Role is { } role ? UiFormat.Places(role) : "",
+                r.Stage.ToString(),
                 r.Applied.AppliedAt.ToString("yyyy-MM-dd"),
                 r.Via,
                 r.StatusText(now),
                 r.Applied.FollowUpOn?.ToString("yyyy-MM-dd") ?? "",
+                r.Applied.Notes ?? "",
                 r.Role is { } linked ? new Uri(siteRoot, $"roles/{Uri.EscapeDataString(linked.Cluster.Key)}").AbsoluteUri : "",
             ])
-            .Prepend(["Role", "Location", "Applied", "Through", "Status", "Follow up", "Link"]));
+            .Prepend(["Role", "Location", "Stage", "Applied", "Through", "Status", "Follow up", "Notes", "Link"]));
 }

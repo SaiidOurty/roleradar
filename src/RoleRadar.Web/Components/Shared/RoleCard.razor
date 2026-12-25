@@ -36,8 +36,8 @@
                 }
                 @if (Applied is not null)
                 {
-                    <span class="chip chip--applied">Applied @UiFormat.Ago(Applied.Applied.AppliedAt, Now)</span>
-                    @if (Applied.NewAdverts.Count > 0)
+                    <span class="chip chip--applied">@UiFormat.StageChip(Applied.Applied, Now)</span>
+                    @if (Applied.NewAdverts.Count > 0 && Applications.HasApplied(Applied.Applied))
                     {
                         <span class="chip chip--high" title="Same role, newly advertised: no need to apply again">@Applied.NewAdverts.Count new @UiFormat.Plural(Applied.NewAdverts.Count, "advert") since</span>
                     }

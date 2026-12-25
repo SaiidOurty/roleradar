@@ -22,8 +22,7 @@ public static class VisitorPlaces
         var match = PlaceLocator.Locate(name, correction: null, district, candidates);
         if (match.Point is { } point)
         {
-            var label = match.Outcome == PlaceOutcome.District ? district!.Name
-                : Named(name, candidates).FirstOrDefault(c => c.Point == point) is { } place ? NameAsTyped(name, place) : name;
+            var label = match.Outcome == PlaceOutcome.District ? district!.Name : LabelFor(name, point, candidates);
             return VisitorLookup.At(new(label, point, IsPostcodeDistrict: false));
         }
         return match.Outcome switch
@@ -40,13 +39,32 @@ public static class VisitorPlaces
     {
         var areaKey = PlaceLocator.DistrictKey(area);
         var found = Named(name, candidates)
-            .Where(c => PlaceLocator.DistrictKey(c.County) == areaKey || PlaceLocator.DistrictKey(c.District) == areaKey)
+            .Where(c => PlaceLocator.DistrictKey(c.County) == areaKey || PlaceLocator.DistrictKey(c.District) == areaKey
+                        || PlaceLocator.DistrictKey(c.Country) == areaKey)
             .OrderBy(c => PlaceLocator.DistrictKey(AreaOf(c)) == areaKey ? 0 : 1)   // as its label names it, first
             .ThenBy(Rank)
             .FirstOrDefault();
         return found is null
             ? VisitorLookup.NotFound($"\"{name}, {area}\"")
-            : VisitorLookup.At(new(Label(name, found), found.Point, IsPostcodeDistrict: false));
+            : VisitorLookup.At(new(PlaceLocator.DistrictKey(found.Country) == areaKey && PlaceLocator.DistrictKey(AreaOf(found)) != areaKey
+                ? $"{NameAsTyped(name, found)}, {found.Country}" : Label(name, found), found.Point, IsPostcodeDistrict: false));
+    }
+
+    /// <summary>
+    /// The label for the place at <paramref name="point"/> that a bare name was answered with (#70): the name alone, or,
+    /// when another town or city shares it, "Name, Area" with the most natural area that still leads back to this place:
+    /// the country for Wales, Scotland and Northern Ireland ("Newport, Wales"), otherwise its county or district.
+    /// </summary>
+    public static string LabelFor(string typed, GeoPoint point, IReadOnlyList<PlaceCandidate> candidates)
+    {
+        var named = Named(typed, candidates).ToList();
+        if (named.FirstOrDefault(c => c.Point == point) is not { } place) return typed;
+        var name = NameAsTyped(typed, place);
+        if (!named.Any(c => c.Point != point && Rank(c) <= 1)) return name;
+        var areas = new[] { place.Country is { } country && !country.Equals("England", StringComparison.OrdinalIgnoreCase) ? country : null, AreaOf(place) };
+        foreach (var area in areas.OfType<string>())
+            if (FromSearch(typed, area, candidates) is { Location: { } back } && back.Point == point) return back.Label;
+        return name;
     }
 
     /// <summary>
