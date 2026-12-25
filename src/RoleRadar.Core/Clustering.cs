@@ -179,7 +179,7 @@ public sealed record ClusterOptions
     /// How alike two adverts' full-text fingerprints must be to be copies of one advert (#215), whatever their title,
     /// town or advertiser: <see cref="AdvertFingerprint"/> leaves out the parts copies change.
     /// </summary>
-    public double FingerprintThreshold { get; init; } = 0.85;
+    public double FingerprintThreshold { get; init; } = PlaceSpread.CopyThreshold;
 
     /// <summary>
     /// Copies found by fingerprint must go up within this long of each other: an advertiser re-using its text for a
