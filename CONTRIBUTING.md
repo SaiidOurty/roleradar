@@ -82,6 +82,7 @@ Before writing any of these, use the one that exists:
 | An advert's stated annual salary (no day rates, no guesses) | `JobListing.AnnualSalaryRange` |
 | Visa sponsorship wording, pay against the Skilled Worker thresholds | `VisaChecks` (`RoleView.Visa`); show it with `<VisaPanel>` |
 | Skills an advert calls essential or nice to have (headings, cues like "would be a bonus") | `SkillNeeds` (stored on `JobListing.SkillNeeds`, a role's via `SkillNeeds.For`); the line layout comes from `SourceText.Lines` |
+| Hard requirements in an advert (SC/DV/NPPV/BPSS, sole UK nationals, driving licence, shifts, on-call) | `HardRequirements` (Core; hedged sentences are skipped), a role's via `RoleCluster.Requirements`; badges in `RoleCard`, the role page's `RequirementsPanel`, the filter is `RoleQuery.IncludeClearance` (`clearance=false`) |
 | Cutting free text to a length (never splits a character) | `SourceText.Fit`; adverts are fitted to their columns in `ListingStore` |
 | Whether the site is working (database reachable, new data arriving), beyond being alive | The freshness rule is `DataFreshness` (Core). `SiteHealthService` (Infrastructure) reads the runs and tests the connection. The checks in `Web/Health` only turn the result into a health status and words, served on `/health/details`; `/health` stays liveness-only (see README) |
 | One name for a place ("London, UK" and "Islington" are London); whether a name is a county, region or country | `UkPlace.Name`, `UkPlace.IsBroadArea` |

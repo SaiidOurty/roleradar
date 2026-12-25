@@ -1,0 +1,17 @@
+@* What a role's adverts say people must have or accept (clearance, nationality, a licence, shifts): many people can't
+   offer these, so they're listed before anything else about whether the role suits you. *@
+
+<section class="card" aria-labelledby="needs-title">
+    <h2 id="needs-title">What it requires</h2>
+    <ul class="flags">
+        @foreach (var need in Requirements)
+        {
+            <li class="warn"><span><strong>@HardRequirements.Label(need).</strong> @HardRequirements.Explanation(need)</span></li>
+        }
+    </ul>
+    <p class="muted small">Read from the adverts' wording; check the advert itself before applying.</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<HardRequirement> Requirements { get; set; } = [];
+}

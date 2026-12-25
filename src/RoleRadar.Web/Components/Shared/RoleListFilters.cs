@@ -18,6 +18,9 @@ public sealed class RoleListFilters
     public string Terms { get; set; } = "";
     public bool SponsorsOnly { get; set; }
     public bool HideTrainingSchemes { get; set; }
+
+    /// <summary>Leave out roles needing security clearance or police vetting (SC, DV, NPPV).</summary>
+    public bool HideClearance { get; set; }
     public int Radius { get; set; } = RoleQuery.DefaultRadius;
     public bool IncludeRemote { get; set; } = true;
     public bool IncludeUnlocated { get; set; }
@@ -49,6 +52,7 @@ public sealed class RoleListFilters
             },
             SponsorsOnly = q.VisaSponsor,
             HideTrainingSchemes = !q.IncludeTrainingSchemes,
+            HideClearance = !q.IncludeClearance,
             Radius = q.RadiusMiles,
             IncludeRemote = q.IncludeRemote,
             IncludeUnlocated = q.IncludeUnlocated,
@@ -68,5 +72,5 @@ public sealed class RoleListFilters
         Verdict: Enum.TryParse<Core.Verdict>(Verdict, out var verdict) ? verdict : null,
         Near: near, Radius: Radius, IncludeRemote: IncludeRemote, IncludeUnlocated: IncludeUnlocated,
         Skills: Skills.Count > 0 ? SkillSet.Of(Skills) : null,
-        IncludeTrainingSchemes: !HideTrainingSchemes);
+        IncludeTrainingSchemes: !HideTrainingSchemes, IncludeClearance: !HideClearance);
 }

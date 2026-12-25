@@ -23,9 +23,12 @@ public static class AdvertText
         ArrangementText.Codes,
     ];
 
-    /// <summary>The codes the text produces, comma separated for storage; empty when there are none.</summary>
-    public static string Signals(string fullText) =>
-        string.Join(',', Readers.SelectMany(read => read(fullText)).Distinct());
+    /// <summary>
+    /// The codes the text produces, comma separated for storage; empty when there are none. Hard requirements are read
+    /// from <paramref name="lines"/> (one paragraph or list item per line) when given, as they skip hedged sentences.
+    /// </summary>
+    public static string Signals(string fullText, string? lines = null) =>
+        string.Join(',', Readers.SelectMany(read => read(fullText)).Concat(HardRequirements.Codes(lines ?? fullText)).Distinct());
 
     /// <summary>Stored codes back as a list.</summary>
     public static IReadOnlyList<string> Codes(string? stored) =>
@@ -50,7 +53,7 @@ public static class AdvertText
         listing.ApplyUrl = details.ApplyUrl;
         listing.ApplicationCount = details.Applications ?? listing.ApplicationCount;
         listing.ExpiresAt = details.ExpiresAt ?? listing.ExpiresAt;
-        listing.TextSignals = Signals(details.FullText);
+        listing.TextSignals = Signals(details.FullText, details.Lines);
         listing.SkillNeeds = SkillNeeds.Store(SkillNeeds.Read(details.Lines ?? details.FullText));
     }
 }
