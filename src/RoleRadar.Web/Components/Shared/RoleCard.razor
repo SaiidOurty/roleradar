@@ -15,7 +15,11 @@
             }
             <span><Icon Name="clock" />First advertised @UiFormat.Ago(Role.Cluster.FirstAdvertisedAt, Now)</span>
         </div>
-        @if (IsNew || Role.Cluster.Listings.Count > 1 || Role.VisaSponsor || Role.AboveMarket is not null || Role.Visa is { LicensedButRefuses: true } || Applied is not null || Role.Signal.Flags.Any(IsWarning))
+        @if (RoleReasons.Line(Role, Now) is { Length: > 0 } why)
+        {
+            <p class="role-why"><span class="visually-hidden">Why @Role.Signal.Score: </span>@why</p>
+        }
+        @if (IsNew || Role.Cluster.Listings.Count > 1 || Role.VisaSponsor || Role.AboveMarket is not null || Role.Visa is { LicensedButRefuses: true } || Applied is not null || Warnings.Any())
         {
             <div class="chips role-posters">
                 @if (IsNew)
@@ -46,9 +50,9 @@
                 {
                     <span class="chip chip--warn" title="The employer is a licensed sponsor, but an advert for this role says it can't sponsor">Won't sponsor this role</span>
                 }
-                @foreach (var f in Role.Signal.Flags.Where(IsWarning).Take(3))
+                @foreach (var f in Warnings.Take(3))
                 {
-                    <span class="chip @(f.Severity == FlagSeverity.High ? "chip--high" : "chip--warn")">@FlagShort(f.Code)</span>
+                    <span class="chip @(f.Severity == FlagSeverity.High ? "chip--high" : "chip--warn")">@RoleReasons.Short(f, Role.Cluster, Now)</span>
                 }
             </div>
         }
@@ -89,16 +93,7 @@
         return string.Join(" · ", parts.Take(4));
     }
 
-    private static bool IsWarning(SignalFlag f) => f.Severity is FlagSeverity.Warning or FlagSeverity.High;
-
-    private static string FlagShort(string code) => code switch
-    {
-        "multi-agency" => "Same role, several agencies",
-        "reposted" => "Re-posted",
-        "long-running" => "Open a long time",
-        "agency-only" => "Agency only",
-        _ when code.StartsWith(ScamDetector.CodePrefix, StringComparison.Ordinal) => "Scam warning",
-        _ when code.Contains("salary") => "Salary hidden",
-        _ => code,
-    };
+    /// <summary>Warnings not already in the reasons line, so a card doesn't say the same thing twice.</summary>
+    private IEnumerable<SignalFlag> Warnings =>
+        Role.Signal.Flags.Where(f => f.Severity is FlagSeverity.Warning or FlagSeverity.High).Except(RoleReasons.Top(Role.Signal));
 }
