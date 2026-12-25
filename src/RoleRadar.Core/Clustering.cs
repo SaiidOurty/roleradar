@@ -174,6 +174,18 @@ public sealed record ClusterOptions
     /// different openings that share a template (#77). A London premium of up to 25% stays one role.
     /// </summary>
     public decimal PayBandWidth { get; init; } = 1.25m;
+
+    /// <summary>
+    /// How alike two adverts' full-text fingerprints must be to be copies of one advert (#215), whatever their title,
+    /// town or advertiser: <see cref="AdvertFingerprint"/> leaves out the parts copies change.
+    /// </summary>
+    public double FingerprintThreshold { get; init; } = 0.85;
+
+    /// <summary>
+    /// Copies found by fingerprint must go up within this long of each other: an advertiser re-using its text for a
+    /// later opening months on is a new role, not a copy.
+    /// </summary>
+    public TimeSpan CopyWindow { get; init; } = TimeSpan.FromDays(14);
 }
 
 /// <summary>
@@ -199,6 +211,7 @@ public static class DuplicateClusterer
         var distinctive = WithoutAdvertiserBoilerplate(rawShingles, posters, options.BoilerplateMinAdverts)
             .Select(set => ToIds(set, vocabulary)).ToArray();
         var seniority = listings.Select(l => SeniorityClassifier.FromTitle(l.Title)).ToArray();
+        var fingerprints = listings.Select(l => AdvertFingerprint.Parse(l.Fingerprint)).ToArray();
         var parent = Enumerable.Range(0, n).ToArray();
         // Per group (at its root): the period and lowest and highest pay midpoint of each advertiser's adverts in it.
         var groupPay = Enumerable.Range(0, n)
@@ -256,6 +269,13 @@ public static class DuplicateClusterer
             var a = listings[i];
             var b = listings[j];
             if (a.Source == b.Source && a.ExternalId == b.ExternalId) return true;
+
+            // Strongest evidence: the full text of both adverts, once the town, pay, dates and sign-off are taken out,
+            // is the same (#215). A copy in another city, under a reworded title or by an agency copying another.
+            if (fingerprints[i] is { } fi && fingerprints[j] is { } fj &&
+                (a.AdvertisedFrom - b.AdvertisedFrom).Duration() <= options.CopyWindow &&
+                AdvertFingerprint.Similarity(fi, fj) >= options.FingerprintThreshold)
+                return true;
             if (!SeniorityCompatible(seniority[i], seniority[j])) return false;
 
             // Two different companies hiring directly are two different jobs, however similar,

@@ -52,5 +52,6 @@ public static class AdvertText
         listing.ExpiresAt = details.ExpiresAt ?? listing.ExpiresAt;
         listing.TextSignals = Signals(details.FullText);
         listing.SkillNeeds = SkillNeeds.Store(SkillNeeds.Read(details.Lines ?? details.FullText));
+        listing.Fingerprint = AdvertFingerprint.Of(details.FullText, listing.Location);
     }
 }
