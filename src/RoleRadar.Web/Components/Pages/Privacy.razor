@@ -86,9 +86,11 @@
 
     <h2>Kept in your browser, not on the server</h2>
     <p>
-        Your applications and saved searches are kept in your own browser's storage (localStorage, under
-        <code>roleradar.applied.v1</code> and <code>roleradar.searches.v1</code>). The page reads them while you use it so it
-        can show them, but Role Radar doesn't store them. Clearing this site's data in your browser deletes them.
+        Your applications, saved searches and the profile of what you're looking for are kept in your own browser's storage
+        (localStorage, under <code>roleradar.applied.v1</code>, <code>roleradar.searches.v1</code> and <code>roleradar.profile.v1</code>).
+        The page reads them while you use it so it can show them, but Role Radar doesn't store them. The place in your profile
+        is looked up once when you save it, the same way as the "near" search on the roles list, and only the town or postcode
+        district is kept, never a full postcode. Clearing this site's data in your browser deletes them.
         Your Google Analytics choice is kept there too, under <code>roleradar.analytics</code>. The site also uses up to three
         small cookies of its own (one only if you switch to the dark theme), and Google Analytics' two if you accept, all listed on the <a href="/cookies">cookie policy</a>.
     </p>

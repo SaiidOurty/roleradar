@@ -67,6 +67,7 @@ Before writing any of these, use the one that exists:
 | Whether an advert is closed (Reed's details call has no job, or its closing date has passed), and so whether a role is live | `AdvertClosure.IsClosed` (`JobListing.ClosedAt` set by `AdvertText.Apply`); used by `MarketSnapshot.IsLive` and `MarketHistory.Measure`; quiet adverts re-checked by `AdvertDetailService` |
 | Which roles on the list are one advertiser's same advert in other places, folded under the first | `AdvertCopies.Collapse` → `ListEntry` (list display only; roles are not merged), used by `Home.razor` |
 | Which advert link a role shows in the API, and one role with all its adverts | `RoleCluster.AdvertUrl`; contracts `RoleSummary.Url` and `RoleDetail`/`AdvertDto` (Web/Api/Contracts), served at `/api/roles/{id}` |
+| What a visitor is looking for (match profile), cleaned | `MatchProfile` (Core), kept by `ProfileStore` (browser), filled in on /profile |
 | A score reason in a few words, and the ones a role card shows | `RoleReasons` (Web: `Short`, `Top`, `Line`) |
 | Scam signs in an advert (snippet and full text) | `ScamDetector.ForListing`; new text patterns go in `ScamDetector.Rules` |
 | An advert's stated annual salary (no day rates, no guesses) | `JobListing.AnnualSalaryRange` |
