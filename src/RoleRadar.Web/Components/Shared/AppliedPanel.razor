@@ -62,7 +62,7 @@
             </p>
             <div class="filters applied-form">
                 <select @bind="_via" aria-label="Who you applied through" disabled="@(!_loaded)">
-                    <option value="">Who did you apply through? (optional)</option>
+                    <option value="">Who did you apply through?</option>
                     @foreach (var p in Role.Posters)
                     {
                         <option value="@p">@p</option>

@@ -26,6 +26,12 @@
             <NavLink href="/about">How it works</NavLink>
         </nav>
         <a class="btn btn--small header-action" href="/check">Check an advert</a>
+        @* The dark theme switch: js/theme.js flips it and remembers the choice; the server sends the page already in it. *@
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="@(Dark ? "true" : "false")"
+                aria-label="@(Dark ? "Switch to the light theme" : "Switch to the dark theme")">
+            <span class="theme-icon--moon"><Icon Name="moon" Size="22" /></span>
+            <span class="theme-icon--sun"><Icon Name="sun" Size="22" /></span>
+        </button>
     </div>
 </header>
 
@@ -87,4 +93,6 @@
 @code {
     /// <summary>The request, while the page is rendered on the server (null once interactive).</summary>
     [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private bool Dark => SiteTheme.From(HttpContext?.Request.Cookies[SiteTheme.CookieName]) is not null;
 }

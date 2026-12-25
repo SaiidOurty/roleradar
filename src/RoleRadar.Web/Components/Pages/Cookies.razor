@@ -4,7 +4,7 @@
 <PageMeta Page="SitePages.Cookies" />
 
 <PageHero Title="Cookie policy" Pose="PingPose.Read" Tint="butter"
-          Lead="Role Radar sets two small cookies of its own. Google Analytics adds two more, only if you accept them. There's no advertising." />
+          Lead="Role Radar sets up to three small cookies of its own. Google Analytics adds two more, only if you accept them. There's no advertising." />
 
 <div class="wrap section--tight">
 <article class="card card--big prose">
@@ -15,6 +15,7 @@
     <table class="report">
         <thead><tr><th>Name</th><th>What it's for</th><th>How long</th></tr></thead>
         <tbody>
+            <tr><td><code>@SiteTheme.CookieName</code></td><td>Remembers that you switched to the dark theme (or back), so pages open in it without flashing. Set only when you use the switch.</td><td>1 year</td></tr>
             <tr><td><code>roleradar.sort</code></td><td>Remembers the order you chose for the list of roles, so the page opens sorted your way. Set only when you change the sort.</td><td>1 year</td></tr>
             <tr><td><code>.AspNetCore.Antiforgery.…</code></td><td>A security cookie from the web framework that protects forms against cross-site request forgery. It holds no information about you.</td><td>Until you close the browser</td></tr>
             @if (Analytics.Enabled)

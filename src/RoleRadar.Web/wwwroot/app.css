@@ -8,13 +8,17 @@
     --card: #ffffff;
     --ink: #22214a;
     --ink-2: #4a4970;
-    --ink-3: #6e6d91;
+    --ink-3: #646388;   /* 4.6 to 1 or better on every tint (#174); was #6e6d91, 4.0 on lilac */
     --line: rgb(34 33 74 / 0.11);
     --line-strong: rgb(34 33 74 / 0.2);
 
     --action: #5b32d6;
     --action-hover: #4b25c0;
     --on-action: #ffffff;
+    --link: var(--action);          /* text links; the dark theme lightens them, buttons keep --action */
+    --link-hover: var(--action-hover);
+    --seam-ink: #ffffff;            /* the light arcs where a hero meets the page */
+    --halo: #ffffff;                /* the soft circle behind Ping in page heroes */
 
     --lagoon: #dbf2f4;
     --lilac: #ebe5ff;
@@ -55,6 +59,42 @@
     --wrap: 72rem;
     --measure: 68ch;
     --header-h: 68px;
+    color-scheme: light;
+}
+
+/* The dark theme: only for visitors who switch it on (the moon button in the header), remembered in the
+   roleradar.theme cookie so the server sends the page dark and it never flashes light. Light stays the default for
+   everyone, as the Scentro standard asks. Every text colour here passes WCAG AA on its background (SiteThemeTests). */
+[data-theme="dark"] {
+    --ground: #17173a;
+    --card: #222251;
+    --ink: #eeedff;
+    --ink-2: #c9c7ec;
+    --ink-3: #a9a7d6;
+    --line: rgb(238 237 255 / 0.12);
+    --line-strong: rgb(238 237 255 / 0.24);
+
+    --action: #6a45e8;
+    --action-hover: #7a58f0;
+    --on-action: #ffffff;
+    --link: #b9a8ff;
+    --link-hover: #d3c8ff;
+    --seam-ink: #8f8dd0;
+    --halo: #3a3a7a;
+
+    --lagoon: #173e4a;
+    --lilac: #2c2766;
+    --butter: #3e3417;
+    --mint: #17402f;
+    --peach: #48271f;
+
+    --good: #5fd6a8;
+    --mixed: #f2bd57;
+    --bad: #ff9a85;
+
+    --lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 28px -14px rgb(0 0 0 / 0.55);
+    --lift-2: 0 2px 4px rgb(0 0 0 / 0.3), 0 22px 44px -20px rgb(0 0 0 / 0.65);
+    color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -66,8 +106,8 @@ h2 { font-size: var(--step-3); }
 h3 { font-size: var(--step-1); letter-spacing: -0.02em; }
 h1:focus, h1:focus-visible, main:focus { outline: none; box-shadow: none; }
 p { margin: 0 0 var(--space-s); max-width: var(--measure); text-wrap: pretty; }
-a { color: var(--action); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
-a:hover { color: var(--action-hover); }
+a { color: var(--link); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+a:hover { color: var(--link-hover); }
 :focus-visible { outline: none; box-shadow: var(--focus); border-radius: 8px; }
 code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .88em; background: var(--lilac); color: var(--ink); padding: .1rem .4rem; border-radius: 6px; }
 pre { background: var(--lilac); padding: var(--space-s) var(--space-m); border-radius: var(--radius-s); overflow-x: auto; font-size: .85rem; line-height: 1.5; }
@@ -77,7 +117,7 @@ img, svg { max-width: 100%; }
 .wrap { max-width: var(--wrap); margin-inline: auto; padding-inline: var(--space-m); }
 .muted { color: var(--ink-3); }
 .small { font-size: var(--step--1); }
-.accent { color: var(--action); }
+.accent { color: var(--link); }
 .error { color: var(--bad); font-weight: 650; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -113,7 +153,7 @@ img, svg { max-width: 100%; }
 .brand:hover { color: var(--ink); }
 .brand-mark { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--lagoon); }
 .brand-mark svg { width: 34px; height: 34px; }
-.brand-word span { color: var(--action); }
+.brand-word span { color: var(--link); }
 .main-nav { display: flex; align-items: center; gap: .3rem; }
 .main-nav a { position: relative; color: var(--ink-2); text-decoration: none; font-weight: 650; padding: .55rem .8rem; border-radius: var(--radius-s); }
 .main-nav a:hover { color: var(--ink); background: var(--ground); }
@@ -184,8 +224,10 @@ img, svg { max-width: 100%; }
 .tint-peach { background: linear-gradient(180deg, var(--peach), color-mix(in oklab, var(--peach) 55%, var(--ground))); }
 
 .halo { display: grid; place-items: center; border-radius: 50%; aspect-ratio: 1;
-    background: radial-gradient(circle, #fff 0 40%, color-mix(in oklab, #fff 70%, transparent) 40% 56%, color-mix(in oklab, #fff 38%, transparent) 56% 72%, transparent 72%); }
+    background: radial-gradient(circle, var(--halo) 0 40%, color-mix(in oklab, var(--halo) 70%, transparent) 40% 56%, color-mix(in oklab, var(--halo) 38%, transparent) 56% 72%, transparent 72%); }
 .page-hero__art.halo { width: clamp(180px, 22vw, 240px); }
+/* Phones: a smaller Ping beside nothing, so the page's own content starts higher up the screen. */
+@media (max-width: 759px) { .page-hero__art.halo { width: 140px; } }
 .page-hero__art .ping { width: 70%; height: auto; }
 
 .seam { position: absolute; inset: auto 0 -1px 0; height: 84px; z-index: -1; pointer-events: none; }
@@ -243,11 +285,11 @@ img, svg { max-width: 100%; }
 .location-form { display: flex; flex-wrap: wrap; gap: .6rem; }
 .location-form input { flex: 1 1 220px; }
 .location-used { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; font-weight: 650; min-height: 44px; }
-.location-used svg { width: 16px; height: 16px; color: var(--action); }
+.location-used svg { width: 16px; height: 16px; color: var(--link); }
 .location-message { margin: 0; color: var(--ink-2); font-size: var(--step--1); }
 .chip--choice { border: 0; cursor: pointer; font: inherit; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--ink); min-height: 40px; }
-.chip--choice:hover, .chip--choice:focus-visible { box-shadow: inset 0 0 0 1.5px var(--action); color: var(--action); }
-.link-button { border: 0; background: none; padding: 0 .2rem; font: inherit; font-weight: 650; color: var(--action); text-decoration: underline; cursor: pointer; min-height: 44px; }
+.chip--choice:hover, .chip--choice:focus-visible { box-shadow: inset 0 0 0 1.5px var(--link); color: var(--link); }
+.link-button { border: 0; background: none; padding: 0 .2rem; font: inherit; font-weight: 650; color: var(--link); text-decoration: underline; cursor: pointer; min-height: 44px; }
 .roles { display: grid; gap: .7rem; }
 .role { display: grid; grid-template-columns: 1fr auto; gap: var(--space-s); align-items: center; background: var(--card); border-radius: var(--radius);
     box-shadow: var(--lift); padding: var(--space-s) var(--space-m); color: inherit; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease; }
@@ -431,7 +473,8 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 /* Applied tracker */
 .applied-card--warn { box-shadow: inset 0 0 0 2px var(--butter); }
 .applied-card .note { margin: var(--space-xs) 0 var(--space-s); }
-.applied-form { margin-top: var(--space-xs); }
+.applied-form { margin-top: var(--space-xs); background: none; box-shadow: none; padding: 0; }   /* already in a card: no card inside the card */
+.applied-form select { flex: 1 1 14rem; min-width: 0; max-width: 100%; }   /* the long first option made it wider than a phone */
 
 /* A file input dressed as a button: the label is the click target, and shows focus when the hidden input has it. */
 .file-button { cursor: pointer; }
@@ -518,7 +561,7 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
             mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E") center / contain no-repeat; }
 
 /* Polaris CMS (#152): its blog components take the site's link colour, width and corners. */
-:root { --polaris-accent: var(--action); --polaris-width: 46rem; --polaris-radius: var(--radius-s); }
+:root { --polaris-accent: var(--link); --polaris-width: 46rem; --polaris-radius: var(--radius-s); }
 
 /* Cookie choice for Google Analytics (#186): a card at the bottom, above the phone tab bar; Reject and Accept look alike. */
 .consent { position: fixed; z-index: 50; inset: auto var(--space-s) var(--space-s); max-width: 40rem; margin-inline: auto;
@@ -538,3 +581,12 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .contact-note { border-radius: var(--radius); padding: var(--space-s) var(--space-m); font-weight: 600; }
 .contact-note--ok { background: var(--mint); color: var(--good); }
 .contact-note--warn { background: var(--peach); color: var(--bad); }
+
+/* The theme switch (dark theme): a round button in the header, on every screen size. */
+.theme-toggle { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--pill);
+    background: var(--ground); color: var(--ink-2); cursor: pointer; transition: background-color .15s ease, color .15s ease, transform .15s ease; }
+.theme-toggle:hover { color: var(--ink); transform: translateY(-1px); }
+.theme-toggle:focus-visible { outline: none; box-shadow: var(--focus); }
+.theme-toggle .theme-icon--sun, [data-theme="dark"] .theme-toggle .theme-icon--moon { display: none; }
+[data-theme="dark"] .theme-toggle .theme-icon--sun { display: block; }
+[data-theme="dark"] .role-map__canvas.leaflet-container { background: #1d4b57; }
