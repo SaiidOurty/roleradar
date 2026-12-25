@@ -51,6 +51,10 @@ public sealed class ComparePageTests : IAsyncLifetime
         Assert.Matches("<script defer src=\"/?js/compare[^\"]*\\.js\"", page);
     }
 
+    [Fact]
+    public async Task The_privacy_policy_names_where_the_picks_are_kept() =>
+        Assert.Contains("roleradar.compare", await _app.Http.GetStringAsync("/privacy"));
+
     public async Task DisposeAsync()
     {
         await _app.DisposeAsync();
