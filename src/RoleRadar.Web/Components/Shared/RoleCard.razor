@@ -19,9 +19,13 @@
         {
             <p class="role-why"><span class="visually-hidden">Why @Role.Signal.Score: </span>@why</p>
         }
-        @if (IsNew || Role.Cluster.Listings.Count > 1 || Role.VisaSponsor || Role.AboveMarket is not null || Role.Visa is { LicensedButRefuses: true } || Applied is not null || Role.TrainingScheme || Warnings.Any())
+        @if (IsNew || Role.Cluster.Listings.Count > 1 || Role.VisaSponsor || Role.AboveMarket is not null || Role.Visa is { LicensedButRefuses: true } || Applied is not null || Match is not null || Role.TrainingScheme || Warnings.Any())
         {
             <div class="chips role-posters">
+                @if (Match is { } match)
+                {
+                    <span class="chip chip--match" title="@UiFormat.MatchTitle(match)">Match @match.Score<span class="visually-hidden"> out of 100: how well it suits you</span></span>
+                }
                 @if (Role.TrainingScheme)
                 {
                     <span class="chip chip--warn">@TrainingScheme.Label</span>
@@ -69,6 +73,9 @@
 
     /// <summary>The visitor's application for this role, if they marked one.</summary>
     [Parameter] public AppliedMatch? Applied { get; set; }
+
+    /// <summary>How well the role suits the visitor's profile (F6), when they have one. Not the signal score.</summary>
+    [Parameter] public RoleMatch? Match { get; set; }
 
     /// <summary>First seen since the visitor last opened this saved search.</summary>
     [Parameter] public bool IsNew { get; set; }

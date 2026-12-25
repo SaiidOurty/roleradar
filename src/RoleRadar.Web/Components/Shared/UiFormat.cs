@@ -130,6 +130,10 @@ public static class UiFormat
     /// and "Advertised in 12 places" when one advertiser lists it in many (<see cref="PlaceSpread"/>), counting places as
     /// the score does.
     /// </summary>
+    /// <summary>A match chip's tooltip: what the figure is, then each part's reason.</summary>
+    public static string MatchTitle(RoleMatch match) =>
+        "How well it suits what you're looking for (not the signal score): " + string.Join("; ", match.Reasons.Select(r => r.Text)) + ".";
+
     public static string Places(RoleView role) =>
         RoleQuery.IsRemote(role) ? RemoteUk
         : role.Spread is { } spread ? $"Advertised in {spread.Places} places"

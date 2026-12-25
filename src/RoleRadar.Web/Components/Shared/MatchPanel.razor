@@ -1,0 +1,70 @@
+@inject ProfileStore Profiles
+@inject MarketSnapshotService Snapshots
+
+@* F6.3 (#211): how well this role suits the visitor, part by part, from Core's match rule. A live island on the static
+   role page: the profile is in the browser, so nothing shows until it has been read. Placed low on the page, so its
+   arrival moves nothing on screen. *@
+@if (_loaded && _role is not null)
+{
+    <section class="card match-card" aria-labelledby="match-title">
+        @if (_match is { } m)
+        {
+            <div class="section-head">
+                <h2 id="match-title">How well it suits you</h2>
+                <span class="match-score" title="Match: how well it suits what you're looking for. Not the signal score, which says how real it looks.">Match @m.Score<span class="visually-hidden"> out of 100</span></span>
+            </div>
+            <ul class="match-reasons">
+                @foreach (var reason in m.Reasons)
+                {
+                    <li class="match-reason match-reason--@reason.State.ToString().ToLowerInvariant()">
+                        <span class="match-state">@StateText(reason.State)</span>
+                        <span>@reason.Text</span>
+                    </li>
+                }
+            </ul>
+            <p class="muted small">
+                From <a href="/profile">what you're looking for</a>, kept in this browser.
+                @if (m.NotStated.Any())
+                {
+                    <span>Parts the adverts don't state count as half, neither for nor against it.</span>
+                }
+                The match is separate from the signal score, which says how real the role looks.
+            </p>
+        }
+        else
+        {
+            <h2 id="match-title">Does it suit you?</h2>
+            <p class="muted small">
+                <a href="/profile">Tell Role Radar what you're looking for</a> (skills, level, pay, place) and every role shows how well it
+                matches, part by part. Saved only in this browser.
+            </p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public string RoleKey { get; set; } = "";
+
+    private RoleView? _role;
+    private RoleMatch? _match;
+    private bool _loaded;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var snapshot = await Snapshots.GetAsync();
+        _role = snapshot.Find(RoleKey);
+        await Profiles.LoadAsync();
+        if (_role is not null) _match = RoleMatching.Of(Profiles.Profile, _role, snapshot.PointOf);
+        _loaded = true;
+        StateHasChanged();
+    }
+
+    private static string StateText(MatchState state) => state switch
+    {
+        MatchState.Met => "Yes",
+        MatchState.Partly => "Partly",
+        MatchState.Missed => "No",
+        _ => "Not stated",
+    };
+}

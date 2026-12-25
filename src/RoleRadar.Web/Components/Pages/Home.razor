@@ -3,6 +3,7 @@
 @inject MarketSnapshotService Snapshots
 @inject TimeProvider Clock
 @inject AppliedStore Applied
+@inject ProfileStore Profiles
 @inject SavedSearchStore Searches
 @inject NavigationManager Nav
 @inject RoleRadar.Web.Map.MapTiles MapTiles
@@ -109,6 +110,10 @@
                     {
                         <option value="@RoleSort.Nearest">Nearest first</option>
                     }
+                    @if (_matches.Count > 0)
+                    {
+                        <option value="@RoleSort.Match">Best match first</option>
+                    }
                     <option value="@RoleSort.Score">Best signal first</option>
                     <option value="@RoleSort.Newest">Newest first</option>
                     <option value="@RoleSort.Posters">Most adverts first</option>
@@ -125,7 +130,21 @@
                     <option value="contract">Contract</option>
                     <option value="outside">Contract, outside IR35</option>
                 </select>
+                @if (_matches.Count > 0)
+                {
+                    <select @bind="_minMatch" @bind:after="ApplyFilters" aria-label="Filter by how well roles match you">
+                        <option value="0">Any match</option>
+                        @foreach (var at in MatchFloors)
+                        {
+                            <option value="@at">Match @at or more</option>
+                        }
+                    </select>
+                }
                 <label class="check"><input type="checkbox" @bind="_liveOnly" @bind:after="ApplyFilters" /> Live roles only</label>
+                @if (_searchesLoaded)
+                {
+                    <a class="small match-link" href="/profile">@(_matches.Count > 0 ? "Matching against what you're looking for: edit" : "Match roles to what you're looking for")</a>
+                }
                 @if (_snapshot?.Sponsors is not null)
                 {
                     <label class="check" title="Advertised by the employer itself, which is on the Home Office register of licensed Skilled Worker sponsors"><input type="checkbox" @bind="_filters.SponsorsOnly" @bind:after="FiltersChanged" /> Visa sponsors only</label>
@@ -196,12 +215,12 @@
                         var r = entry.Lead;
                         @if (entry.Copies.Count == 0)
                         {
-                            <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
+                            <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Match="@_matches.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
                         }
                         else
                         {
                             <div class="role-group">
-                                <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
+                                <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Match="@_matches.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
                                 <details class="role-copies">
                                     <summary>@UiFormat.CopiesSummary(entry)</summary>
                                     <ul>
@@ -344,6 +363,14 @@
     /// <summary>Applications saved in this browser, matched to roles by key. Empty until the page is interactive.</summary>
     private Dictionary<string, AppliedMatch> _applied = [];
 
+    /// <summary>How well each role suits the visitor's profile (F6), by role key; empty without a profile.</summary>
+    private Dictionary<string, RoleMatch> _matches = [];
+
+    /// <summary>The lowest match shown; 0 for any.</summary>
+    private int _minMatch;
+
+    private static readonly int[] MatchFloors = [50, 70, 85];
+
     // The filtered list is worked out once per change, not on every render, and long lists
     // are shown a page at a time so a keystroke never re-renders hundreds of cards.
     private const int PageSize = 50;
@@ -405,7 +432,11 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _snapshot is null) return;
-        await Task.WhenAll(Applied.LoadAsync(), Searches.LoadAsync());
+        await Task.WhenAll(Applied.LoadAsync(), Searches.LoadAsync(), Profiles.LoadAsync());
+        var snapshot = _snapshot!;
+        _matches = Profiles.Profile.IsEmpty ? [] : snapshot.Roles
+            .Select(r => (r.Cluster.Key, Match: RoleMatching.Of(Profiles.Profile, r, snapshot.PointOf)))
+            .Where(x => x.Match is not null).ToDictionary(x => x.Key, x => x.Match!);
         _applied = _snapshot.Roles
             .Select(r => (r.Cluster.Key, Match: Applied.Match(r.Cluster)))
             .Where(x => x.Match is not null)
@@ -569,6 +600,7 @@
     private IEnumerable<RoleView> Shown(IEnumerable<RoleView> roles)
     {
         if (_liveOnly) roles = roles.Where(r => _snapshot!.IsLive(r.Cluster));
+        if (_minMatch > 0) roles = roles.Where(r => _matches.GetValueOrDefault(r.Cluster.Key)?.Score >= _minMatch);
         if (_hideApplied) roles = roles.Where(r => !_applied.ContainsKey(r.Cluster.Key));
         return roles;
     }
@@ -578,6 +610,7 @@
         return _sort switch
         {
             RoleSort.Nearest when query.Near is not null => query.NearestFirst(roles, _snapshot!.PointOf),
+            RoleSort.Match when _matches.Count > 0 => roles.OrderByDescending(r => _matches.GetValueOrDefault(r.Cluster.Key)?.Score ?? -1).ThenByDescending(r => r.Signal.Score),
             RoleSort.Newest => roles.OrderByDescending(r => r.Cluster.FirstAdvertisedAt),
             RoleSort.Posters => roles.OrderByDescending(r => r.Cluster.Listings.Count),
             _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstAdvertisedAt),
