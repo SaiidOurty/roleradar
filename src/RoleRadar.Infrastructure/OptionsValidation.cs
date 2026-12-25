@@ -28,6 +28,8 @@ internal static class OptionsValidation
             yield return Invariant($"RoleRadar:IngestEveryHours is {o.IngestEveryHours} hours, which isn't shorter than RoleRadar:LiveWindowDays ({o.LiveWindowDays} days): every role would stop counting as live before the next fetch. Fetch more often or widen the live window.");
         yield return Between("RoleRadar:VisitorLookupsPerMinute", o.VisitorLookupsPerMinute, 1, 600, "calls",
             "Visitors' place lookups share this many postcodes.io calls a minute; past it they're asked to try again.");
+        yield return Between("RoleRadar:VisitorLookupsPerVisitorPerMinute", o.VisitorLookupsPerVisitorPerMinute, 1, 600, "calls",
+            "One visitor may make this many of those calls a minute, so a single client can't use up everyone's allowance.");
         if (!string.IsNullOrWhiteSpace(o.PublicUrl) &&
             !(Uri.TryCreate(o.PublicUrl, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps))
             yield return $"RoleRadar:PublicUrl is \"{o.PublicUrl}\", but it must be a full https:// address (or empty). Feed links use it; any other value would fall back to the address a visitor's request claims. {Where("RoleRadar:PublicUrl")}";
