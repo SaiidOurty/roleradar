@@ -56,7 +56,22 @@
         <code>period</code> is <code>year</code>, <code>day</code> or <code>hour</code>. <code>estimated</code> is kept for existing clients:
         it's true exactly when <code>basis</code> is <code>estimated</code>.
     </p>
+    <p>
+        <code>url</code> links to the role's advert on its job board (the advert the role's title and pay come from), or is
+        null when no advert has a link. Every advert's link is on <code>/api/roles/{id}</code>.
+    </p>
     <p><a href="/api/roles?minScore=70" data-enhance-nav="false">Try it: roles scoring 70 or more</a></p>
+</section>
+
+<section class="card">
+    <h2><code>GET /api/roles/{id}</code></h2>
+    <p>
+        One role, by the <code>id</code> <code>/api/roles</code> gives it, with every advert behind it, oldest first: the job board,
+        who posted it and whether they're an agency or the employer, its title, location and link, when it was first and last
+        seen, and whether it has closed. An unknown id gets a 404. Advert text isn't served: Role Radar keeps only what it
+        read from it, and links adverts back to their source rather than republishing them.
+    </p>
+    <pre><code>@RoleExample</code></pre>
 </section>
 
 <section class="card">
@@ -96,7 +111,20 @@
           "score": 80, "verdict": "LikelyReal", "flags": ["direct-employer", "multi-agency"],
           "visaSponsor": true, "workMode": "Hybrid", "officeDays": 2, "contract": false, "ir35": "Unknown",
           "skills": { "essential": ["C#", "SQL Server"], "niceToHave": ["Azure"] },
-          "trainingScheme": false
+          "trainingScheme": false,
+          "url": "https://www.reed.co.uk/jobs/net-developer/57623284"
         }]
+        """;
+
+    private const string RoleExample =
+        """
+        {
+          "role": { "id": "reed-57623284", "title": ".NET Developer", "url": "https://www.reed.co.uk/jobs/net-developer/57623284" },
+          "adverts": [{
+            "source": "Reed", "advertiser": "Agency A", "advertiserType": "Agency", "title": ".NET Developer",
+            "location": "Leeds", "url": "https://www.reed.co.uk/jobs/net-developer/57623284",
+            "firstSeen": "2026-12-04T09:00:00+00:00", "lastSeen": "2026-12-10T09:00:00+00:00", "closed": false
+          }]
+        }
         """;
 }

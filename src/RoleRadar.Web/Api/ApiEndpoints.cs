@@ -39,6 +39,12 @@ public static class ApiEndpoints
             .WithSummary("Live roles, best signal first. Filter by category, minimum score (0-100), a title search (q), sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false, ir35=outside|inside, verdict=likelyreal|mixedsignals|treatwithcaution and skills=<the skills you have, separated by |> (roles needing another essential skill are left out). " +
                          "near=<town, city or postcode district such as CB2> keeps roles within radius=5|10|25|50|100 miles (default 25) in a straight line, nearest first, each with its distance; remote roles stay unless remote=false, and roles with no precise location are left out unless unlocated=true. A full postcode is refused: send its district.");
 
+        api.MapGet("/roles/{id}", async (MarketSnapshotService s, TimeProvider clock, string id, CancellationToken ct) =>
+                (await s.GetAsync(ct)).Find(id) is { } role
+                    ? Results.Ok(RoleDetail.From(role, clock.GetUtcNow()))
+                    : Results.Problem("No role has this id. GET /api/roles lists the current ones.", statusCode: 404))
+            .WithSummary("One role by its id from /api/roles, with every advert behind it: advertiser, location, link, first and last seen, and whether it has closed. Advert text isn't served.");
+
         api.MapGet("/history", async (MarketHistoryService h, int? days, string? category, CancellationToken ct) =>
                 UnknownCategory(category) ? BadCategory() : Results.Ok((await h.GetAsync(days ?? 90, Categories.Find(category)?.Key, ct)).Select(MarketDayDto.From).ToList()))
             .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts. medianSalary is null when fewer than 10 roles state a plausible annual salary. salaryRoles/salaryP25/salaryP75 and dayRateRoles/dayRateP25/dayRateMedian/dayRateP75 give annual pay and day rates apart: the counts are null on days recorded before they were measured and on backfilled days (rebuilt from surviving adverts), the figures null below 10 roles.");

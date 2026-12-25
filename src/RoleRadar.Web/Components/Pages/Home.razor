@@ -191,16 +191,35 @@
             else
             {
                 <div class="roles">
-                    @foreach (var r in _visible.Take(_shown))
+                    @foreach (var entry in _entries.Take(_shown))
                     {
-                        <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
+                        var r = entry.Lead;
+                        @if (entry.Copies.Count == 0)
+                        {
+                            <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
+                        }
+                        else
+                        {
+                            <div class="role-group">
+                                <RoleCard Role="r" IsNew="@IsNew(r)" Applied="@_applied.GetValueOrDefault(r.Cluster.Key)" Now="_now" Measured="_near is not null" Distance="@_distances.GetValueOrDefault(r.Cluster.Key)" />
+                                <details class="role-copies">
+                                    <summary>@UiFormat.CopiesSummary(entry)</summary>
+                                    <ul>
+                                        @foreach (var copy in entry.Copies)
+                                        {
+                                            <li><a href="/roles/@copy.Cluster.Key">@UiFormat.PlaceLine(copy, _near is not null, _distances.GetValueOrDefault(copy.Cluster.Key))</a> <span class="muted">· @UiFormat.SalaryWithBasis(copy)</span></li>
+                                        }
+                                    </ul>
+                                </details>
+                            </div>
+                        }
                     }
                 </div>
 
-                @if (_visible.Count > _shown)
+                @if (_entries.Count > _shown)
                 {
                     <button type="button" class="btn btn--ghost show-more" @onclick="() => _shown += PageSize">
-                        @UiFormat.ShowMore(_visible.Count - _shown, PageSize)
+                        @UiFormat.ShowMore(_entries.Count - _shown, PageSize)
                     </button>
                 }
             }
@@ -329,6 +348,8 @@
     // are shown a page at a time so a keystroke never re-renders hundreds of cards.
     private const int PageSize = 50;
     private List<RoleView> _visible = [];
+    /// <summary>The list as shown: <see cref="_visible"/> with one advertiser's same-day copies in other places grouped (#166).</summary>
+    private IReadOnlyList<ListEntry> _entries = [];
     private int _shown = PageSize;
     private CancellationTokenSource? _typing;
 
@@ -509,6 +530,7 @@
         var query = CurrentQuery;
         var roles = Shown(_snapshot!.Roles).ToList();
         _visible = Sorted(query.Apply(roles, _snapshot.PointOf), query).ToList();
+        _entries = AdvertCopies.Collapse(_visible);
         _unlocatedLeftOut = query.UnlocatedLeftOut(roles, _snapshot.PointOf);
         _distances = query.Near is null ? []
             : _visible.Select(r => (r.Cluster.Key, Distance: query.DistanceTo(r, _snapshot.PointOf)))
