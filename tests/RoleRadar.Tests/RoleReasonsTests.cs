@@ -30,11 +30,12 @@ public sealed class RoleReasonsTests : IAsyncLifetime
     [Fact]
     public void The_biggest_changes_come_first_and_labels_worth_no_points_are_left_out()
     {
-        // Reposted twice (-30) outweighs agency only (-10) and hidden pay (-10); ties keep the scorer's order.
+        // Reposted twice (-30) outweighs hidden pay (-10), which outweighs agency only (-5 since #183); ties keep the scorer's order.
         var role = Analysed(Listing(min: null, max: null, firstSeenDaysAgo: 30), Listing(min: null, max: null, firstSeenDaysAgo: 20),
             Listing(min: null, max: null, firstSeenDaysAgo: 10));
 
-        Assert.Equal("Re-posted 2 times · Agency only", RoleReasons.Line(role, Now));
+        Assert.Equal("Re-posted 2 times · Salary hidden", RoleReasons.Line(role, Now));
+        Assert.Equal(-SignalScorer.AgencyOnlyPenalty, role.Signal.Flags.Single(f => f.Code == "agency-only").Points);
         Assert.DoesNotContain(RoleReasons.Top(role.Signal), f => f.Points == 0);
     }
 
