@@ -111,6 +111,22 @@ public sealed class SnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_link_to_an_advert_abroad_opens_the_role_of_its_uk_clustermate()   // #112
+    {
+        await AddListingAsync("UK", "Abingdon", ".NET Software Engineer");
+        await AddListingAsync("USA", "Boston, USA", ".NET Software Engineer");
+        var snapshots = new MarketSnapshotService(_services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new RoleRadarOptions()), _clock, new LogRecorder().For<MarketSnapshotService>());
+
+        var snapshot = await snapshots.RefreshAsync();
+
+        var abroad = snapshot.Find("reed-USA");
+        Assert.NotNull(abroad);
+        Assert.Equal(["UK"], abroad.Cluster.Listings.Select(l => l.ExternalId));
+        Assert.True(snapshot.FoundThroughExcludedAdvert("reed-USA"));
+    }
+
+    [Fact]
     public async Task Each_rebuild_logs_where_the_adverts_contract_status_came_from()   // #114
     {
         using (var scope = _services.CreateScope())
