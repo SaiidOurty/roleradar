@@ -131,7 +131,7 @@
                     <label class="check" title="Advertised by the employer itself, which is on the Home Office register of licensed Skilled Worker sponsors"><input type="checkbox" @bind="_filters.SponsorsOnly" @bind:after="FiltersChanged" /> Visa sponsors only</label>
                 }
                 <label class="check" title="Trainee adverts from training providers, which usually sell a course rather than offer a job"><input type="checkbox" @bind="_filters.HideTrainingSchemes" @bind:after="FiltersChanged" /> Hide training schemes</label>
-                @if (_applied.Count > 0)
+                @if (_applied.Values.Any(m => Applications.HasApplied(m.Applied)))
                 {
                     <label class="check" title="Roles you marked as applied, saved in this browser"><input type="checkbox" @bind="_hideApplied" @bind:after="ApplyFilters" /> Hide roles I've applied to</label>
                 }
@@ -569,7 +569,7 @@
     private IEnumerable<RoleView> Shown(IEnumerable<RoleView> roles)
     {
         if (_liveOnly) roles = roles.Where(r => _snapshot!.IsLive(r.Cluster));
-        if (_hideApplied) roles = roles.Where(r => !_applied.ContainsKey(r.Cluster.Key));
+        if (_hideApplied) roles = roles.Where(r => _applied.GetValueOrDefault(r.Cluster.Key) is not { } m || !Applications.HasApplied(m.Applied));   // Interested stays in view
         return roles;
     }
 

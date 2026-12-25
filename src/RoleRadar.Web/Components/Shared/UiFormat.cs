@@ -130,6 +130,13 @@ public static class UiFormat
     /// and "Advertised in 12 places" when one advertiser lists it in many (<see cref="PlaceSpread"/>), counting places as
     /// the score does.
     /// </summary>
+    /// <summary>A tracked role's chip on the list: "Interested", "Applied 3 days ago", "Interview", "Offer" or "Rejected".</summary>
+    public static string StageChip(AppliedRole applied, DateTimeOffset now) => Applications.StatusOf(applied) switch
+    {
+        ApplicationStatus.Applied => $"Applied {Ago(applied.AppliedAt, now)}",
+        var stage => stage.ToString(),
+    };
+
     public static string Places(RoleView role) =>
         RoleQuery.IsRemote(role) ? RemoteUk
         : role.Spread is { } spread ? $"Advertised in {spread.Places} places"

@@ -8,7 +8,20 @@
 @if (_role is not null)
 {
     <section class="card applied-card @(_match is { NewAdverts.Count: > 0 } ? "applied-card--warn" : "")" aria-labelledby="applied-title">
-        @if (_match is { } m)
+        @if (_match is { } i && Applications.StatusOf(i.Applied) == ApplicationStatus.Interested)
+        {
+            <h2 id="applied-title">You're interested in this role</h2>
+            <p>
+                Saved <strong>@UiFormat.Ago(i.Applied.AppliedAt, Clock.GetUtcNow())</strong> (@i.Applied.AppliedAt.ToString("d MMM yyyy")).
+                When you apply, mark it here and Role Radar warns you if another agency advertises the same job as new.
+            </p>
+            @ApplyForm(offerInterested: false)
+            <div class="actions">
+                <button type="button" class="btn btn--small btn--ghost" @onclick="RemoveAsync">Not interested after all</button>
+                <a class="btn btn--small btn--ghost" href="/applied">Your tracker</a>
+            </div>
+        }
+        else if (_match is { } m)
         {
             <h2 id="applied-title">You applied for this role</h2>
             <p>
@@ -34,6 +47,17 @@
                     <RepresentedNote Applied="m.Applied" />
                 </details>
             }
+            <label class="stage-pick">
+                Stage
+                <select value="@Applications.StatusOf(m.Applied)" @onchange="MoveAsync">
+                    @foreach (var stage in AppliedStages)
+                    {
+                        <option value="@stage">@stage</option>
+                    }
+                </select>
+            </label>
+            @if (Applications.IsActive(m.Applied))
+            {
             <div class="follow-up @(Applications.FollowUpDue(m.Applied, Today) ? "follow-up--due" : "")">
                 <label>
                     @(Applications.FollowUpDue(m.Applied, Today) ? "Time to follow up: " : "Follow up on ")
@@ -44,33 +68,24 @@
                     <button type="button" class="btn btn--small btn--ghost" @onclick="() => FollowUpAsync(null)">Done, no reminder</button>
                 }
             </div>
+            }
             <div class="actions">
                 @if (m.NewAdverts.Count > 0)
                 {
                     <button type="button" class="btn btn--small" @onclick="AcknowledgeAsync">Got it, hide this warning</button>
                 }
                 <button type="button" class="btn btn--small btn--ghost" @onclick="RemoveAsync">Not applied after all</button>
-                <a class="btn btn--small btn--ghost" href="/applied">All your applications</a>
+                <a class="btn btn--small btn--ghost" href="/applied">Your tracker</a>
             </div>
         }
         else
         {
             <h2 id="applied-title">Applied for this role?</h2>
             <p class="muted small">
-                Mark it, and Role Radar warns you when another agency advertises the same job as new.
-                Saved only in this browser: nothing is sent to Role Radar.
+                Mark it, and Role Radar warns you when another agency advertises the same job as new. Not yet? Save it as
+                Interested to keep track. Saved only in this browser: nothing is sent to Role Radar.
             </p>
-            <div class="filters applied-form">
-                <select @bind="_via" aria-label="Who you applied through" disabled="@(!_loaded)">
-                    <option value="">Who did you apply through?</option>
-                    @foreach (var p in Role.Posters)
-                    {
-                        <option value="@p">@p</option>
-                    }
-                    <option value="the employer directly">The employer directly</option>
-                </select>
-                <button type="button" class="btn btn--small" disabled="@(!_loaded)" @onclick="AddAsync" data-track="@Analytics.Track(AnalyticsEvents.AppliedMark)">Mark as applied</button>
-            </div>
+            @ApplyForm(offerInterested: true)
         }
         @* Storage warnings wait for the browser's answer. *@
         @if (_loaded && !Applied.CanSave)
@@ -105,6 +120,39 @@
         _match = Applied.Match(Role);
         _loaded = true;
         StateHasChanged();
+    }
+
+    /// <summary>The stages an application can move between once applied (Interested comes before applying).</summary>
+    private static readonly ApplicationStatus[] AppliedStages = Enum.GetValues<ApplicationStatus>().Where(s => s != ApplicationStatus.Interested).ToArray();
+
+    private RenderFragment ApplyForm(bool offerInterested) =>
+        @<div class="filters applied-form">
+            <select @bind="_via" aria-label="Who you applied through" disabled="@(!_loaded)">
+                <option value="">Who did you apply through?</option>
+                @foreach (var p in Role.Posters)
+                {
+                    <option value="@p">@p</option>
+                }
+                <option value="the employer directly">The employer directly</option>
+            </select>
+            <button type="button" class="btn btn--small" disabled="@(!_loaded)" @onclick="AddAsync" data-track="@Analytics.Track(AnalyticsEvents.AppliedMark)">Mark as applied</button>
+            @if (offerInterested)
+            {
+                <button type="button" class="btn btn--small btn--ghost" disabled="@(!_loaded)" @onclick="InterestedAsync">Interested</button>
+            }
+        </div>;
+
+    private async Task InterestedAsync()
+    {
+        await Applied.InterestedAsync(Role, Clock.GetUtcNow());
+        _match = Applied.Match(Role);
+    }
+
+    private async Task MoveAsync(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<ApplicationStatus>(e.Value?.ToString(), out var stage)) return;
+        await Applied.MoveAsync(_match!.Applied, stage, Clock.GetUtcNow());
+        _match = Applied.Match(Role);
     }
 
     private async Task AddAsync()
