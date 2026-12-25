@@ -9,6 +9,9 @@ public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEsti
 {
     /// <summary>The employer advertises it itself, can sponsor a Skilled Worker visa, and no advert says it won't.</summary>
     public bool VisaSponsor => Visa is { Sponsors: true };
+
+    /// <summary>Likely a paid course rather than a job (#167): see <see cref="Core.TrainingScheme"/>.</summary>
+    public bool TrainingScheme => Signal.Flags.Any(f => f.Code == Core.TrainingScheme.FlagCode);
 }
 
 public sealed record MarketStats(

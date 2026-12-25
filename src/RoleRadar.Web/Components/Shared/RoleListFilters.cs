@@ -17,6 +17,7 @@ public sealed class RoleListFilters
     /// <summary>"permanent", "contract", "outside" (contract outside IR35), or "" for either.</summary>
     public string Terms { get; set; } = "";
     public bool SponsorsOnly { get; set; }
+    public bool HideTrainingSchemes { get; set; }
     public int Radius { get; set; } = RoleQuery.DefaultRadius;
     public bool IncludeRemote { get; set; } = true;
     public bool IncludeUnlocated { get; set; }
@@ -47,6 +48,7 @@ public sealed class RoleListFilters
                 _ => "",
             },
             SponsorsOnly = q.VisaSponsor,
+            HideTrainingSchemes = !q.IncludeTrainingSchemes,
             Radius = q.RadiusMiles,
             IncludeRemote = q.IncludeRemote,
             IncludeUnlocated = q.IncludeUnlocated,
@@ -65,5 +67,6 @@ public sealed class RoleListFilters
         Ir35: Terms == "outside" ? Ir35.Outside : null,
         Verdict: Enum.TryParse<Core.Verdict>(Verdict, out var verdict) ? verdict : null,
         Near: near, Radius: Radius, IncludeRemote: IncludeRemote, IncludeUnlocated: IncludeUnlocated,
-        Skills: Skills.Count > 0 ? SkillSet.Of(Skills) : null);
+        Skills: Skills.Count > 0 ? SkillSet.Of(Skills) : null,
+        IncludeTrainingSchemes: !HideTrainingSchemes);
 }

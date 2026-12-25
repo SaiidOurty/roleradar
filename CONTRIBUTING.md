@@ -62,6 +62,7 @@ Before writing any of these, use the one that exists:
 | Verdict wording | `verdict.Label()` |
 | A score signal and its points | `SignalFlag` (with `Points`); show it with `<ScoreBreakdown>` |
 | A check that needs the whole advert's text | Add a reader to `AdvertText`: it runs once when the details are fetched and only its codes are kept |
+| Whether a role is a paid-training scheme (course-fee wording, a known training provider, a trainee title in many places) | `TrainingScheme` (`TrainingScheme.Codes` is an `AdvertText` reader; the flag is added by `SignalScorer`; `RoleView.TrainingScheme`; filter `RoleQuery.IncludeTrainingSchemes`) |
 | Whether an advert is closed (Reed's details call has no job, or its closing date has passed), and so whether a role is live | `AdvertClosure.IsClosed` (`JobListing.ClosedAt` set by `AdvertText.Apply`); used by `MarketSnapshot.IsLive` and `MarketHistory.Measure`; quiet adverts re-checked by `AdvertDetailService` |
 | A score reason in a few words, and the ones a role card shows | `RoleReasons` (Web: `Short`, `Top`, `Line`) |
 | Scam signs in an advert (snippet and full text) | `ScamDetector.ForListing`; new text patterns go in `ScamDetector.Rules` |

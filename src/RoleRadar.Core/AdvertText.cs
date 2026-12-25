@@ -19,6 +19,7 @@ public static class AdvertText
     [
         text => ScamDetector.Check(text).Select(f => f.Code),
         VisaChecks.Codes,
+        TrainingScheme.Codes,
         ArrangementText.Codes,
     ];
 

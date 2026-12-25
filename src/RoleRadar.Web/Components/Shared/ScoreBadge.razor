@@ -1,9 +1,12 @@
-<span class="score @UiFormat.VerdictClass(Signal.Verdict) @(Large ? "large" : "")" title="Signal score: @Signal.Score / 100">
+@* The score and its verdict. A paid-training scheme (#167) says so instead of a verdict, so "Likely real" never sits next to it. *@
+<span class="score @(Scheme ? "mixed" : UiFormat.VerdictClass(Signal.Verdict)) @(Large ? "large" : "")" title="Signal score: @Signal.Score / 100">
     <strong>@Signal.Score</strong>
-    <span>@Signal.Verdict.Label()</span>
+    <span>@(Scheme ? "Training scheme" : Signal.Verdict.Label())</span>
 </span>
 
 @code {
     [Parameter, EditorRequired] public RoleSignal Signal { get; set; } = default!;
     [Parameter] public bool Large { get; set; }
+
+    private bool Scheme => Signal.Flags.Any(f => f.Code == TrainingScheme.FlagCode);
 }

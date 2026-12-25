@@ -74,6 +74,7 @@ public sealed class RoleFilter
     [FromQuery(Name = "ir35")] public string? Ir35 { get; init; }
     [FromQuery(Name = "verdict")] public string? Verdict { get; init; }
     [FromQuery(Name = "skills")] public string? Skills { get; init; }
+    [FromQuery(Name = "training")] public bool? Training { get; init; }
     [FromQuery(Name = "near")] public string? Near { get; init; }
     [FromQuery(Name = "radius")] public int? Radius { get; init; }
     [FromQuery(Name = "remote")] public bool? Remote { get; init; }
@@ -125,6 +126,7 @@ public sealed class RoleFilter
         "ir35" => Ir35,
         "verdict" => Verdict,
         "skills" => Skills,
+        "training" => Flag(Training),
         "near" => Near,
         "radius" => Radius?.ToString(CultureInfo.InvariantCulture),
         "remote" => Flag(Remote),
