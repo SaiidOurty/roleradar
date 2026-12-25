@@ -1,5 +1,6 @@
 using RoleRadar.Infrastructure.Ai;
 using RoleRadar.Infrastructure.Companies;
+using RoleRadar.Infrastructure.Contact;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Infrastructure.Demo;
 using RoleRadar.Infrastructure.Ingestion;
@@ -73,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<RoleEnricher>();
         services.AddScoped<SiteStatusService>();
         services.AddSingleton<SiteHealthService>();   // holds the reads in flight, shared by every request
+        services.AddSingleton<IContactMailer, SmtpContactMailer>();   // the contact form (#188); settings read per message
         services.AddSingleton<MarketSnapshotService>();
         services.AddScoped<SavedSearchRoles>();
         if (runIngestionWorker)

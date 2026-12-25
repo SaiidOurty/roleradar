@@ -27,6 +27,7 @@ public sealed class RealApp : IAsyncDisposable
     private readonly TaskCompletionSource<IHost> _built = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private IHost? _host;
+    private Action<IServiceCollection>? _services;
 
     static RealApp() => DiagnosticListener.AllListeners.Subscribe(new HostingObserver());
 
@@ -35,9 +36,10 @@ public sealed class RealApp : IAsyncDisposable
     public HttpClient Http { get; private set; } = null!;
     public IServiceProvider Services => _host!.Services;
 
-    public static async Task<RealApp> StartAsync(IReadOnlyDictionary<string, string> settings)
+    /// <param name="services">Optional replacements, registered after the app's own so they win, such as a mailer that only records.</param>
+    public static async Task<RealApp> StartAsync(IReadOnlyDictionary<string, string> settings, Action<IServiceCollection>? services = null)
     {
-        var app = new RealApp();
+        var app = new RealApp { _services = services };
         string[] args =
         [
             "--applicationName=RoleRadar.Web",           // finds the static assets manifest, as `dotnet RoleRadar.Web.dll` does
@@ -108,8 +110,12 @@ public sealed class RealApp : IAsyncDisposable
         {
             if (Starting.Value is not { } app) return;
             if (e is { Key: "HostBuilding", Value: IHostBuilder builder })
-                builder.ConfigureServices(s => s.ConfigureAll<HttpClientFactoryOptions>(o =>
-                    o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = new NoNetwork())));
+                builder.ConfigureServices(s =>
+                {
+                    s.ConfigureAll<HttpClientFactoryOptions>(o =>
+                        o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = new NoNetwork()));
+                    app._services?.Invoke(s);
+                });
             else if (e is { Key: "HostBuilt", Value: IHost host })
                 app._built.TrySetResult(host);
         }

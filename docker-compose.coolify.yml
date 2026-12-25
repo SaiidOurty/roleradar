@@ -39,6 +39,16 @@ services:
       # coolify network. Not a network alias either: Coolify rewrites networks and drops aliases (#154).
       Polaris__ServerUrl: http://roleradar-polaris:4321
       Polaris__ContentKey: ${POLARIS_CONTENT_KEY}
+      # The contact form (#188), sent from noreply@ to the inbox on the Scentro mail server, port 465 with TLS from the
+      # start. Set in Coolify by the site-mail-footer skill (coolify-mail-env.mjs). Without them the form says to write
+      # to the inbox directly. Read at send time, so a change needs only a restart.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      CONTACT_FROM: ${CONTACT_FROM:-}
+      CONTACT_TO: ${CONTACT_TO:-}
     volumes:
       # Read-only: the app only reads the map file. Docker creates the server folder if it doesn't exist yet.
       - /srv/roleradar/map:/data/map:ro

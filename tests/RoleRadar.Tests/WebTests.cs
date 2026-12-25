@@ -97,7 +97,7 @@ public class WebTests
         Assert.Equal("about 12 miles · Ely", UiFormat.PlacesFrom(office, new RoleDistance("Ely", 12.3)));
         Assert.Equal("under 1 mile · Cambridge", UiFormat.PlacesFrom(office, new RoleDistance("Cambridge", 0.2)));
         Assert.Equal("Cambridge +1 · location not precise", UiFormat.PlacesFrom(office, null));
-        Assert.Equal("Remote", UiFormat.PlacesFrom(remote, new RoleDistance("Leeds", 3)));
+        Assert.Equal("Remote (UK)", UiFormat.PlacesFrom(remote, new RoleDistance("Leeds", 3)));
     }
 
     [Fact]
