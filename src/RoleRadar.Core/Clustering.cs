@@ -34,6 +34,13 @@ public sealed class RoleCluster
     /// <summary>Whether the advert a role key names is one of this role's.</summary>
     public bool Holds(string key) => Listings.Any(l => KeyOf(l) == key);
 
+    /// <summary>
+    /// The link to the role's advert on its job board: the representative advert's, or, when that has none, the first
+    /// advert that has one (#169). Null when no advert has a link.
+    /// </summary>
+    public string? AdvertUrl =>
+        new[] { Representative }.Concat(Listings).Select(l => l.Url).FirstOrDefault(u => !string.IsNullOrWhiteSpace(u));
+
     public string Title => Representative.Title;
     public string Location => Representative.Location;
     /// <summary>
