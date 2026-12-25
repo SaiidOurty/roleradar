@@ -602,3 +602,13 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .theme-toggle .theme-icon--sun, [data-theme="dark"] .theme-toggle .theme-icon--moon { display: none; }
 [data-theme="dark"] .theme-toggle .theme-icon--sun { display: block; }
 [data-theme="dark"] .role-map__canvas.leaflet-container { background: #1d4b57; }
+
+/* F3 (#33): roles side by side. The first column stays put while a phone scrolls the roles sideways. */
+.compare-add { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: center; margin: 0 0 var(--space-m); }
+.compare { min-width: 36rem; }
+.compare th, .compare td { vertical-align: top; }
+.compare thead th { min-width: 11rem; }
+.compare thead th a:first-child { display: block; font-size: var(--step-0); }
+.compare tbody th { position: sticky; left: 0; background: var(--card); font-weight: 600; white-space: nowrap; }
+.compare-remove { display: inline-block; margin-top: .3rem; font-size: var(--step--1); font-weight: 400; }
+.compare-mark { display: inline-block; margin-left: .4rem; padding: 0 .45rem; border-radius: 999px; background: var(--mint); color: var(--good); font-size: var(--step--1); font-weight: 700; }
