@@ -1,0 +1,64 @@
+@* Pay over time (#118): annual pay and day rates week by week, each shown once it has enough weeks. *@
+<section class="card" id="pay-over-time">
+    <h2>Pay over time</h2>
+    @if (Unavailable)
+    {
+        <p class="muted small">The week-by-week pay figures are temporarily unavailable.</p>
+    }
+    else if (!Trend.ShowAnnual && !Trend.ShowDayRates)
+    {
+        <p class="muted">
+            Pay trends appear once @PayTrends.MinimumWeeks weeks have been recorded, each with at least @Pay.MinimumSample roles stating pay.
+            So far: annual salaries @Trend.AnnualPoints of @PayTrends.MinimumWeeks weeks, day rates @Trend.DayRatePoints of @PayTrends.MinimumWeeks.
+        </p>
+    }
+    else
+    {
+        <p class="muted small">
+            Each week's last recorded day, from roles that state their pay; annual salaries and day rates are kept apart.
+            A week with fewer than @Pay.MinimumSample roles stating that kind of pay is shown as a gap, never guessed.
+        </p>
+        @if (Trend.ShowAnnual)
+        {
+            <h3>Annual salary</h3>
+            @Table(Trend.Weeks, w => w.Annual)
+        }
+        @if (Trend.ShowDayRates)
+        {
+            <h3>Day rate</h3>
+            @Table(Trend.Weeks, w => w.DayRate)
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PayTrend Trend { get; set; } = default!;
+    /// <summary>The history couldn't be read (the database is down), so say so instead of leaving it out.</summary>
+    [Parameter] public bool Unavailable { get; set; }
+
+    private static RenderFragment Table(IReadOnlyList<PayTrendWeek> weeks, Func<PayTrendWeek, PayPoint?> pick) =>
+        @<div class="table-wrap">
+            <table class="report">
+                <thead><tr><th>Week</th><th class="num">Roles</th><th class="num">Lower quarter</th><th class="num">Median</th><th class="num">Upper quarter</th></tr></thead>
+                <tbody>
+                    @foreach (var w in weeks)
+                    {
+                        <tr>
+                            <td>w/c @w.Week.ToString("d MMM")</td>
+                            @if (pick(w) is { } p)
+                            {
+                                <td class="num">@p.Roles</td>
+                                <td class="num">@UiFormat.Money(p.P25)</td>
+                                <td class="num"><strong>@UiFormat.Money(p.Median)</strong></td>
+                                <td class="num">@UiFormat.Money(p.P75)</td>
+                            }
+                            else
+                            {
+                                <td class="num muted" colspan="4">Too few roles</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>;
+}
