@@ -170,6 +170,10 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)");
 
+                b.Property<string>("SkillNeeds")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
                 b.Property<string>("Source")
                     .IsRequired()
                     .HasMaxLength(16)

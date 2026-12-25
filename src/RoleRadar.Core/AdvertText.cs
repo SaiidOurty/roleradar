@@ -3,8 +3,11 @@ namespace RoleRadar.Core;
 /// <summary>What a job board's details call says about one advert beyond the search result.</summary>
 /// <param name="Applications">Applications made through the job board so far, when it says.</param>
 /// <param name="FullText">The whole advert, read for signals and then dropped: full advert text is never stored.</param>
+/// <param name="Lines">The same text one paragraph, heading or list item per line ("- " for items), for readers that
+/// need the advert's layout (#162); also dropped after reading. Null means use <paramref name="FullText"/>.</param>
 public sealed record AdvertDetails(
-    string? SalaryType, string? ContractType, DateTimeOffset? ExpiresAt, string? ApplyUrl, string FullText, int? Applications = null);
+    string? SalaryType, string? ContractType, DateTimeOffset? ExpiresAt, string? ApplyUrl, string FullText, int? Applications = null,
+    string? Lines = null);
 
 /// <summary>
 /// Reads the full text of an advert once, when its details are fetched, and keeps only signal codes.
@@ -16,6 +19,7 @@ public static class AdvertText
     [
         text => ScamDetector.Check(text).Select(f => f.Code),
         VisaChecks.Codes,
+        ArrangementText.Codes,
     ];
 
     /// <summary>The codes the text produces, comma separated for storage; empty when there are none.</summary>
@@ -46,5 +50,6 @@ public static class AdvertText
         listing.ApplicationCount = details.Applications ?? listing.ApplicationCount;
         listing.ExpiresAt = details.ExpiresAt ?? listing.ExpiresAt;
         listing.TextSignals = Signals(details.FullText);
+        listing.SkillNeeds = SkillNeeds.Store(SkillNeeds.Read(details.Lines ?? details.FullText));
     }
 }

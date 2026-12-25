@@ -31,7 +31,7 @@ public sealed class AdvertDetailService(
         var quietBefore = now.AddHours(-options.Value.RecheckQuietAfterHours);
         var due = await db.Listings
             .Where(l => l.Source == JobSource.Reed && l.LastSeenAt >= liveFrom && l.ClosedAt == null
-                        && (l.DetailsReadAt == null || l.DetailsReadAt < staleBefore
+                        && (l.DetailsReadAt == null || l.DetailsReadAt < staleBefore || l.SkillNeeds == null
                             || (l.LastSeenAt < quietBefore && l.DetailsReadAt < l.LastSeenAt)))   // quiet, not re-read since
             .OrderBy(l => l.DetailsReadAt != null)
             .ThenBy(l => !(l.LastSeenAt < quietBefore && l.DetailsReadAt < l.LastSeenAt))

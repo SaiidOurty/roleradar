@@ -9,7 +9,7 @@
 }
 else
 {
-    <button type="button" class="link-button" @onclick="SaveAsync" data-umami-event="@Analytics.Track(AnalyticsEvents.SearchSave)">Save this search</button>
+    <button type="button" class="link-button" @onclick="SaveAsync" data-track="@Analytics.Track(AnalyticsEvents.SearchSave)">Save this search</button>
 }
 @if (_error is not null)
 {

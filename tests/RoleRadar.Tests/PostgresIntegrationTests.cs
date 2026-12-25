@@ -24,6 +24,7 @@ public sealed class PostgresIntegrationTests : IDisposable
     private const string PlaceLocations = "20261213120000_AddPlaceLocations";
     private const string SharedNameCount = "20261214120000_AddPlaceSharedNameCount";
     private const string PayHistory = "20261217120000_AddPayHistory";
+    private const string SkillNeedsMigration = "20261224120000_AddSkillNeeds";
     private const string ClosedAtMigration = "20261224130000_AddClosedAt";
 
     private readonly string? _database = Postgres.Available ? Postgres.CreateDatabase() : null;
@@ -88,6 +89,31 @@ public sealed class PostgresIntegrationTests : IDisposable
 
         await migrator.MigrateAsync();
         Assert.Equal(["open"], await Rows(db, """SELECT coalesce("ClosedAt"::text, 'open') FROM listings"""));
+    }
+
+    [PostgresFact]
+    public async Task The_skill_needs_column_comes_and_goes_without_touching_the_adverts()
+    {
+        // #162, both ways: Down drops only the column and keeps the adverts; Up again gives them back as "not read for
+        // skills yet" (null), which the details service re-reads.
+        await using var db = Context();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync();
+        var listing = Listing("Data Analyst");
+        listing.SkillNeeds = "+SQL;~Python";
+        db.Listings.Add(listing);
+        await db.SaveChangesAsync();
+        Assert.Equal(["SkillNeeds character varying(1000) YES"], await Rows(db, """
+            SELECT column_name || ' ' || data_type || '(' || character_maximum_length || ') ' || is_nullable
+            FROM information_schema.columns WHERE table_name = 'listings' AND column_name = 'SkillNeeds'
+            """));
+
+        await migrator.MigrateAsync(PayHistory);
+        Assert.Empty(await Rows(db, "SELECT column_name FROM information_schema.columns WHERE table_name = 'listings' AND column_name = 'SkillNeeds'"));
+        Assert.Equal(["Data Analyst"], await Rows(db, """SELECT "Title" FROM listings"""));
+
+        await migrator.MigrateAsync();
+        Assert.Equal(["not read"], await Rows(db, """SELECT coalesce("SkillNeeds", 'not read') FROM listings"""));
     }
 
     [PostgresFact]

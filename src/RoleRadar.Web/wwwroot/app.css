@@ -102,6 +102,13 @@ img, svg { max-width: 100%; }
 .chip--warn { background: var(--butter); color: var(--mixed); }
 .chip--high { background: var(--peach); color: var(--bad); }
 .chip--good { background: var(--mint); color: var(--good); }
+.chip--essential { background: var(--mint); color: var(--ink); font-weight: 700; }
+.skill-needs { margin-top: 1rem; }
+.skill-needs__title { font-size: 1rem; margin: .75rem 0 .4rem; }
+.skill-needs > .muted { margin-top: .6rem; }
+.skills-filter { flex-basis: 100%; }
+.skills-filter > summary { cursor: pointer; font-weight: 700; padding: .35rem 0; }
+.skills-filter__ticks { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .4rem; }
 .chip--applied { background: var(--lilac); color: var(--ink); }
 .chips { display: flex; flex-wrap: wrap; gap: .45rem; }
 
@@ -361,6 +368,8 @@ label { font-weight: 700; }
 .footer-card .ping { width: 84px; height: auto; flex: none; }
 .footer-card p { margin: 0; color: var(--ink-2); }
 .footer-card strong { color: var(--ink); }
+.scentro-credit { display: inline-flex; align-items: center; gap: .5em; font-size: .8125rem; line-height: 1; color: inherit; opacity: .85; }
+.scentro-credit__logo { display: block; height: 1.15em; width: auto; flex: none; transform: translateY(.12em); }
 .footer-links h2 { font-size: var(--step-0); letter-spacing: -0.01em; margin-bottom: var(--space-2xs); }
 .footer-links ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .15rem; }
 .footer-links a { color: var(--ink-2); text-decoration: none; font-weight: 600; display: inline-block; padding: .3rem 0; }
@@ -420,6 +429,7 @@ main:has(> .band:last-child) { padding-bottom: 0; }
 a.chip { text-decoration: none; color: var(--ink); } a.chip:hover { color: var(--action); }
 ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .role-stack { margin: 0 0 .35rem; color: var(--action); font-weight: 700; font-size: var(--step--1); }
+.role-why { margin: .3rem 0 0; color: var(--ink-2); font-size: var(--step--1); font-weight: 600; }
 .category-card { display: grid; gap: .6rem; margin-bottom: var(--space-m); }
 .category-card h2 { margin: 0; }
 .category-card p { margin: 0; }
@@ -516,3 +526,22 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 
 /* Polaris CMS (#152): its blog components take the site's link colour, width and corners. */
 :root { --polaris-accent: var(--action); --polaris-width: 46rem; --polaris-radius: var(--radius-s); }
+
+/* Cookie choice for Google Analytics (#186): a card at the bottom, above the phone tab bar; Reject and Accept look alike. */
+.consent { position: fixed; z-index: 50; inset: auto var(--space-s) var(--space-s); max-width: 40rem; margin-inline: auto;
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-s); padding: var(--space-s) var(--space-m);
+    background: var(--card); border-radius: var(--radius); box-shadow: var(--lift-2), 0 0 0 1px var(--line); }
+.consent[hidden] { display: none; }
+.consent p { margin: 0; flex: 1 1 20rem; font-size: var(--step--1); line-height: 1.5; }
+.consent__actions { display: flex; gap: var(--space-xs); }
+.consent-status { font-weight: 650; }
+@media (max-width: 899px) { .consent { bottom: calc(96px + env(safe-area-inset-bottom)); } }
+
+/* The contact form (#188). The trap field is off-screen for people but still in the page for bots. */
+.contact-form { margin: var(--space-m) 0 var(--space-l); max-width: 40rem; }
+.contact-form__trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.field-error { color: var(--bad); font-weight: 600; font-size: .95rem; }
+.field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--bad); }
+.contact-note { border-radius: var(--radius); padding: var(--space-s) var(--space-m); font-weight: 600; }
+.contact-note--ok { background: var(--mint); color: var(--good); }
+.contact-note--warn { background: var(--peach); color: var(--bad); }

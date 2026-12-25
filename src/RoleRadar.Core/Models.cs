@@ -73,6 +73,12 @@ public sealed class JobListing
     /// <summary>Signal codes read from the full advert text (see <see cref="AdvertText"/>); the text itself is not kept.</summary>
     public string? TextSignals { get; set; }
 
+    /// <summary>
+    /// Skills the full advert calls essential or nice to have (#162), stored by <see cref="Core.SkillNeeds.Store"/>. Null until
+    /// the advert has been read for them; empty when it was read and names no known skill.
+    /// </summary>
+    public string? SkillNeeds { get; set; }
+
     /// <summary>The site applications go to when it isn't the job board, such as "careers.acme.co.uk".</summary>
     public string? ApplyHost => Uri.TryCreate(ApplyUrl, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "") : null;
 

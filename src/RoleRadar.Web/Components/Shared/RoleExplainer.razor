@@ -41,7 +41,7 @@
     else
     {
         <p>Claude reads the adverts for this role and explains who is probably hiring, the real stack, and what to check.</p>
-        <button class="btn" disabled="@(_busy || _role is null)" @onclick="EnrichAsync" data-umami-event="@Analytics.Track(AnalyticsEvents.RoleExplain)">@(_busy ? "Reading the adverts…" : "Explain this role")</button>
+        <button class="btn" disabled="@(_busy || _role is null)" @onclick="EnrichAsync" data-track="@Analytics.Track(AnalyticsEvents.RoleExplain)">@(_busy ? "Reading the adverts…" : "Explain this role")</button>
         @if (_error is not null) { <p class="error" role="alert">@_error</p> }
     }
 </section>

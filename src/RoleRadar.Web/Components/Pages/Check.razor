@@ -20,7 +20,7 @@
             <textarea id="text" rows="10" @bind="_text" maxlength="@MaxText" placeholder="Paste the full advert here" aria-describedby="text-hint"></textarea>
             <span id="text-hint" class="muted small">Up to @MaxText.ToString("N0") characters.</span>
         </div>
-        <button class="btn" @onclick="RunCheckAsync" data-umami-event="@Analytics.Track(AnalyticsEvents.ScamCheck)" disabled="@(string.IsNullOrWhiteSpace(_title) && string.IsNullOrWhiteSpace(_text))">Check this advert</button>
+        <button class="btn" @onclick="RunCheckAsync" data-track="@Analytics.Track(AnalyticsEvents.ScamCheck)" disabled="@(string.IsNullOrWhiteSpace(_title) && string.IsNullOrWhiteSpace(_text))">Check this advert</button>
     </section>
 
     @if (_checked)
