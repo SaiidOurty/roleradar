@@ -28,17 +28,19 @@ public sealed class VisitorLocationServiceTests : IDisposable
     private readonly LogRecorder _logs = new();
     private readonly FakePostcodesIo _http = new();
     private readonly MutableClock _clock = new(Now);
-    private readonly VisitorLookupCache _cache = new();
+    private readonly VisitorLookupCache _cache;
     private readonly RoleRadarOptions _options = new();
     private VisitorCallBudget? _budget;
+
+    public VisitorLocationServiceTests() => _cache = new(_clock);
 
     private RoleRadarDbContext Db => _store.Context;
     private VisitorCallBudget Budget => _budget ??= new(_clock, Options.Create(_options));
 
-    private VisitorLocationService Service() => new(Districts, Reference,
+    private VisitorLocationService Service(string visitor = "visitor-a") => new(Districts, Reference,
         new PlaceSearchClient(new HttpClient(_http), _logs.For<PlaceSearchClient>()) { PauseBetweenCalls = TimeSpan.Zero },
         new PostcodeDistrictClient(new HttpClient(_http), _logs.For<PostcodeDistrictClient>()),
-        _cache, Budget, Scopes(), _logs.For<VisitorLocationService>());
+        _cache, Budget, Scopes(), _logs.For<VisitorLocationService>(), new VisitorKey(visitor));
 
     /// <summary>Gives the service this test's database, as the app's scopes would.</summary>
     private IServiceScopeFactory Scopes() =>
@@ -95,7 +97,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
 
     [Theory]
     [InlineData("Cambridge", "Cambridge", 52.2)]          // the city inside the Cambridge district, not the Norfolk hamlet
-    [InlineData("newport", "Newport", 51.58)]             // the Welsh city's district, as for adverts
+    [InlineData("newport", "Newport, Wales", 51.58)]             // the Welsh city's district, as for adverts
     [InlineData("Richmond", "Richmond", 54.40)]           // the North Yorkshire town; Richmond upon Thames is its own district
     [InlineData("Elmbridge", "Elmbridge", 51.36)]         // a council district with no town of its name: its centre
     [InlineData("Belfast", "Belfast", 54.59)]             // a district: Northern Ireland towns aren't in the place search
@@ -155,7 +157,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
         var pembrokeshire = await Resolve("Newport, Sir Benfro - Pembrokeshire");
         var welsh = await Resolve("Casnewydd");
 
-        Assert.Equal(("Newport", 51.59), (city.Location!.Label, Math.Round(city.Location.Point.Latitude, 2)));
+        Assert.Equal(("Newport, Wales", 51.59), (city.Location!.Label, Math.Round(city.Location.Point.Latitude, 2)));   // #70
         Assert.Equal("Newport, Sir Benfro - Pembrokeshire", pembrokeshire.Location!.Label);
         Assert.Equal(52.02, Math.Round(pembrokeshire.Location.Point.Latitude, 2));
         Assert.Equal(VisitorLookupStatus.NotFound, welsh.Status);   // not recorded: the search would answer it
@@ -164,13 +166,14 @@ public sealed class VisitorLocationServiceTests : IDisposable
     [Fact]
     public async Task Every_label_given_out_resolves_back_to_the_same_place()
     {
+        _options.VisitorLookupsPerVisitorPerMinute = 600;   // 18 lookups in a row: this is about labels, not limits
         var labels = new List<string>();
         foreach (var typed in new[] { "Cambridge", "newport", "Richmond", "Elmbridge", "Belfast", "Hull", "CB2 1TN", "ec1a", "BT1", "Farnham", "St. Albans", "Chester Le Street", "Ashford", "Sutton",
-                     "Newport, Isle of Wight", "Newport, Telford and Wrekin", "Newport, Sir Benfro - Pembrokeshire", "Newport, Casnewydd - Newport" })
+                     "Newport, Isle of Wight", "Newport, Telford and Wrekin", "Newport, Sir Benfro - Pembrokeshire", "Newport, Casnewydd - Newport", "Newport, Wales" })
             labels.Add((await Resolve(typed)).Location?.Label ?? $"(not found: {typed})");
         labels.AddRange((await Resolve("Royston")).Choices);
         Assert.DoesNotContain(labels, l => l.StartsWith("(not found", StringComparison.Ordinal));
-        Assert.Equal(20, labels.Count);   // 18 typed, and the 2 Royston choices
+        Assert.Equal(21, labels.Count);   // 19 typed, and the 2 Royston choices
 
         foreach (var label in labels)
         {
@@ -184,7 +187,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
         VisitorLocationService Fresh() => new(Districts, Reference,
             new PlaceSearchClient(new HttpClient(_http), _logs.For<PlaceSearchClient>()) { PauseBetweenCalls = TimeSpan.Zero },
             new PostcodeDistrictClient(new HttpClient(_http), _logs.For<PostcodeDistrictClient>()),
-            new VisitorLookupCache(), new VisitorCallBudget(_clock, Options.Create(new RoleRadarOptions { VisitorLookupsPerMinute = 600 })),
+            new VisitorLookupCache(), new VisitorCallBudget(_clock, Options.Create(new RoleRadarOptions { VisitorLookupsPerMinute = 600, VisitorLookupsPerVisitorPerMinute = 600 })),
             Scopes(), _logs.For<VisitorLocationService>());
     }
 
@@ -259,6 +262,108 @@ public sealed class VisitorLocationServiceTests : IDisposable
             Assert.DoesNotContain(postcode.Replace(" ", ""), everything, StringComparison.OrdinalIgnoreCase);
         }
         Assert.All(answers, a => Assert.True(a.WasFullPostcode));
+    }
+
+    [Fact]
+    public async Task A_name_shared_by_several_towns_is_labelled_with_its_area_and_leads_back_to_the_same_place()
+    {
+        // #70: "Using Newport, Wales" rather than "Using Newport". Wales has two Newports, but "Newport, Wales" picks the
+        // city, the larger, as the bare name does; the Pembrokeshire town keeps its own label.
+        var bare = await Resolve("Newport");
+        var back = await Resolve("Newport, Wales");
+
+        Assert.Equal("Newport, Wales", bare.Location!.Label);
+        Assert.Equal(("Newport, Wales", bare.Location.Point), (back.Location!.Label, back.Location.Point));
+        Assert.Equal("Using Newport, Wales", bare.Message);
+    }
+
+    [Fact]
+    public async Task A_name_no_other_town_shares_keeps_its_plain_label() =>
+        Assert.Equal("Cambridge", (await Resolve("Cambridge")).Location!.Label);
+
+    [Fact]
+    public async Task A_stored_place_sharing_its_name_is_labelled_from_one_search_and_otherwise_answered_as_stored()
+    {
+        // Stored places (the adverts' own) answer first. One that shares its name gets its area from a search, kept
+        // for a week; one that doesn't is answered with no call. Without a search the stored answer still stands.
+        Db.PlaceLocations.AddRange(
+            new PlaceLocationRecord { Key = "newport", Name = "Newport", Latitude = 51.58790249835841, Longitude = -2.996742137027374, Outcome = PlaceOutcome.Town, SharesNameWith = 12, Version = "v", CheckedAt = Now },
+            new PlaceLocationRecord { Key = "testbury", Name = "Testbury", Latitude = 51.0, Longitude = -1.0, Outcome = PlaceOutcome.Town, Version = "v", CheckedAt = Now });
+        await Db.SaveChangesAsync();
+        _options.VisitorLookupsPerMinute = 1;
+
+        Assert.Equal("Testbury", (await Resolve("Testbury")).Location!.Label);
+        Assert.Empty(_http.Requests);
+        var city = await Resolve("Newport");
+        Assert.Equal(("Newport, Wales", new GeoPoint(51.58790249835841, -2.996742137027374)), (city.Location!.Label, city.Location.Point));
+        Assert.Single(_http.Requests);
+
+        var noSearch = await new VisitorLocationService(Districts, Reference,
+            new PlaceSearchClient(new HttpClient(_http), _logs.For<PlaceSearchClient>()) { PauseBetweenCalls = TimeSpan.Zero },
+            new PostcodeDistrictClient(new HttpClient(_http), _logs.For<PostcodeDistrictClient>()),
+            new VisitorLookupCache(), Budget, Scopes(), _logs.For<VisitorLocationService>()).ResolveAsync("Newport");
+        Assert.Equal("Newport", noSearch.Location!.Label);   // the shared allowance is used up: answered as stored
+    }
+
+    [Fact]
+    public async Task The_search_for_a_shared_names_area_counts_against_the_visitors_own_limit()
+    {
+        Db.PlaceLocations.Add(new PlaceLocationRecord { Key = "newport", Name = "Newport", Latitude = 51.58790249835841, Longitude = -2.996742137027374, Outcome = PlaceOutcome.Town, SharesNameWith = 12, Version = "v", CheckedAt = Now });
+        await Db.SaveChangesAsync();
+        _options.VisitorLookupsPerVisitorPerMinute = 1;
+
+        Assert.Equal("Newport, Wales", (await Service("a").ResolveAsync("Newport")).Location!.Label);   // the one call
+        Assert.Equal(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere One")).Status);
+    }
+
+    [Fact]
+    public async Task A_name_postcodes_io_doesnt_know_is_asked_about_once_in_ten_minutes()
+    {
+        // #63: "not found" from postcodes.io is remembered briefly, so repeating a made-up name costs one call.
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("Nowhereville")).Status);
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("nowhereville")).Status);
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("BT99")).Status);
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("BT99")).Status);
+        Assert.Equal(2, _http.Requests.Count);
+
+        _clock.Now += VisitorLookupCache.KeepMissingFor;
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("Nowhereville")).Status);
+        Assert.Equal(3, _http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Failures_are_never_remembered_as_not_found()
+    {
+        _http.Fail = true;
+        Assert.Equal(VisitorLookupStatus.Unavailable, (await Resolve("Nowhereville")).Status);
+        _http.Fail = false;
+        Assert.Equal(VisitorLookupStatus.NotFound, (await Resolve("Nowhereville")).Status);
+        Assert.Equal(2, _http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task One_visitor_past_their_own_limit_is_asked_to_wait_while_others_still_get_answers()
+    {
+        // #63: one client can't use up the allowance everyone shares.
+        _options.VisitorLookupsPerVisitorPerMinute = 2;
+        Assert.NotEqual(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere One")).Status);
+        Assert.NotEqual(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere Two")).Status);
+        Assert.Equal(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere Three")).Status);
+        Assert.True((await Service("a").ResolveAsync("Hull")).Found);          // local answers stay unlimited
+        Assert.True((await Service("b").ResolveAsync(Searched)).Found);        // someone else is unaffected
+
+        _clock.Now += TimeSpan.FromMinutes(1);
+        Assert.NotEqual(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere Three")).Status);
+    }
+
+    [Fact]
+    public async Task A_visitor_refused_by_their_own_limit_doesnt_use_the_shared_allowance()
+    {
+        _options.VisitorLookupsPerMinute = 2;
+        _options.VisitorLookupsPerVisitorPerMinute = 1;
+        await Service("a").ResolveAsync("Nowhere One");
+        Assert.Equal(VisitorLookupStatus.Busy, (await Service("a").ResolveAsync("Nowhere Two")).Status);
+        Assert.True((await Service("b").ResolveAsync(Searched)).Found);
     }
 
     public void Dispose()
