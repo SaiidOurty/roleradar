@@ -15,6 +15,8 @@ public static class RoleSort
     public const string Posters = "posters";
     /// <summary>Chosen while a place is set, and never remembered: it means nothing without one.</summary>
     public const string Nearest = "nearest";
+    /// <summary>Offered once the visitor has a match profile (F6), and never remembered: it means nothing without one.</summary>
+    public const string Match = "match";
 
     public const string Default = Score;
 
