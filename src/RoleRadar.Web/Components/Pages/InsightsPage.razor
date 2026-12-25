@@ -134,6 +134,8 @@ else
         </section>
     }
 
+    <PayTrendCard Trend="_payTrend" Unavailable="_payWeeksUnavailable" />
+
     <section class="card">
         <h2>Pay by seniority</h2>
         <p class="muted small">@PayNote @UiFormat.Percent(_withoutLevel) of salaried roles don't name a level in their title, so they aren't in this table.</p>
@@ -180,6 +182,7 @@ else
     private PayStatedSummary? _payStated;
     private IReadOnlyList<PayStatedWeek> _payWeeks = [];
     private bool _payWeeksUnavailable;
+    private PayTrend _payTrend = PayTrends.ByWeek([]);
     private IReadOnlyList<PayStatedRow> _payBySkill = [];
     private IReadOnlyList<AdvertiserReport> _mostOpen = [], _leastOpen = [];
 
@@ -201,5 +204,6 @@ else
         var history = await History.TryGetAsync(7 * 13, _category);
         _payWeeks = Insights.PayStatedByWeek(history.Value);
         _payWeeksUnavailable = !history.Available;
+        _payTrend = PayTrends.ByWeek(history.Value);
     }
 }

@@ -20,7 +20,8 @@ public sealed record AppliedListRead(IReadOnlyList<AppliedRole> Applications, st
 public static class AppliedListFile
 {
     public const string Format = "roleradar.applied";
-    public const int Version = 1;
+    /// <summary>2 added statuses, history and notes (F4); version 1 files read as Applied.</summary>
+    public const int Version = 2;
 
     /// <summary>Largest file accepted, in bytes: thousands of applications fit well inside it.</summary>
     public const int MaxBytes = 1_000_000;
@@ -62,7 +63,10 @@ public static class AppliedListFile
                 (a.Adverts ?? []).Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => Cut(k, MaxKeyLength)).Distinct(StringComparer.Ordinal).Take(MaxAdverts).ToList(),
                 string.IsNullOrWhiteSpace(a.Via) ? null : Cut(a.Via.Trim(), MaxViaLength),
                 a.AppliedAt,
-                a.FollowUpOn))
+                a.FollowUpOn,
+                a.Status,
+                a.History is { Count: > 0 } h ? h.Where(s => s is not null).OrderBy(s => s.At).TakeLast(Applications.MaxHistory).ToList() : null,
+                Applications.CleanNote(a.Notes)))
             .ToList();
         var searches = (body.Searches ?? [])
             .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Id) && SavedSearches.CleanName(s.Name) is not null && !string.IsNullOrWhiteSpace(s.Query))

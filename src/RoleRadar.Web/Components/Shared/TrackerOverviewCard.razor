@@ -1,0 +1,27 @@
+@* F4.2 (#206): the tracker at a glance, from Core's overview: how many roles at each stage, and the follow-ups due. *@
+<section class="card tracker-overview" aria-labelledby="tracker-overview-title">
+    <h2 id="tracker-overview-title">At a glance</h2>
+    <ul class="tracker-stages">
+        @foreach (var (stage, count) in Overview.ByStatus)
+        {
+            <li class="tracker-stage tracker-stage--@stage.ToString().ToLowerInvariant() @(count == 0 ? "tracker-stage--none" : "")">
+                <strong>@count</strong> <span>@stage</span>
+            </li>
+        }
+    </ul>
+    <p class="muted small">
+        @UiFormat.Count(Overview.Active, "open application") (offers and rejections close one).
+        @if (Overview.FollowUpsDue.Count > 0)
+        {
+            <strong class="warn-text">@UiFormat.Count(Overview.FollowUpsDue.Count, "follow-up") due: @string.Join(", ", Overview.FollowUpsDue.Select(a => a.Title)).</strong>
+        }
+        else
+        {
+            <span>No follow-ups due.</span>
+        }
+    </p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TrackerOverview Overview { get; set; } = null!;
+}

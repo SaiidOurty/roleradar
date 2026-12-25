@@ -1,0 +1,147 @@
+@page "/compare"
+@* F3.2 (#202): roles side by side. The comparison is the URL (/compare?roles=a,b,c): nothing is stored on the server.
+   Static, like the role page; the rows and marks come from Core (RoleComparison), this only renders them. *@
+@inject MarketSnapshotService Snapshots
+@inject RoleRadar.Infrastructure.Places.VisitorLocationService Places
+@inject TimeProvider Clock
+
+<PageMeta Title="Compare roles · Role Radar" Index="false" />
+
+<PageHero Title="Compare roles" Pose="PingPose.Think" Tint="lilac"
+          Lead="@($"Up to {RoleComparison.MaxRoles} roles side by side. Add roles with the Compare button on a role's page; this page's address is the comparison, so you can share or bookmark it.")" />
+
+<div class="wrap section--tight" data-compare-page="@string.Join(RoleComparison.Separator, _comparison?.Columns.Where(c => !c.Missing).Select(c => c.Role!.Cluster.Key) ?? [])">
+    @if (_comparison is not { Present: > 0 } comparison)
+    {
+        <div class="card empty">
+            <Ping Pose="PingPose.Think" Size="120" />
+            <h2>Nothing to compare yet</h2>
+            <p class="muted">Open a role and press <strong>Compare</strong>, then do the same for one to three more.</p>
+            <a class="btn" href="/">Browse roles</a>
+        </div>
+    }
+    else
+    {
+        @if (comparison.Present < 2)
+        {
+            <p class="note" role="status"><Icon Name="about" /><span>Add another role to see the differences: open one and press <strong>Compare</strong>.</span></p>
+        }
+        <section class="card compare-card" aria-label="The roles side by side">
+        <div class="table-wrap compare-wrap">
+            <table class="report compare">
+                <thead>
+                    <tr>
+                        <th scope="col"><span class="visually-hidden">What</span></th>
+                        @foreach (var col in comparison.Columns)
+                        {
+                            <th scope="col">
+                                @if (col.Role is { } r)
+                                {
+                                    <a href="/roles/@Uri.EscapeDataString(r.Cluster.Key)">@r.Cluster.Title</a>
+                                }
+                                else
+                                {
+                                    <span class="muted">No longer listed</span>
+                                }
+                                <a class="compare-remove" href="@Without(col.Key)">Remove<span class="visually-hidden"> @(col.Role?.Cluster.Title ?? "this role")</span></a>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in comparison.Rows)
+                    {
+                        <tr>
+                            <th scope="row">@Label(row)</th>
+                            @foreach (var col in comparison.Columns)
+                            {
+                                <td>
+                                    @if (col.Role is { } r)
+                                    {
+                                        @Cell(row, r, comparison)
+                                    }
+                                    else if (row == CompareRow.Salary)
+                                    {
+                                        <span class="muted">This role has left the radar, or the link is mistyped.</span>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">
+            <span class="compare-mark">Highest</span> marks the best pay of its kind (salaries against salaries, day rates against day rates,
+            estimates only against estimates) and the highest signal score. Skills in bold are ones every role here asks for.
+        </p>
+        </section>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "roles")] public string? RolesQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "near")] public string? Near { get; set; }
+
+    private RoleComparison? _comparison;
+    private MarketSnapshot? _snapshot;
+    private DateTimeOffset _now;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _now = Clock.GetUtcNow();
+        var snapshot = _snapshot = await Snapshots.GetAsync();
+        var keys = RoleComparison.Keys(RolesQuery);
+        Dictionary<string, RoleDistance>? distances = null;
+        if (!string.IsNullOrWhiteSpace(Near) && (await Places.ResolveAsync(Near)).Location is { } near)
+        {
+            var query = new RoleQuery(Near: near);
+            distances = keys.Select(snapshot.Find).OfType<RoleView>()
+                .Select(r => (r.Cluster.Key, Distance: query.DistanceTo(r, snapshot.PointOf)))
+                .Where(x => x.Distance is not null).ToDictionary(x => x.Key, x => x.Distance!);
+        }
+        _comparison = RoleComparison.Of(keys, snapshot.Find, distances);
+    }
+
+    private string Without(string key)
+    {
+        var rest = _comparison!.Columns.Where(c => c.Key != key).Select(c => c.Key).ToList();
+        return rest.Count == 0 ? "/compare" : $"/compare?roles={Uri.EscapeDataString(string.Join(RoleComparison.Separator, rest))}";
+    }
+
+    private static string Label(CompareRow row) => row switch
+    {
+        CompareRow.Salary => "Pay",
+        CompareRow.Places => "Where",
+        CompareRow.Distance => "Distance",
+        CompareRow.WorkPattern => "Working pattern",
+        CompareRow.Contract => "Contract",
+        CompareRow.Seniority => "Seniority",
+        CompareRow.Stack => "Skills",
+        CompareRow.Advertisers => "Advertised by",
+        CompareRow.Score => "Signal score",
+        CompareRow.Agencies => "Agencies",
+        CompareRow.FirstAdvertised => "First advertised",
+        CompareRow.LastSeen => "Status",
+        _ => "Adverts",
+    };
+
+    private RenderFragment Cell(CompareRow row, RoleView r, RoleComparison comparison) => row switch
+    {
+        CompareRow.Salary => @<span>@UiFormat.SalaryWithBasis(r)@Mark(comparison.HighestPay.Contains(r.Cluster.Key))</span>,
+        CompareRow.Places => @<span>@UiFormat.Places(r)</span>,
+        CompareRow.Distance => @<span>@(comparison.Distances.GetValueOrDefault(r.Cluster.Key) is { } d ? $"{d.Text} · {d.Place}" : "Not measured")</span>,
+        CompareRow.WorkPattern => @<span>@(r.Cluster.Arrangement.ModeText is { Length: > 0 } mode ? mode : "Not stated")</span>,
+        CompareRow.Contract => @<span>@(r.Cluster.Arrangement.ContractText is { Length: > 0 } terms ? terms : "Not stated")</span>,
+        CompareRow.Seniority => @<span>@(r.Cluster.Seniority == Seniority.Unknown ? "Not stated" : r.Cluster.Seniority.ToString())</span>,
+        CompareRow.Stack => @<span>@if ((r.Stack ?? []).Count == 0) { <span class="muted">None found</span> } else { @foreach (var (skill, i) in (r.Stack ?? []).Select((s, i) => (s, i))) { @(i > 0 ? ", " : "")@if (comparison.SharedSkills.Contains(skill)) { <strong>@skill</strong> } else { @skill } } }</span>,
+        CompareRow.Advertisers => @<span>@string.Join(", ", r.Cluster.Posters.Take(4))@(r.Cluster.Posters.Count > 4 ? $" and {r.Cluster.Posters.Count - 4} more" : "")</span>,
+        CompareRow.Score => @<span>@r.Signal.Score · @r.Signal.Verdict.Label()@Mark(comparison.HighestScore.Contains(r.Cluster.Key))</span>,
+        CompareRow.Agencies => @<span>@r.Cluster.AgencyPosterCount</span>,
+        CompareRow.FirstAdvertised => @<span>@UiFormat.Ago(r.Cluster.FirstAdvertisedAt, _now)</span>,
+        CompareRow.LastSeen => @<span>@_snapshot!.AdvertisedText(r.Cluster, when => UiFormat.Ago(when, _now))</span>,
+        _ => @<span>@UiFormat.Count(r.Cluster.Listings.Count, "advert")@if (r.Cluster.Listings.Any(l => !string.IsNullOrEmpty(l.Url))) { <text>:</text><br /> }@foreach (var l in r.Cluster.Listings.Where(l => !string.IsNullOrEmpty(l.Url)).Take(3)) { <a class="ext-link" href="@l.Url" target="_blank" rel="noopener nofollow">@l.Company<span class="visually-hidden"> on @l.Source (opens in a new tab)</span></a><br /> }@(r.Cluster.Listings.Count(l => !string.IsNullOrEmpty(l.Url)) > 3 ? "the rest on its page" : "")</span>,
+    };
+
+    private static RenderFragment Mark(bool on) => on ? @<span class="compare-mark">Highest</span> : @<text></text>;
+}
