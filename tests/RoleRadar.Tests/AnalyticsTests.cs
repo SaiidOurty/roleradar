@@ -1,50 +1,92 @@
 using RoleRadar.Web;
+using static RoleRadar.Tests.TestData;
 
 namespace RoleRadar.Tests;
 
-/// <summary>#144: cookieless Umami analytics, loaded only when a website id is configured, and allowed by the CSP.</summary>
+/// <summary>
+/// #186: Google Analytics 4 replaces Umami. The site loads only its own small script; Google's tag loads after the visitor
+/// accepts, so the policy allows Google's origins but nothing from Google is in the page itself.
+/// </summary>
 public class AnalyticsTests
 {
-    private const string Id = "f40156b7-3aa7-4edb-bf89-10f45bd7e5d3";
+    private const string Id = "G-Z65D8Y4JLX";
 
     [Fact]
-    public void A_configured_id_gives_a_deferred_script_limited_to_the_site_and_honouring_do_not_track_without_query_strings()
+    public void A_configured_measurement_id_and_domain_switch_analytics_on()
     {
-        var analytics = new SiteAnalytics(new AnalyticsOptions { UmamiWebsiteId = Id, Domain = "roleradar.uk" });
+        var analytics = new SiteAnalytics(new AnalyticsOptions { GoogleMeasurementId = Id, Domain = "roleradar.uk" });
 
         Assert.True(analytics.Enabled);
-        Assert.Equal(
-            $"<script defer src=\"https://cloud.umami.is/script.js\" data-website-id=\"{Id}\" data-domains=\"roleradar.uk\" data-do-not-track=\"true\" data-exclude-search=\"true\"></script>",
-            analytics.ScriptTag);
+        Assert.Equal(Id, analytics.MeasurementId);
+        Assert.Equal("roleradar.uk", analytics.Domain);
     }
 
     [Fact]
-    public void The_policy_lets_the_script_load_from_umami_and_send_only_to_its_gateway()
+    public void The_policy_lets_google_tag_load_and_send_and_changes_nothing_else()
     {
-        var policy = new SiteAnalytics(new AnalyticsOptions { UmamiWebsiteId = Id, Domain = "roleradar.uk" }).ContentSecurityPolicy;
+        var policy = new SiteAnalytics(new AnalyticsOptions { GoogleMeasurementId = Id, Domain = "roleradar.uk" }).ContentSecurityPolicy;
 
-        Assert.Contains("script-src 'self' https://cloud.umami.is;", policy);
-        Assert.Contains("connect-src 'self' https://gateway.umami.is;", policy);
-        Assert.Contains("frame-ancestors 'none'", policy);      // the rest of the policy is unchanged
+        Assert.Contains("script-src 'self' https://www.googletagmanager.com;", policy);
+        Assert.Contains("connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com;", policy);
+        Assert.Contains("img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com;", policy);
+        Assert.Contains("frame-ancestors 'none'", policy);
+        Assert.DoesNotContain("umami", policy);
     }
 
     [Theory]
     [InlineData(null, "roleradar.uk")]
     [InlineData("", "roleradar.uk")]
-    [InlineData("not-a-guid\"><script>", "roleradar.uk")]   // a bad setting can't inject markup
+    [InlineData("UA-12345-1", "roleradar.uk")]              // the old Universal Analytics ids no longer collect anything
+    [InlineData("G-Z65D\"><script>", "roleradar.uk")]       // a bad setting can't inject markup
     [InlineData(Id, "")]                                    // without a domain, local runs would be counted
     [InlineData(Id, "roleradar.uk\" onload=\"x")]
     public void Without_a_valid_id_and_domain_nothing_loads_and_the_policy_stays_self_only(string? id, string domain)
     {
-        var analytics = new SiteAnalytics(new AnalyticsOptions { UmamiWebsiteId = id, Domain = domain });
+        var analytics = new SiteAnalytics(new AnalyticsOptions { GoogleMeasurementId = id, Domain = domain });
 
         Assert.False(analytics.Enabled);
-        Assert.Equal("", analytics.ScriptTag);
+        Assert.Null(analytics.MeasurementId);
         Assert.Equal(SecurityHeaders.ContentSecurityPolicy, analytics.ContentSecurityPolicy);
+    }
+
+    private static string Script() => File.ReadAllText(Path.Combine(RepoRoot(), "src", "RoleRadar.Web", "wwwroot", "js", "analytics.js"));
+
+    [Fact]
+    public void The_script_sends_page_addresses_without_their_query_string()
+    {
+        var script = Script();
+
+        Assert.Contains("x.origin + x.pathname", script);
+        Assert.DoesNotContain("location.search", script);
+        Assert.DoesNotContain("location.href", script.Replace("clean(location.href)", ""));   // only ever passed through clean()
+        // Google's tag counts the first page itself, so the clean address is set before its config
+        var set = script.IndexOf("gtag(\"set\", { page_location: lastPage", StringComparison.Ordinal);
+        Assert.InRange(set, 0, script.IndexOf("gtag(\"config\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_script_turns_off_google_signals_and_ad_personalisation()
+    {
+        var script = Script();
+
+        Assert.Contains("allow_google_signals: false", script);
+        Assert.Contains("allow_ad_personalization_signals: false", script);
+        Assert.Contains("ad_storage: \"denied\"", script);
+    }
+
+    [Fact]
+    public void Google_tag_is_added_in_one_place_only_after_the_visitor_accepts()
+    {
+        var script = Script();
+        var load = script.IndexOf("https://www.googletagmanager.com/gtag/js", StringComparison.Ordinal);
+
+        Assert.Equal(load, script.LastIndexOf("https://www.googletagmanager.com/gtag/js", StringComparison.Ordinal));
+        Assert.InRange(load, script.IndexOf("function start()", StringComparison.Ordinal), script.IndexOf("function stop()", StringComparison.Ordinal));
+        Assert.Contains("if (current() === \"granted\") start();", script);
     }
 }
 
-/// <summary>#144, served: the head carries the script, the header allows it, and switching it off removes both.</summary>
+/// <summary>#186, served: the banner and the site's own script are in the page, the header allows Google, and off means off.</summary>
 public sealed class ServedAnalyticsTests : IAsyncLifetime
 {
     private readonly string _fileOn = Path.Combine(Path.GetTempPath(), $"roleradar-analytics-on-{Guid.NewGuid():N}.db");
@@ -58,45 +100,74 @@ public sealed class ServedAnalyticsTests : IAsyncLifetime
         _off = await RealApp.StartAsync(new Dictionary<string, string>
         {
             ["ConnectionStrings:RoleRadar"] = $"Data Source={_fileOff}",
-            ["Analytics:UmamiWebsiteId"] = "",
+            ["Analytics:GoogleMeasurementId"] = "",
         });
     }
 
     [Theory]
     [InlineData("/")]
     [InlineData("/privacy")]
-    public async Task Production_settings_load_umami_on_every_page_and_the_header_allows_it(string path)
+    public async Task Production_settings_load_the_consent_script_and_banner_and_the_header_allows_google(string path)
     {
         using var response = await _on.Http.GetAsync(path);
         var page = await response.Content.ReadAsStringAsync();
 
-        Assert.Contains("src=\"https://cloud.umami.is/script.js\"", page);
-        Assert.Contains("data-domains=\"roleradar.uk\"", page);
+        Assert.Contains("data-measurement-id=\"G-Z65D8Y4JLX\"", page);
+        Assert.Contains("data-domain=\"roleradar.uk\"", page);
+        Assert.Matches("<script defer src=\"[^\"]*js/analytics[^\"]*\\.js\"", page);
+        Assert.Contains("id=\"consent\"", page);
+        Assert.DoesNotContain("googletagmanager.com/gtag", page);       // Google's tag is never in the page itself
+        Assert.DoesNotContain("umami", page, StringComparison.OrdinalIgnoreCase);
         var csp = string.Join(" ", response.Headers.GetValues("Content-Security-Policy"));
-        Assert.Contains("https://cloud.umami.is", csp);
-        Assert.Contains("https://gateway.umami.is", csp);
+        Assert.Contains("https://www.googletagmanager.com", csp);
+        Assert.Contains("https://*.google-analytics.com", csp);
     }
 
     [Fact]
-    public async Task With_no_id_the_page_and_header_carry_nothing_from_umami()
+    public async Task The_banner_starts_hidden_survives_page_changes_and_offers_reject_as_plainly_as_accept()
+    {
+        var page = await _on.Http.GetStringAsync("/");
+        var banner = page[page.IndexOf("id=\"consent\"", StringComparison.Ordinal)..];
+        banner = banner[..banner.IndexOf("</section>", StringComparison.Ordinal)];
+
+        Assert.Contains("data-permanent", banner);
+        Assert.Contains("hidden", banner);
+        Assert.Contains("<button type=\"button\" class=\"btn btn--small btn--ghost\" data-consent=\"denied\">Reject</button>", banner);
+        Assert.Contains("<button type=\"button\" class=\"btn btn--small btn--ghost\" data-consent=\"granted\">Accept</button>", banner);
+        Assert.Contains("href=\"/cookies\"", banner);
+    }
+
+    [Fact]
+    public async Task With_no_id_the_page_and_header_carry_nothing_from_google_and_no_banner()
     {
         using var response = await _off.Http.GetAsync("/");
+        var page = await response.Content.ReadAsStringAsync();
 
-        Assert.DoesNotContain("umami", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain("js/analytics", page);
+        Assert.DoesNotContain("data-measurement-id", page);
+        Assert.DoesNotContain("id=\"consent\"", page);
         Assert.Equal(SecurityHeaders.ContentSecurityPolicy, string.Join(" ", response.Headers.GetValues("Content-Security-Policy")));
     }
 
     [Fact]
-    public async Task The_privacy_and_cookie_pages_name_umami_and_no_longer_say_there_is_no_analytics()
+    public async Task The_privacy_and_cookie_pages_describe_google_analytics_and_consent_and_no_longer_umami()
     {
-        foreach (var path in new[] { "/privacy", "/cookies", "/about" })
+        foreach (var path in new[] { "/privacy", "/cookies", "/about", "/" })
         {
             var page = await _on.Http.GetStringAsync(path);
+            Assert.DoesNotContain("umami", page, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("no analytics", page, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("loads nothing from other companies", page);
+            Assert.DoesNotContain("without cookies", page, StringComparison.OrdinalIgnoreCase);
         }
-        Assert.Contains("Umami", await _on.Http.GetStringAsync("/privacy"));
-        Assert.Contains("Umami", await _on.Http.GetStringAsync("/cookies"));
+        var privacy = await _on.Http.GetStringAsync("/privacy");
+        Assert.Contains("Google Analytics", privacy);
+        Assert.Contains("only if you accept", privacy);
+        var cookies = await _on.Http.GetStringAsync("/cookies");
+        Assert.Contains("<code>_ga</code>", cookies);
+        Assert.Contains("<code>_ga_Z65D8Y4JLX</code>", cookies);
+        Assert.Contains("data-consent=\"granted\"", cookies);
+        Assert.Contains("data-consent=\"denied\"", cookies);
+        Assert.Contains("data-consent-status", cookies);
     }
 
     public async Task DisposeAsync()
