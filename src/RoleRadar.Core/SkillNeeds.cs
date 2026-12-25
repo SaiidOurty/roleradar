@@ -115,6 +115,15 @@ public static partial class SkillNeeds
         return new RoleSkills(essential, nice);
     }
 
+    /// <summary>
+    /// The skills these roles' adverts call essential, most-asked first (then by name), at most <paramref name="max"/>:
+    /// what the role list offers in its "skills I have" filter.
+    /// </summary>
+    public static IReadOnlyList<string> MostAskedEssential(IEnumerable<RoleView> roles, int max) =>
+        roles.SelectMany(r => For(r.Cluster).Essential).GroupBy(s => s)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Take(max).Select(g => g.Key).ToList();
+
     private static List<string> Ranked(IEnumerable<SkillAsk> asks) =>
         asks.GroupBy(a => a.Skill).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => g.Key).ToList();

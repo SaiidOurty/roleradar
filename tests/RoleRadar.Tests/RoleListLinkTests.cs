@@ -18,13 +18,15 @@ public sealed class RoleListLinkTests : IAsyncLifetime
     public void The_page_filters_and_the_search_they_make_go_both_ways()
     {
         var search = new RoleQuery(Q: "react", Category: "javascript", VisaSponsor: true, Mode: WorkMode.Hybrid,
-            Contract: true, Ir35: Ir35.Outside, Verdict: Verdict.MixedSignals, Radius: 50, IncludeRemote: false, IncludeUnlocated: true);
+            Contract: true, Ir35: Ir35.Outside, Verdict: Verdict.MixedSignals, Radius: 50, IncludeRemote: false, IncludeUnlocated: true,
+            Skills: SkillSet.Of("C#", "SQL"));
 
         var (filters, ignored) = RoleListFilters.FromLink(new RoleQueryLink.Reading(search, "Leeds", []));
 
         Assert.Empty(ignored);
         Assert.Equal(("react", "MixedSignals", "Hybrid", "outside", true), (filters.Query, filters.Verdict, filters.Mode, filters.Terms, filters.SponsorsOnly));
         Assert.Equal((50, false, true), (filters.Radius, filters.IncludeRemote, filters.IncludeUnlocated));
+        Assert.Equal(["C#", "SQL"], filters.Skills.Order(StringComparer.Ordinal));
         Assert.Equal(search, filters.ToQuery("javascript", near: null));
     }
 

@@ -192,6 +192,7 @@ public static class UiFormat
         });
         if (q.Verdict is { } verdict) parts.Add(verdict.Label());
         if (q.VisaSponsor) parts.Add("Visa sponsors");
+        if (q.Skills is { Count: > 0 } skills) parts.Add($"Skills: {string.Join(", ", skills.Names)}");
         if (read.Near is { } near)
         {
             parts.Add($"Within {q.RadiusMiles} miles of {near}");
