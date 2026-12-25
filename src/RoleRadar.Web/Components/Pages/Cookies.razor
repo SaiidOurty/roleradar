@@ -1,9 +1,10 @@
 @page "/cookies"
+@inject SiteAnalytics Analytics
 
 <PageMeta Page="SitePages.Cookies" />
 
 <PageHero Title="Cookie policy" Pose="PingPose.Read" Tint="butter"
-          Lead="Role Radar sets two small cookies. It has no advertising, and its visit counter uses no cookies." />
+          Lead="Role Radar sets two small cookies of its own. Google Analytics adds two more, only if you accept them. There's no advertising." />
 
 <div class="wrap section--tight">
 <article class="card card--big prose">
@@ -16,25 +17,41 @@
         <tbody>
             <tr><td><code>roleradar.sort</code></td><td>Remembers the order you chose for the list of roles, so the page opens sorted your way. Set only when you change the sort.</td><td>1 year</td></tr>
             <tr><td><code>.AspNetCore.Antiforgery.…</code></td><td>A security cookie from the web framework that protects forms against cross-site request forgery. It holds no information about you.</td><td>Until you close the browser</td></tr>
+            @if (Analytics.Enabled)
+            {
+                <tr><td><code>_ga</code></td><td>Google Analytics, only if you accept: a random number that tells one visitor's visits apart from another's.</td><td>2 years</td></tr>
+                <tr><td><code>_ga_@(Analytics.MeasurementId![2..])</code></td><td>Google Analytics, only if you accept: keeps count of the current visit.</td><td>2 years</td></tr>
+            }
         </tbody>
     </table>
     </div>
     <p>Role Radar's own editors also get a sign-in cookie, <code>studio_session</code>, when they sign in to write articles at /studio. Visitors never get it.</p>
 
+    @if (Analytics.Enabled)
+    {
+        <h2>Your Google Analytics choice</h2>
+        <p>
+            Google Analytics helps Role Radar see which pages and features people use. Nothing from Google loads until you
+            accept, and you can change your mind here at any time. Turning it off also deletes its two cookies.
+        </p>
+        <p class="consent-status" data-consent-status>Google Analytics is off until you choose.</p>
+        <div class="actions">
+            <button type="button" class="btn btn--small btn--ghost" data-consent="denied">Turn off</button>
+            <button type="button" class="btn btn--small btn--ghost" data-consent="granted">Turn on</button>
+        </div>
+    }
+
     <h2>Not cookies, but stored in your browser</h2>
     <p>
         Your applications and saved searches are kept in your browser's localStorage, not in cookies, and aren't sent to
-        anyone to store. The <a href="/privacy">privacy policy</a> explains how they're used.
-    </p>
-
-    <h2>No third-party cookies</h2>
-    <p>
-        The only script Role Radar loads from another company is <a href="https://umami.is">Umami</a>'s visit counter, which counts visits and a few button clicks. It sets
-        no cookies and stores nothing in your browser, so it doesn't appear in the table above. The
-        <a href="/privacy">privacy policy</a> says what it receives.
+        anyone to store. Your Google Analytics choice is kept there too, as <code>roleradar.analytics</code>, so the banner
+        doesn't ask again. The <a href="/privacy">privacy policy</a> explains how they're used.
     </p>
 
     <h2>Removing them</h2>
-    <p>You can delete these cookies, and this site's stored data, in your browser's settings. The site keeps working; it just forgets your sort order.</p>
+    <p>
+        You can delete these cookies, and this site's stored data, in your browser's settings. The site keeps working; it just
+        forgets your sort order and asks about Google Analytics again.
+    </p>
 </article>
 </div>
