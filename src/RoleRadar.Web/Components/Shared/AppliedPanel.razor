@@ -83,7 +83,8 @@
             <h2 id="applied-title">Applied for this role?</h2>
             <p class="muted small">
                 Mark it, and Role Radar warns you when another agency advertises the same job as new. Not yet? Save it as
-                Interested to keep track. Saved only in this browser: nothing is sent to Role Radar.
+                Interested to keep track. Saved only in this browser: nothing is sent to Role Radar. Using another device?
+                <a href="/applied#move">Export your list</a> and import it there.
             </p>
             @ApplyForm(offerInterested: true)
         }
@@ -94,7 +95,7 @@
         }
         else if (_loaded && Applied.Persisted == false)
         {
-            <p class="muted small">Your browser may clear this list if it runs short of space. <a href="/applied">Download a copy</a> to keep it safe.</p>
+            <p class="muted small">Your browser may clear this list if it runs short of space. <a href="/applied#move">Export a copy</a> to keep it safe.</p>
         }
     </section>
 }
