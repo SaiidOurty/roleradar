@@ -6,7 +6,8 @@ namespace RoleRadar.Core;
 /// <param name="Type">"City", "Town", "Village", "Suburban Area", "Hamlet" or "Other Settlement".</param>
 /// <param name="District">The council district it lies in, as the search spells it ("Waverley", "Gwynedd - Gwynedd").</param>
 /// <param name="County">The county or unitary authority it lies in.</param>
-public sealed record PlaceCandidate(string Name, string? OtherName, string Type, string? District, string? County, GeoPoint Point);
+/// <param name="Country">England, Wales, Scotland or Northern Ireland, when the search gives it: labels name it for places outside England (#70).</param>
+public sealed record PlaceCandidate(string Name, string? OtherName, string Type, string? District, string? County, GeoPoint Point, string? Country = null);
 
 /// <summary>A UK council district (local authority) from the ONS list: code, name, centre and area in km².</summary>
 public sealed record UkDistrict(string Code, string Name, GeoPoint Centre, double AreaKm2);
