@@ -86,9 +86,19 @@ public sealed record MarketSnapshot(
 
     /// <summary>
     /// The role with this key or, when the key is older than the role's current one, the role holding the advert it
-    /// names (<see cref="RoleCluster.Holds"/>); null when that advert is no longer tracked.
+    /// names (<see cref="RoleCluster.Holds"/>); when that advert has been left out of the analysis, the role holding its
+    /// former clustermates (<see cref="FormerRoles"/>); otherwise null.
     /// </summary>
-    public RoleView? Find(string key) => Roles.FirstOrDefault(r => r.Cluster.Key == key) ?? Roles.FirstOrDefault(r => r.Cluster.Holds(key));
+    public RoleView? Find(string key) =>
+        Held(key) ?? (FormerRoles.TryGetValue(key, out var former) ? Roles.FirstOrDefault(r => r.Cluster.Key == former) : null);
+
+    private RoleView? Held(string key) => Roles.FirstOrDefault(r => r.Cluster.Key == key) ?? Roles.FirstOrDefault(r => r.Cluster.Holds(key));
+
+    /// <summary>The key names an advert left out of the analysis, and <see cref="Find"/> answered with its former clustermates' role.</summary>
+    public bool FoundThroughExcludedAdvert(string key) => Held(key) is null && Find(key) is not null;
+
+    /// <summary>Left-out advert keys and the roles they now point to (<see cref="Core.FormerRoles.Map"/>). Empty by default.</summary>
+    public IReadOnlyDictionary<string, string> FormerRoles { get; init; } = new Dictionary<string, string>();
 
     private IReadOnlyList<IReadOnlySet<string>[]>? _advertShingles;
 

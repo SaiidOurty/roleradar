@@ -10,12 +10,14 @@ using RoleRadar.Web;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Web.Health;
 using RoleRadar.Web.Map;
+using RoleRadar.Web.Places;
 using Polaris.Cms.Blazor;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddRoleRadar(builder.Configuration);
+builder.Services.AddVisitorKeys();   // whose share of the place-lookup calls a lookup takes (#63)
 builder.Services.AddRoleRadarHealthChecks(startedAt: TimeProvider.System.GetUtcNow());
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.SavedSearchStore>();
