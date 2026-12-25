@@ -77,6 +77,8 @@ var app = builder.Build();
 await app.Services.InitialiseRoleRadarAsync();
 
 app.UseForwardedHeaders();
+// Behind Cloudflare's proxy, the visitor's own address, so per-IP limits stay per visitor (#121). A no-op with the proxy off.
+app.Use((http, next) => { CloudflareClientIp.Apply(http); return next(http); });
 // Old addresses of the site go to the public one, before anything else runs (#122).
 var siteOptions = app.Services.GetRequiredService<IOptions<RoleRadarOptions>>().Value;
 var legacyHosts = new LegacyHostRedirect(
