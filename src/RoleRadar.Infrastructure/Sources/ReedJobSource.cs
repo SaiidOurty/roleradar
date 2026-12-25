@@ -105,7 +105,8 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
             FullText: text,
             // Reed's public API answered 0 for every advert read in production, old and new, so 0 means "not shared"
             // rather than "nobody has applied": only a positive count is kept.
-            Applications: j.Int("applicationCount") is > 0 and var applications ? applications : null);
+            Applications: j.Int("applicationCount") is > 0 and var applications ? applications : null,
+            Lines: SourceText.Lines(j.Str("jobDescription")));
     }
 
     private static string? Label(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
