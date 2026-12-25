@@ -19,8 +19,21 @@ public class ApiContractTests
     [Fact]
     public void Roles_keep_their_fields() => Assert.Equal(
         "id,title,category,stack,categoryReason,location,locations,seniority,adverts,posters,agencies,reposts,salary,firstSeen,lastSeen," +
-        "score,verdict,flags,visaSponsor,sponsorshipWording,visaPay,applications,workMode,officeDays,contract,ir35,manyPlaces,distance",
+        "score,verdict,flags,visaSponsor,sponsorshipWording,visaPay,applications,workMode,officeDays,contract,ir35,manyPlaces,distance,skills,trainingScheme",
         Fields(RoleSummary.From(Role(Listing()))));
+
+    [Fact]
+    public void A_role_lists_its_essential_and_nice_to_have_skills()
+    {
+        // #162: added at the end, so existing clients reading the earlier fields are unaffected.
+        var listing = Listing();
+        listing.SkillNeeds = "+C#;+SQL;~Azure";
+        var json = JsonDocument.Parse(JsonSerializer.Serialize(RoleSummary.From(Role(listing)), Web)).RootElement.GetProperty("skills");
+
+        Assert.Equal("essential,niceToHave", string.Join(",", json.EnumerateObject().Select(p => p.Name)));
+        Assert.Equal(["C#", "SQL"], json.GetProperty("essential").EnumerateArray().Select(e => e.GetString()!));
+        Assert.Equal(["Azure"], json.GetProperty("niceToHave").EnumerateArray().Select(e => e.GetString()!));
+    }
 
     [Fact]
     public void History_keeps_its_fields() => Assert.Equal(

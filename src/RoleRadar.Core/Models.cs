@@ -49,6 +49,12 @@ public sealed class JobListing
     /// <summary>When the board's details call was read for this advert; null until it has been.</summary>
     public DateTimeOffset? DetailsReadAt { get; set; }
 
+    /// <summary>
+    /// When the board's details call first had no job for this advert (#165): it's closed, even if the board's search
+    /// still returns it. Null while open; cleared if the details call finds the job again. See <see cref="AdvertClosure"/>.
+    /// </summary>
+    public DateTimeOffset? ClosedAt { get; set; }
+
     /// <summary>The board's pay period ("per annum", "per day"), from the details call.</summary>
     public string? SalaryType { get; set; }
 
@@ -66,6 +72,12 @@ public sealed class JobListing
 
     /// <summary>Signal codes read from the full advert text (see <see cref="AdvertText"/>); the text itself is not kept.</summary>
     public string? TextSignals { get; set; }
+
+    /// <summary>
+    /// Skills the full advert calls essential or nice to have (#162), stored by <see cref="Core.SkillNeeds.Store"/>. Null until
+    /// the advert has been read for them; empty when it was read and names no known skill.
+    /// </summary>
+    public string? SkillNeeds { get; set; }
 
     /// <summary>The site applications go to when it isn't the job board, such as "careers.acme.co.uk".</summary>
     public string? ApplyHost => Uri.TryCreate(ApplyUrl, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "") : null;

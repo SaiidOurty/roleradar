@@ -62,7 +62,7 @@ public static class MarketHistory
         var dayEnd = dayStart.AddDays(1);
         var liveFrom = dayEnd.AddDays(-liveWindowDays);
 
-        var live = listings.Where(l => l.FirstSeenAt < dayEnd && l.LastSeenAt >= liveFrom).ToList();
+        var live = listings.Where(l => l.FirstSeenAt < dayEnd && l.LastSeenAt >= liveFrom && !AdvertClosure.IsClosed(l, dayEnd)).ToList();
         var snapshot = MarketAnalyzer.Analyze(live, dayEnd, options);
 
         MarketDay Row(string category, MarketStats stats, IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills)

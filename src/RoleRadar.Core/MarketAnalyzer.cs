@@ -9,6 +9,9 @@ public sealed record RoleView(RoleCluster Cluster, RoleSignal Signal, SalaryEsti
 {
     /// <summary>The employer advertises it itself, can sponsor a Skilled Worker visa, and no advert says it won't.</summary>
     public bool VisaSponsor => Visa is { Sponsors: true };
+
+    /// <summary>Likely a paid course rather than a job (#167): see <see cref="Core.TrainingScheme"/>.</summary>
+    public bool TrainingScheme => Signal.Flags.Any(f => f.Code == Core.TrainingScheme.FlagCode);
 }
 
 public sealed record MarketStats(
@@ -36,7 +39,19 @@ public sealed record MarketSnapshot(
     /// </summary>
     public DateTimeOffset LiveSince { get; init; } = DateTimeOffset.MinValue;
 
-    public bool IsLive(RoleCluster cluster) => cluster.LastSeenAt >= LiveSince;
+    /// <summary>
+    /// Seen in the live window and with at least one advert there that isn't closed (#165): Reed's search keeps returning
+    /// some adverts it has closed.
+    /// </summary>
+    public bool IsLive(RoleCluster cluster) =>
+        cluster.LastSeenAt >= LiveSince && cluster.Listings.Any(l => l.LastSeenAt >= LiveSince && !AdvertClosure.IsClosed(l, GeneratedAt));
+
+    /// <summary>Seen in the live window but every advert there is closed (#165): Reed says the job has expired.</summary>
+    public bool IsClosed(RoleCluster cluster) => cluster.LastSeenAt >= LiveSince && !IsLive(cluster);
+
+    /// <summary>"Still advertised", "Advert closed" or "Last seen 5 days ago": the role page and the applied list agree.</summary>
+    public string AdvertisedText(RoleCluster cluster, Func<DateTimeOffset, string> ago) =>
+        IsLive(cluster) ? "Still advertised" : IsClosed(cluster) ? "Advert closed" : $"Last seen {ago(cluster.LastSeenAt)}";
 
     /// <summary>The snapshot with each role's <see cref="RoleView.AboveMarket"/> set against the live roles; call once <see cref="LiveSince"/> is set.</summary>
     public MarketSnapshot WithAboveMarket() => this with { Roles = AboveMarket.Mark(Roles, r => IsLive(r.Cluster)) };

@@ -27,22 +27,30 @@ else
         <Before><a class="back" href="@CategoryLinks.Href("/", c.Category, "roles")"><Icon Name="back" Size="18" />All @CategoryLinks.NameOf(c.Category) roles</a></Before>
         <ChildContent>
             <div class="role-hero__meta">
-                <span class="chip chip--white"><Icon Name="pin" Size="16" />@(_role.Spread is null && c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(4)) + (c.Locations.Count > 4 ? $" +{c.Locations.Count - 4}" : "") : UiFormat.Places(_role))</span>
+                <span class="chip chip--white"><Icon Name="pin" Size="16" />@(!RoleQuery.IsRemote(_role) && _role.Spread is null && c.Locations.Count > 1 ? string.Join(", ", c.Locations.Take(4)) + (c.Locations.Count > 4 ? $" +{c.Locations.Count - 4}" : "") : UiFormat.Places(_role))</span>
+                @if (UiFormat.AdvertisedUnder(_role) is { } under)
+                {
+                    <span class="chip chip--quiet" title="The city an agency advertises a remote role under is usually its own office">@under</span>
+                }
                 <a class="chip chip--white" href="@CategoryLinks.Href("/insights", c.Category)">@CategoryLinks.NameOf(c.Category)</a>
                 <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
                 <span class="chip chip--white"><Icon Name="clock" Size="16" />First advertised @UiFormat.Ago(c.FirstAdvertisedAt, _now)</span>
-                <span class="chip chip--white">@(_snapshot!.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
+                <span class="chip chip--white">@_snapshot!.AdvertisedText(c, when => UiFormat.Ago(when, _now))</span>
                 @if (c.Applications is { } apps)
                 {
                     <span class="chip chip--white" title="@($"Applications made on Reed, as of {apps.AsOf:d MMM yyyy}. Applications on an employer's own site aren't counted, and someone who applied to two adverts counts twice.")">@UiFormat.Count(apps.Total, "application") on Reed</span>
                 }
-                @if (c.Arrangement.ModeText is { Length: > 0 } mode)
+                @if (c.Arrangement.ModeText is { Length: > 0 } mode && !RoleQuery.IsRemote(_role))   @* remote: the place chip says it *@
                 {
                     <span class="chip chip--white"><Icon Name="home" Size="16" />@mode</span>
                 }
                 @if (c.Arrangement.ContractText is { Length: > 0 } terms)
                 {
                     <span class="chip chip--white" title="@Ir35Help(c.Arrangement)">@terms</span>
+                }
+                @if (_role.TrainingScheme)
+                {
+                    <span class="chip chip--white">@TrainingScheme.Label</span>
                 }
                 @if (_role.VisaSponsor)
                 {
@@ -76,6 +84,26 @@ else
             @if (CategoryClassifier.Match(c.Representative) is { } why)
             {
                 <p class="muted small">@why.Explain()</p>
+            }
+            @if (SkillNeeds.For(c) is { Any: true } needs)
+            {
+                <div class="skill-needs">
+                    @if (needs.Essential.Count > 0)
+                    {
+                        <h3 class="skill-needs__title">Essential skills</h3>
+                        <div class="chips" aria-label="Skills its adverts say are essential">
+                            @foreach (var s in needs.Essential) { <span class="chip chip--essential">@s</span> }
+                        </div>
+                    }
+                    @if (needs.NiceToHave.Count > 0)
+                    {
+                        <h3 class="skill-needs__title">Nice to have</h3>
+                        <div class="chips" aria-label="Skills its adverts say are nice to have">
+                            @foreach (var s in needs.NiceToHave) { <span class="chip">@s</span> }
+                        </div>
+                    }
+                    <p class="muted small">Read from the full advert text: skills listed under its requirements, or called essential or a bonus.</p>
+                </div>
             }
         </section>
 

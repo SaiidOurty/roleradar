@@ -63,10 +63,13 @@ Before writing any of these, use the one that exists:
 | Verdict wording | `verdict.Label()` |
 | A score signal and its points | `SignalFlag` (with `Points`); show it with `<ScoreBreakdown>` |
 | A check that needs the whole advert's text | Add a reader to `AdvertText`: it runs once when the details are fetched and only its codes are kept |
+| Whether a role is a paid-training scheme (course-fee wording, a known training provider, a trainee title in many places) | `TrainingScheme` (`TrainingScheme.Codes` is an `AdvertText` reader; the flag is added by `SignalScorer`; `RoleView.TrainingScheme`; filter `RoleQuery.IncludeTrainingSchemes`) |
+| Whether an advert is closed (Reed's details call has no job, or its closing date has passed), and so whether a role is live | `AdvertClosure.IsClosed` (`JobListing.ClosedAt` set by `AdvertText.Apply`); used by `MarketSnapshot.IsLive` and `MarketHistory.Measure`; quiet adverts re-checked by `AdvertDetailService` |
 | A score reason in a few words, and the ones a role card shows | `RoleReasons` (Web: `Short`, `Top`, `Line`) |
 | Scam signs in an advert (snippet and full text) | `ScamDetector.ForListing`; new text patterns go in `ScamDetector.Rules` |
 | An advert's stated annual salary (no day rates, no guesses) | `JobListing.AnnualSalaryRange` |
 | Visa sponsorship wording, pay against the Skilled Worker thresholds | `VisaChecks` (`RoleView.Visa`); show it with `<VisaPanel>` |
+| Skills an advert calls essential or nice to have (headings, cues like "would be a bonus") | `SkillNeeds` (stored on `JobListing.SkillNeeds`, a role's via `SkillNeeds.For`); the line layout comes from `SourceText.Lines` |
 | Cutting free text to a length (never splits a character) | `SourceText.Fit`; adverts are fitted to their columns in `ListingStore` |
 | Whether the site is working (database reachable, new data arriving), beyond being alive | The freshness rule is `DataFreshness` (Core). `SiteHealthService` (Infrastructure) reads the runs and tests the connection. The checks in `Web/Health` only turn the result into a health status and words, served on `/health/details`; `/health` stays liveness-only (see README) |
 | One name for a place ("London, UK" and "Islington" are London); whether a name is a county, region or country | `UkPlace.Name`, `UkPlace.IsBroadArea` |

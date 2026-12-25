@@ -9,12 +9,13 @@ public enum AppliedStatus { NoLongerTracked, NewAdverts, StillAdvertised, LastSe
 /// One application with the role it matched in the current snapshot. The /applied table and its spreadsheet
 /// download both read their wording from here, so the two always agree.
 /// </summary>
-public sealed record AppliedRow(AppliedRole Applied, RoleView? Role, AppliedMatch? Match, bool Live)
+public sealed record AppliedRow(AppliedRole Applied, RoleView? Role, AppliedMatch? Match, bool Live, bool Closed = false)
 {
     public static AppliedRow For(AppliedRole applied, MarketSnapshot snapshot)
     {
         var role = Applications.FindRole(snapshot.Roles, applied);
-        return new(applied, role, role is null ? null : Applications.Match(role.Cluster, [applied]), role is not null && snapshot.IsLive(role.Cluster));
+        return new(applied, role, role is null ? null : Applications.Match(role.Cluster, [applied]),
+            role is not null && snapshot.IsLive(role.Cluster), role is not null && snapshot.IsClosed(role.Cluster));
     }
 
     public AppliedStatus Status =>
@@ -38,6 +39,7 @@ public sealed record AppliedRow(AppliedRole Applied, RoleView? Role, AppliedMatc
         AppliedStatus.NoLongerTracked => "No longer tracked",
         AppliedStatus.NewAdverts => $"{Match!.NewAdverts.Count} new {UiFormat.Plural(Match.NewAdverts.Count, "advert")}: {string.Join(", ", Match.NewAdvertisers)}",
         AppliedStatus.StillAdvertised => "Still advertised",
+        _ when Closed => "Advert closed",
         _ => $"Last seen {UiFormat.Ago(Role!.Cluster.LastSeenAt, now)}",
     };
 

@@ -104,6 +104,9 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)");
 
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("Company")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -166,6 +169,10 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("SearchCategory")
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)");
+
+                b.Property<string>("SkillNeeds")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
 
                 b.Property<string>("Source")
                     .IsRequired()

@@ -12,7 +12,7 @@ public static class RoleQueryLink
 {
     /// <summary>Every parameter a search can have, in the order they're written and checked.</summary>
     public static readonly IReadOnlyList<string> Names =
-        ["category", "q", "minScore", "sponsor", "mode", "contract", "ir35", "verdict", "near", "radius", "remote", "unlocated"];
+        ["category", "q", "minScore", "sponsor", "mode", "contract", "ir35", "verdict", "skills", "training", "near", "radius", "remote", "unlocated"];
 
     /// <param name="Query">The search, without its place: <see cref="Near"/> is only a label until it's looked up.</param>
     /// <param name="Near">The place as the link gives it; null when there's none (or it was refused).</param>
@@ -86,6 +86,11 @@ public static class RoleQueryLink
             else Refuse("verdict", "verdict must be likelyreal, mixedsignals or treatwithcaution.");
         }
 
+        var skills = SkillSet.Parse(Text("skills"), out var unknownSkills);
+        if (unknownSkills.Count > 0)
+            Refuse("skills", $"Unknown skill: {string.Join(", ", unknownSkills)}. Skill names are as /api/roles lists them, separated by {SkillSet.Separator}.");
+        var training = Flag("training");
+
         // Only a district goes into links and lookups: a full postcode is refused before anything is looked up.
         var near = Text("near");
         if (near is not null && VisitorPlaceInput.Parse(near).Input is { WasFullPostcode: true } typed)
@@ -113,7 +118,7 @@ public static class RoleQueryLink
         }
 
         var query = new RoleQuery(minScore, Text("q"), category, sponsor == true, mode, contract, ir35, verdict,
-            Radius: radius, IncludeRemote: remote ?? true, IncludeUnlocated: unlocated == true);
+            Radius: radius, IncludeRemote: remote ?? true, IncludeUnlocated: unlocated == true, Skills: skills, IncludeTrainingSchemes: training ?? true);
         return new Reading(query, near, problems);
 
         bool? Flag(string name)

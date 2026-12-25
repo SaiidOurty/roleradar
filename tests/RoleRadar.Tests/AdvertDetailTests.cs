@@ -24,6 +24,25 @@ public class AdvertDetailTests : IDisposable
         """;
 
     [Fact]
+    public void Reeds_html_keeps_its_headings_and_list_items_so_the_skills_under_each_heading_are_read()
+    {
+        // #162: the flat text loses which heading a skill sits under; the line layout keeps it.
+        var json = JsonSerializer.Serialize(new
+        {
+            jobId = 7, jobTitle = "Data Analyst",
+            jobDescription = "<p>About us: we use Kubernetes.</p><p><strong>You&#39;ll need:</strong></p>" +
+                             "<ul><li>SQL &amp; Python</li><li>Power BI</li></ul><p>Desirable:<br/>Azure</p>",
+        });
+        var details = ReedJobSource.ParseDetails(JsonDocument.Parse(json).RootElement)!;
+        var listing = Listing("Data Analyst");
+
+        AdvertText.Apply(listing, details, DateTimeOffset.UtcNow);
+
+        Assert.Equal("About us: we use Kubernetes.\nYou'll need:\n- SQL & Python\n- Power BI\nDesirable:\nAzure", details.Lines);
+        Assert.Equal("+Power BI;+Python;+SQL;~Azure", listing.SkillNeeds);
+    }
+
+    [Fact]
     public void Reads_the_details_reed_returns()
     {
         var d = ReedJobSource.ParseDetails(JsonDocument.Parse(Details).RootElement)!;
@@ -216,6 +235,7 @@ public class ApplicationCountTests : IDisposable
     {
         var fresh = Listing(externalId: "1");
         fresh.DetailsReadAt = Now.AddDays(-2);
+        fresh.SkillNeeds = "";   // read since skills were read (#162): nothing found, so not due
         var stale = Listing(externalId: "2");
         stale.DetailsReadAt = Now.AddDays(-9);
         var unread = Listing(externalId: "3");
@@ -235,6 +255,82 @@ public class ApplicationCountTests : IDisposable
         var stored = await _db.NewContext().Listings.SingleAsync(l => l.ExternalId == "2");
         Assert.Equal(7, stored.ApplicationCount);
         Assert.Equal(Now, stored.DetailsReadAt);
+    }
+
+    [Fact]
+    public async Task Adverts_gone_quiet_are_rechecked_first_and_closed_when_reed_has_no_job()
+    {
+        // #165: missing from searches for over a day and not read since: checked ahead of the weekly refresh.
+        var quiet = Listing(externalId: "1");
+        quiet.LastSeenAt = Now.AddHours(-30);
+        quiet.DetailsReadAt = Now.AddDays(-2);
+        var seen = Listing(externalId: "2");   // seen in the latest search, read two days ago (skills too): not due
+        seen.DetailsReadAt = Now.AddDays(-2);
+        seen.SkillNeeds = "";
+        var stale = Listing(externalId: "3");
+        stale.DetailsReadAt = Now.AddDays(-9);
+        var closed = Listing(externalId: "4");   // already closed: never read again, even with no skills reading
+        closed.LastSeenAt = Now.AddHours(-30);
+        closed.DetailsReadAt = Now.AddDays(-2);
+        closed.ClosedAt = Now.AddDays(-1);
+        _db.Context.Listings.AddRange(quiet, seen, stale, closed);
+        await _db.Context.SaveChangesAsync();
+        var paths = new List<string>();
+        var board = new Board(r =>
+        {
+            paths.Add(r.RequestUri!.AbsolutePath);
+            return r.RequestUri.AbsolutePath.EndsWith("/1")
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"jobId":3,"jobTitle":"Dev","jobDescription":"Role"}""") };
+        });
+
+        Assert.Equal(2, await Service(board).RunAsync());
+
+        Assert.Equal(["/api/1.0/jobs/1", "/api/1.0/jobs/3"], paths);
+        var stored = await _db.NewContext().Listings.ToDictionaryAsync(l => l.ExternalId);
+        Assert.Equal(Now, stored["1"].ClosedAt);
+        Assert.Null(stored["3"].ClosedAt);
+    }
+
+    [Fact]
+    public void A_bold_heading_that_runs_straight_into_its_text_gets_its_own_line()
+    {
+        var json = JsonSerializer.Serialize(new
+        {
+            jobId = 8, jobTitle = "Developer",
+            jobDescription = "<p>Intro.</p><strong>Skills &amp; Experience</strong>We need one of:<ul><li>Kotlin</li></ul>" +
+                             "<p><strong>Nice to have:</strong> Rust</p><p>Strong <strong>Go</strong> skills</p>",
+        });
+
+        var lines = ReedJobSource.ParseDetails(JsonDocument.Parse(json).RootElement)!.Lines;
+
+        Assert.Equal("Intro.\nSkills & Experience\nWe need one of:\n- Kotlin\nNice to have:\nRust\nStrong Go skills", lines);
+    }
+
+    [Fact]
+    public async Task An_advert_read_before_skills_were_read_is_due_again_inside_the_refresh_period()
+    {
+        // #162: adverts read before this change have no skills reading, so they are re-read (oldest first) rather than
+        // waiting up to a week; one read since, even with nothing found (""), waits as before.
+        var before = Listing(externalId: "1");
+        before.DetailsReadAt = Now.AddDays(-2);
+        var since = Listing(externalId: "2");
+        since.DetailsReadAt = Now.AddDays(-2);
+        since.SkillNeeds = "";
+        _db.Context.Listings.AddRange(before, since);
+        await _db.Context.SaveChangesAsync();
+        var paths = new List<string>();
+        var board = new Board(r =>
+        {
+            paths.Add(r.RequestUri!.AbsolutePath);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("""{"jobId":1,"jobTitle":"Dev","jobDescription":"<p>Essential:</p><ul><li>Python</li></ul>"}""") };
+        });
+
+        Assert.Equal(1, await Service(board).RunAsync());
+
+        Assert.Equal(["/api/1.0/jobs/1"], paths);
+        Assert.Equal("+Python", (await _db.NewContext().Listings.SingleAsync(l => l.ExternalId == "1")).SkillNeeds);
     }
 
     private sealed class Board(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

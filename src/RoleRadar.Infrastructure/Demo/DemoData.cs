@@ -67,12 +67,18 @@ public static class DemoData
         // 3. A clean, fresh junior role from a direct employer.
         Add("Junior .NET Developer", "Contoso Health", PosterType.DirectEmployer, "Peterborough", 30_000, 35_000,
             "Join our NHS-facing product team building patient booking services in C#, ASP.NET Core and Entity Framework. " +
-            "Structured mentoring, pair programming and a clear path to mid-level.", 3);
+            "Structured mentoring, pair programming and a clear path to mid-level.", 3)
+            .SkillNeeds = "+C#;+Entity Framework;~Azure";   // as read from its full advert (#162)
 
         // 4. A scam advert.
         Add("Remote Junior Developer - No Experience Needed", "QuickHire Solutions", PosterType.Unknown, "Remote", null, null,
             "No experience needed! Earn £400 per day from home. Message our hiring manager on WhatsApp to start today. " +
             "A one-off training fee of £149 covers your laptop setup. Contact quickhire.jobs@gmail.com", 1);
+
+        // 4b. A paid-training scheme (#167): sells a course with a "job guarantee".
+        Add("Data Analyst Trainee", "Brightpath Career Academy", PosterType.DirectEmployer, "Leicester", 25_000, 40_000,
+            "Start a new career in data. Complete our study programme with official certification and get a job, or get your " +
+            "course fees back. Flexible payment options let you spread the cost of your training.", 2);
 
         // 5. Ordinary roles with disclosed salaries (also feed the salary estimator).
         Add("Blazor Developer", "Fabrikam Systems", PosterType.DirectEmployer, "Cambridge", 50_000, 60_000,
