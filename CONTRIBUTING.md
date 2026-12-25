@@ -210,7 +210,7 @@ docker compose up --build   # http://localhost:8080
 | Reed key | `Reed__ApiKey` | Free at reed.co.uk/developers |
 | Adzuna keys | `Adzuna__AppId`, `Adzuna__AppKey` | Optional; the client exists but production doesn't use it |
 | Companies House key | `CompaniesHouse__ApiKey` | Optional, free at developer.company-information.service.gov.uk; turns on advertiser checks |
-| Claude key | `Claude__ApiKey` | Optional, powers "What is this job really?" |
+| Claude key | `Claude__ApiKey` | Optional, powers "What is this job really?": the card shows only with this set and a stored explanation for the role |
 | Database | `ConnectionStrings__RoleRadar` | `Host=...` uses PostgreSQL, anything else uses SQLite |
 
 The visa sponsor register needs no key: it is read from GOV.UK whenever live data is being fetched.

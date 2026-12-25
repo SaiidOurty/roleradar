@@ -25,7 +25,6 @@ public class AnalyticsEventsTests
     [InlineData("Shared", "AppliedPanel", nameof(AnalyticsEvents.AppliedMark))]
     [InlineData("Shared", "SaveSearchButton", nameof(AnalyticsEvents.SearchSave))]
     [InlineData("Pages", "Check", nameof(AnalyticsEvents.ScamCheck))]
-    [InlineData("Shared", "RoleExplainer", nameof(AnalyticsEvents.RoleExplain))]
     [InlineData("Pages", "Home", nameof(AnalyticsEvents.MapView))]
     public void Each_key_action_carries_its_event_name(string folder, string component, string field) =>
         Assert.Contains($"data-track=\"@Analytics.Track(AnalyticsEvents.{field})\"", Component(folder, component));
@@ -45,7 +44,7 @@ public class AnalyticsEventsTests
     {
         var names = Names().ToList();
 
-        Assert.Equal(6, names.Count);
+        Assert.Equal(5, names.Count);
         Assert.Equal(names.Count, names.Distinct().Count());
         Assert.All(names, n => Assert.Matches(new Regex("^[a-z]+_[a-z]+$"), n));
     }

@@ -1,7 +1,8 @@
 @page "/roles/{Key}"
 @* Static (#146): a role can list hundreds of adverts, and an interactive page made the browser rebuild them all on load.
-   The two parts you interact with are live islands: AppliedPanel and RoleExplainer. *@
+   The parts you interact with are live islands: AppliedPanel and MatchPanel. *@
 @inject MarketSnapshotService Snapshots
+@inject RoleEnricher Enricher
 @inject TimeProvider Clock
 @inject SiteAnalytics Analytics
 
@@ -171,7 +172,10 @@ else
 
         <MatchPanel @rendermode="InteractiveServer" RoleKey="@c.Key" />
 
-        <RoleExplainer @rendermode="InteractiveServer" RoleKey="@c.Key" />
+        @if (_insight is { } insight)
+        {
+            <RoleExplainer Insight="insight" />
+        }
 
         <section class="card">
             <h2>Timeline</h2>
@@ -266,6 +270,9 @@ else
     private DateTimeOffset _now;
     private bool _loaded;
 
+    /// <summary>Claude's stored explanation, only while the feature is on (fix prompt round 2, PR 8).</summary>
+    private RoleInsight? _insight;
+
     private string HeroTint => _role!.Signal.Verdict switch
     {
         Verdict.LikelyReal => "mint",
@@ -285,6 +292,7 @@ else
         _now = Clock.GetUtcNow();
         var snapshot = _snapshot = await Snapshots.GetAsync();
         _role = snapshot.Find(Key);
+        _insight = _role is not null && Enricher.IsConfigured ? (await Enricher.TryGetCachedAsync(_role.Cluster.Key)).Value : null;
         _loaded = true;
     }
 
