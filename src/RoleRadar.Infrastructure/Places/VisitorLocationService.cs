@@ -32,8 +32,16 @@ public sealed class VisitorLocationService(
     VisitorLookupCache cache,
     VisitorCallBudget budget,
     IServiceScopeFactory scopes,
-    ILogger<VisitorLocationService> log)
+    ILogger<VisitorLocationService> log,
+    VisitorKey? visitor = null)
 {
+    private readonly string _visitor = (visitor ?? new VisitorKey()).Value;
+
+    /// <summary>Whether the lookup in progress asked postcodes.io; only then is its "not found" remembered.</summary>
+    private bool _asked;
+
+    private bool TryCall() => _asked = budget.TryTake(_visitor);
+
     public async Task<VisitorLookup> ResolveAsync(string? text, CancellationToken ct = default)
     {
         var (input, problem) = VisitorPlaceInput.Parse(text);
@@ -41,11 +49,15 @@ public sealed class VisitorLocationService(
 
         var key = input.District is { } d ? $"district:{d}" : $"name:{PlaceLocator.Key(input.Name)}|{PlaceLocator.DistrictKey(input.Area)}";
         if (cache.TryGet(key, out var known)) return Result(VisitorLookup.At(known));
+        if (cache.TryGetMissing(key, out var missing)) return Result(missing);
+
+        _asked = false;
 
         var (lookup, keep) = input.District is { } district ? await DistrictAsync(district, ct)
             : input.Area is { } area ? await SearchedAsync(input.Name!, area, ct)
             : await NameAsync(input.Name!, ct);
         if (keep && lookup.Location is { } location) cache.Set(key, location);
+        if (keep && _asked && lookup.Status == VisitorLookupStatus.NotFound) cache.SetMissing(key, lookup);
         log.LogDebug("Visitor place lookup ({Kind}): {Status}", input.District is null ? "name" : "postcode district", lookup.Status);
         return Result(lookup);
 
@@ -58,7 +70,7 @@ public sealed class VisitorLocationService(
         if (!PostcodeDistricts.IsNorthernIreland(district))
             return (districts.CentreOf(district) is { } centre ? VisitorLookup.At(new(district, centre, IsPostcodeDistrict: true)) : notFound, true);
 
-        if (!budget.TryTake()) return (VisitorLookup.Busy, false);
+        if (!TryCall()) return (VisitorLookup.Busy, false);
         var (answered, found) = await northernIreland.CentreOfAsync(district, ct);
         return (!answered ? VisitorLookup.Unavailable
             : found is { } point ? VisitorLookup.At(new(district, point, IsPostcodeDistrict: true))
@@ -71,14 +83,22 @@ public sealed class VisitorLocationService(
         // choices for it from the search instead.
         if (reference.CorrectionFor(name) is { Point: { } corrected } correction)
             return (VisitorLookup.At(new(correction.Name, corrected, IsPostcodeDistrict: false)), true);
-        if (await StoredAsync(name, ct) is { } stored) return (stored, true);
+        if (await StoredAsync(name, ct) is var (stored, sharesName) && stored is not null)
+        {
+            if (!sharesName) return (stored, true);
+            // Other places share the name (#70): a search gives this one its area ("Newport, Wales"). Without one it is
+            // answered as stored, and not kept, so the label comes once a search can be made.
+            if (!TryCall() || await search.SearchAsync(name, ct) is not { } found) return (stored, false);
+            var point = stored.Location!.Point;
+            return (VisitorLookup.At(new(VisitorPlaces.LabelFor(name, point, found), point, IsPostcodeDistrict: false)), true);
+        }
 
         var district = reference.DistrictFor(name);
         if (district is null && UkPlace.IsBroadArea(name)) return (VisitorLookup.TooBroad(name), true);
 
         // A council district can still be answered from its centre when the search can't be made; not kept, so the
         // town of that name inside it is found once the search works again.
-        if (!budget.TryTake()) return Unsearched(VisitorLookup.Busy);
+        if (!TryCall()) return Unsearched(VisitorLookup.Busy);
         return await search.SearchAsync(name, ct) is { } candidates
             ? (VisitorPlaces.FromSearch(name, district, candidates), true)
             : Unsearched(VisitorLookup.Unavailable);
@@ -89,14 +109,14 @@ public sealed class VisitorLocationService(
 
     private async Task<(VisitorLookup, bool Keep)> SearchedAsync(string name, string area, CancellationToken ct)
     {
-        if (!budget.TryTake()) return (VisitorLookup.Busy, false);
+        if (!TryCall()) return (VisitorLookup.Busy, false);
         return await search.SearchAsync(name, ct) is { } candidates
             ? (VisitorPlaces.FromSearch(name, area, candidates), true)
             : (VisitorLookup.Unavailable, false);
     }
 
-    /// <summary>A place the adverts already use, located by the advert rules: its stored name and coordinates.</summary>
-    private async Task<VisitorLookup?> StoredAsync(string name, CancellationToken ct)
+    /// <summary>A place the adverts already use, located by the advert rules: its stored name and coordinates, and whether other places share the name.</summary>
+    private async Task<(VisitorLookup? Lookup, bool SharesName)> StoredAsync(string name, CancellationToken ct)
     {
         var key = PlaceLocator.Key(name);
         try
@@ -104,14 +124,15 @@ public sealed class VisitorLocationService(
             await using var scope = scopes.CreateAsyncScope();
             var stored = await scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>().PlaceLocations.AsNoTracking()
                 .Where(p => p.Key == key && p.Latitude != null && p.Longitude != null)
-                .Select(p => new { p.Name, p.Latitude, p.Longitude })
+                .Select(p => new { p.Name, p.Latitude, p.Longitude, p.SharesNameWith })
                 .FirstOrDefaultAsync(ct);
-            return stored is null ? null : VisitorLookup.At(new(stored.Name, new(stored.Latitude!.Value, stored.Longitude!.Value), IsPostcodeDistrict: false));
+            return stored is null ? (null, false)
+                : (VisitorLookup.At(new(stored.Name, new(stored.Latitude!.Value, stored.Longitude!.Value), IsPostcodeDistrict: false)), stored.SharesNameWith > 0);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             log.LogWarning("Stored places couldn't be read for a visitor lookup: {Message}", ex.Message);
-            return null;   // the search can still answer
+            return (null, false);   // the search can still answer
         }
     }
 }

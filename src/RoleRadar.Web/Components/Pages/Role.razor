@@ -71,6 +71,10 @@ else
     </PageHero>
 
     <div class="wrap section--tight">
+        @if (_snapshot!.FoundThroughExcludedAdvert(Key))
+        {
+            <div class="note" role="status"><Icon Name="pin" /><p>The link you followed named an advert Role Radar no longer counts (a job abroad, or from a job board it no longer reads). This is the role the same advertiser's other adverts for it belong to.</p></div>
+        }
         <p class="compare-add">
             <button type="button" class="btn btn--ghost" data-compare-add="@c.Key">Compare</button>
             <a href="/compare?roles=@Uri.EscapeDataString(c.Key)" data-compare-link>Compare roles</a>

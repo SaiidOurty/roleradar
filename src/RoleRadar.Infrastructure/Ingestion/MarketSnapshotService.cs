@@ -143,6 +143,9 @@ public sealed class MarketSnapshotService(
         var boards = JobBoards.Configured(scope.ServiceProvider.GetServices<IJobSource>());
         var listings = await db.Listings.AsNoTracking()
             .Where(l => l.LastSeenAt >= cutoff && (boards.Count == 0 || boards.Contains(l.Source))).ToListAsync(ct);
+        // Adverts from boards switched off: not analysed, but their links still lead to their former roles (#112).
+        var offBoards = boards.Count == 0 ? []
+            : await db.Listings.AsNoTracking().Where(l => l.LastSeenAt >= cutoff && !boards.Contains(l.Source)).ToListAsync(ct);
         var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.PosterKey, ct);
         var sponsors = await db.VisaSponsors.AsNoTracking().ToDictionaryAsync(s => s.Key, ct);
         var places = await db.PlaceLocations.AsNoTracking().Where(p => p.Latitude != null && p.Longitude != null)
@@ -156,6 +159,7 @@ public sealed class MarketSnapshotService(
         {
             LiveSince = now.AddDays(-options.Value.LiveWindowDays),
         };
+        snapshot = snapshot with { FormerRoles = FormerRoles.Map(split.Overseas.Concat(offBoards), snapshot.Roles) };
         snapshot = snapshot.WithAboveMarket();   // needs the live window, so after it is set
         _snapshot = snapshot;
         LogPayQuality(PayQuality.Measure(snapshot.Roles, snapshot.LiveSince));
