@@ -76,7 +76,7 @@
 
     <h2>Or open an issue on GitHub</h2>
     <p>
-        Role Radar is a portfolio project by Saïd Ourty, and its code is public. Bugs and ideas can also go in a
+        @SiteIdentity.Name is run by @SiteIdentity.Operator, and its code is public. Bugs and ideas can also go in a
         <a href="https://github.com/SaiidOurty/roleradar/issues">GitHub issue</a>. You need a free GitHub account, and what you
         write there is public, so please don't include personal details.
     </p>
@@ -112,7 +112,7 @@
         _messages = new ValidationMessageStore(_context);   // marks the fields invalid, so the inputs get aria-invalid
     }
 
-    private string Inbox => Mailer.Addresses?.To ?? ContactForm.Inbox;
+    private string Inbox => Mailer.Addresses?.To ?? SiteIdentity.ContactEmail;
 
     private async Task SendAsync()
     {

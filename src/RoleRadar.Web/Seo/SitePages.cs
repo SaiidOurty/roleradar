@@ -49,7 +49,7 @@ public static class SitePages
         "The cookies Role Radar sets, what each is for and how long it lasts, and how to turn Google Analytics on or off. Its cookies are set only if you accept.");
 
     public static readonly SitePage Terms = new("/terms", "Terms of use · Role Radar",
-        "Role Radar's terms: a free portfolio project summarising UK tech job adverts, with automated estimates that are information, not advice.");
+        "Role Radar's terms: a free site run by Scentro that summarises UK tech job adverts, with automated estimates that are information, not advice.");
 
     public static readonly SitePage Methodology = new("/methodology", "Methodology and editorial policy · Role Radar",
         "Where Role Radar's UK tech job data comes from, what it can't tell you, and how its articles are sourced, checked and corrected.");

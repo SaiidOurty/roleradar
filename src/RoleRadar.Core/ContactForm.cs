@@ -16,10 +16,10 @@ public sealed record ContactMail(string FromName, string From, string To, string
 /// </summary>
 public static partial class ContactForm
 {
-    public const string Brand = "Role Radar";
+    public const string Brand = SiteIdentity.Name;
 
     /// <summary>The inbox the form delivers to, shown beside it so people can write directly.</summary>
-    public const string Inbox = "hello@roleradar.uk";
+    public const string Inbox = SiteIdentity.ContactEmail;
     public const int NameMax = 100;
     public const int EmailMax = 200;
     public const int MessageMin = 10;
