@@ -69,7 +69,7 @@
                     }
                     <option value="the employer directly">The employer directly</option>
                 </select>
-                <button type="button" class="btn btn--small" disabled="@(!_loaded)" @onclick="AddAsync" data-umami-event="@Analytics.Track(AnalyticsEvents.AppliedMark)">Mark as applied</button>
+                <button type="button" class="btn btn--small" disabled="@(!_loaded)" @onclick="AddAsync" data-track="@Analytics.Track(AnalyticsEvents.AppliedMark)">Mark as applied</button>
             </div>
         }
         @* Storage warnings wait for the browser's answer. *@
