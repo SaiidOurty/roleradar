@@ -17,6 +17,13 @@ public sealed class ReedOptions
 
     /// <summary>Live adverts are read again after this many days, to keep their applications count current.</summary>
     public int RefreshDetailsAfterDays { get; set; } = 7;
+
+    /// <summary>
+    /// An advert missing from Reed's searches for this many hours has "gone quiet": its details are read again, ahead of
+    /// the weekly refresh, to see whether Reed has closed it (#165). Searches run every few hours, so a day is well past
+    /// one missed run.
+    /// </summary>
+    public int RecheckQuietAfterHours { get; set; } = 24;
 }
 
 /// <summary>

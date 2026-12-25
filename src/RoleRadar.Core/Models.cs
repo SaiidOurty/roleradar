@@ -49,6 +49,12 @@ public sealed class JobListing
     /// <summary>When the board's details call was read for this advert; null until it has been.</summary>
     public DateTimeOffset? DetailsReadAt { get; set; }
 
+    /// <summary>
+    /// When the board's details call first had no job for this advert (#165): it's closed, even if the board's search
+    /// still returns it. Null while open; cleared if the details call finds the job again. See <see cref="AdvertClosure"/>.
+    /// </summary>
+    public DateTimeOffset? ClosedAt { get; set; }
+
     /// <summary>The board's pay period ("per annum", "per day"), from the details call.</summary>
     public string? SalaryType { get; set; }
 

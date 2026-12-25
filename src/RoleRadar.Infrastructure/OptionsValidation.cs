@@ -41,6 +41,8 @@ internal static class OptionsValidation
             "Each advert read is one call to Reed; 0 switches reading details off.");
         yield return Between("Reed:RefreshDetailsAfterDays", o.RefreshDetailsAfterDays, 1, 90, "days",
             "Live adverts' details are read again after this many days.");
+        yield return Between("Reed:RecheckQuietAfterHours", o.RecheckQuietAfterHours, 1, 24 * 14, "hours",
+            "An advert missing from searches this long is checked for closure.");
     }
 
     public static IEnumerable<string?> Problems(AdzunaOptions o)

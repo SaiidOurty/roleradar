@@ -35,7 +35,7 @@ else
                 <a class="chip chip--white" href="@CategoryLinks.Href("/insights", c.Category)">@CategoryLinks.NameOf(c.Category)</a>
                 <span class="chip chip--white">@(c.Seniority == Seniority.Unknown ? "Seniority not stated" : c.Seniority.ToString())</span>
                 <span class="chip chip--white"><Icon Name="clock" Size="16" />First advertised @UiFormat.Ago(c.FirstAdvertisedAt, _now)</span>
-                <span class="chip chip--white">@(_snapshot!.IsLive(c) ? "Still advertised" : $"Last seen {UiFormat.Ago(c.LastSeenAt, _now)}")</span>
+                <span class="chip chip--white">@_snapshot!.AdvertisedText(c, when => UiFormat.Ago(when, _now))</span>
                 @if (c.Applications is { } apps)
                 {
                     <span class="chip chip--white" title="@($"Applications made on Reed, as of {apps.AsOf:d MMM yyyy}. Applications on an employer's own site aren't counted, and someone who applied to two adverts counts twice.")">@UiFormat.Count(apps.Total, "application") on Reed</span>
