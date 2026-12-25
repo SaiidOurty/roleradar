@@ -95,7 +95,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
 
     [Theory]
     [InlineData("Cambridge", "Cambridge", 52.2)]          // the city inside the Cambridge district, not the Norfolk hamlet
-    [InlineData("newport", "Newport", 51.58)]             // the Welsh city's district, as for adverts
+    [InlineData("newport", "Newport, Wales", 51.58)]             // the Welsh city's district, as for adverts
     [InlineData("Richmond", "Richmond", 54.40)]           // the North Yorkshire town; Richmond upon Thames is its own district
     [InlineData("Elmbridge", "Elmbridge", 51.36)]         // a council district with no town of its name: its centre
     [InlineData("Belfast", "Belfast", 54.59)]             // a district: Northern Ireland towns aren't in the place search
@@ -155,7 +155,7 @@ public sealed class VisitorLocationServiceTests : IDisposable
         var pembrokeshire = await Resolve("Newport, Sir Benfro - Pembrokeshire");
         var welsh = await Resolve("Casnewydd");
 
-        Assert.Equal(("Newport", 51.59), (city.Location!.Label, Math.Round(city.Location.Point.Latitude, 2)));
+        Assert.Equal(("Newport, Wales", 51.59), (city.Location!.Label, Math.Round(city.Location.Point.Latitude, 2)));   // #70
         Assert.Equal("Newport, Sir Benfro - Pembrokeshire", pembrokeshire.Location!.Label);
         Assert.Equal(52.02, Math.Round(pembrokeshire.Location.Point.Latitude, 2));
         Assert.Equal(VisitorLookupStatus.NotFound, welsh.Status);   // not recorded: the search would answer it
@@ -166,11 +166,11 @@ public sealed class VisitorLocationServiceTests : IDisposable
     {
         var labels = new List<string>();
         foreach (var typed in new[] { "Cambridge", "newport", "Richmond", "Elmbridge", "Belfast", "Hull", "CB2 1TN", "ec1a", "BT1", "Farnham", "St. Albans", "Chester Le Street", "Ashford", "Sutton",
-                     "Newport, Isle of Wight", "Newport, Telford and Wrekin", "Newport, Sir Benfro - Pembrokeshire", "Newport, Casnewydd - Newport" })
+                     "Newport, Isle of Wight", "Newport, Telford and Wrekin", "Newport, Sir Benfro - Pembrokeshire", "Newport, Casnewydd - Newport", "Newport, Wales" })
             labels.Add((await Resolve(typed)).Location?.Label ?? $"(not found: {typed})");
         labels.AddRange((await Resolve("Royston")).Choices);
         Assert.DoesNotContain(labels, l => l.StartsWith("(not found", StringComparison.Ordinal));
-        Assert.Equal(20, labels.Count);   // 18 typed, and the 2 Royston choices
+        Assert.Equal(21, labels.Count);   // 19 typed, and the 2 Royston choices
 
         foreach (var label in labels)
         {
@@ -259,6 +259,47 @@ public sealed class VisitorLocationServiceTests : IDisposable
             Assert.DoesNotContain(postcode.Replace(" ", ""), everything, StringComparison.OrdinalIgnoreCase);
         }
         Assert.All(answers, a => Assert.True(a.WasFullPostcode));
+    }
+
+    [Fact]
+    public async Task A_name_shared_by_several_towns_is_labelled_with_its_area_and_leads_back_to_the_same_place()
+    {
+        // #70: "Using Newport, Wales" rather than "Using Newport". Wales has two Newports, but "Newport, Wales" picks the
+        // city, the larger, as the bare name does; the Pembrokeshire town keeps its own label.
+        var bare = await Resolve("Newport");
+        var back = await Resolve("Newport, Wales");
+
+        Assert.Equal("Newport, Wales", bare.Location!.Label);
+        Assert.Equal(("Newport, Wales", bare.Location.Point), (back.Location!.Label, back.Location.Point));
+        Assert.Equal("Using Newport, Wales", bare.Message);
+    }
+
+    [Fact]
+    public async Task A_name_no_other_town_shares_keeps_its_plain_label() =>
+        Assert.Equal("Cambridge", (await Resolve("Cambridge")).Location!.Label);
+
+    [Fact]
+    public async Task A_stored_place_sharing_its_name_is_labelled_from_one_search_and_otherwise_answered_as_stored()
+    {
+        // Stored places (the adverts' own) answer first. One that shares its name gets its area from a search, kept
+        // for a week; one that doesn't is answered with no call. Without a search the stored answer still stands.
+        Db.PlaceLocations.AddRange(
+            new PlaceLocationRecord { Key = "newport", Name = "Newport", Latitude = 51.58790249835841, Longitude = -2.996742137027374, Outcome = PlaceOutcome.Town, SharesNameWith = 12, Version = "v", CheckedAt = Now },
+            new PlaceLocationRecord { Key = "testbury", Name = "Testbury", Latitude = 51.0, Longitude = -1.0, Outcome = PlaceOutcome.Town, Version = "v", CheckedAt = Now });
+        await Db.SaveChangesAsync();
+        _options.VisitorLookupsPerMinute = 1;
+
+        Assert.Equal("Testbury", (await Resolve("Testbury")).Location!.Label);
+        Assert.Empty(_http.Requests);
+        var city = await Resolve("Newport");
+        Assert.Equal(("Newport, Wales", new GeoPoint(51.58790249835841, -2.996742137027374)), (city.Location!.Label, city.Location.Point));
+        Assert.Single(_http.Requests);
+
+        var noSearch = await new VisitorLocationService(Districts, Reference,
+            new PlaceSearchClient(new HttpClient(_http), _logs.For<PlaceSearchClient>()) { PauseBetweenCalls = TimeSpan.Zero },
+            new PostcodeDistrictClient(new HttpClient(_http), _logs.For<PostcodeDistrictClient>()),
+            new VisitorLookupCache(), Budget, Scopes(), _logs.For<VisitorLocationService>()).ResolveAsync("Newport");
+        Assert.Equal("Newport", noSearch.Location!.Label);   // the shared allowance is used up: answered as stored
     }
 
     public void Dispose()

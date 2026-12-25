@@ -49,7 +49,7 @@ public sealed class PlaceSearchClient(HttpClient http, ILogger<PlaceSearchClient
             if (!place.TryGetProperty("latitude", out var lat) || lat.ValueKind != JsonValueKind.Number) continue;
             if (!place.TryGetProperty("longitude", out var lon) || lon.ValueKind != JsonValueKind.Number) continue;
             found.Add(new PlaceCandidate(name, Str(place, "name_2"), type, Str(place, "district_borough"),
-                Str(place, "county_unitary"), new GeoPoint(lat.GetDouble(), lon.GetDouble())));
+                Str(place, "county_unitary"), new GeoPoint(lat.GetDouble(), lon.GetDouble()), Str(place, "country")));
         }
         return found;
     }
