@@ -1,0 +1,173 @@
+@page "/profile"
+@rendermode InteractiveServer
+@using RoleRadar.Infrastructure.Places
+@inject ProfileStore Profiles
+@inject VisitorLocationService Places
+@inject MarketSnapshotService Snapshots
+
+<PageMeta Page="SitePages.Profile" />
+
+<PageHero Title="What you're looking for" Pose="PingPose.Think" Tint="butter"
+          Lead="Tell Role Radar what suits you, and the roles list can show how well each role matches, part by part. Fill in only what matters to you. Saved only in this browser: nothing is sent to Role Radar to store." />
+
+<div class="wrap section--tight">
+@if (!_loaded)
+{
+    <p class="muted">Reading your profile…</p>
+}
+else
+{
+    <form class="card profile-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <fieldset>
+            <legend>Your skills</legend>
+            <p class="muted small">The skills Role Radar reads in adverts, most asked for first. Tick the ones you'd be happy to be tested on.</p>
+            <div class="skill-ticks">
+                @foreach (var skill in _offered)
+                {
+                    <label class="check"><input type="checkbox" checked="@_skills.Contains(skill)" @onchange="e => Toggle(_skills, skill, e)" /> @skill</label>
+                }
+            </div>
+        </fieldset>
+
+        <div class="profile-grid">
+            <label>
+                <span>Experience level</span>
+                <select @bind="_level">
+                    <option value="">Any</option>
+                    @foreach (var level in Enum.GetValues<Seniority>().Where(s => s != Seniority.Unknown))
+                    {
+                        <option value="@level">@level</option>
+                    }
+                </select>
+            </label>
+            <label>
+                <span>Lowest salary, £ a year</span>
+                <input type="number" min="1" max="@MatchProfile.MaxSalary" step="1" inputmode="numeric" @bind="_minSalary" placeholder="e.g. 50000" />
+            </label>
+            <label>
+                <span>Lowest day rate, £ (contracts)</span>
+                <input type="number" min="1" max="@MatchProfile.MaxDayRate" step="1" inputmode="numeric" @bind="_minDayRate" placeholder="e.g. 450" />
+            </label>
+            <label>
+                <span>Job titles, separated by commas</span>
+                <input type="text" maxlength="@(MatchProfile.MaxTitles * (MatchProfile.MaxTitleLength + 2))" @bind="_titles" placeholder="e.g. Data Engineer, Analytics Engineer" />
+            </label>
+            <label>
+                <span>Near (town, city or postcode)</span>
+                <input type="text" maxlength="100" @bind="_place" placeholder="e.g. Leeds or LS1" autocomplete="off" />
+            </label>
+            <label>
+                <span>Within</span>
+                <select @bind="_radius">
+                    @foreach (var miles in RoleQuery.RadiusOptions)
+                    {
+                        <option value="@miles">@miles miles</option>
+                    }
+                </select>
+            </label>
+        </div>
+
+        <fieldset>
+            <legend>Working patterns you'd take</legend>
+            @foreach (var mode in Enum.GetValues<WorkMode>().Where(m => m != WorkMode.Unknown))
+            {
+                <label class="check"><input type="checkbox" checked="@_modes.Contains(mode)" @onchange="e => Toggle(_modes, mode, e)" /> @mode</label>
+            }
+        </fieldset>
+
+        @if (_placeProblem is { } problem)
+        {
+            <p class="warn-text" role="alert">@problem</p>
+        }
+        <div class="actions">
+            <button type="submit" class="btn">Save my profile</button>
+            @if (!Profiles.Profile.IsEmpty)
+            {
+                <button type="button" class="btn btn--ghost" @onclick="ClearAsync">Clear it</button>
+            }
+            @if (_saved is { } saved)
+            {
+                <span class="muted small" role="status">@saved</span>
+            }
+        </div>
+        @if (!Profiles.CanSave)
+        {
+            <p class="warn-text small">This browser blocked saving, so your profile won't be kept. Private browsing often does this.</p>
+        }
+    </form>
+    <p class="muted small">
+        The match score is separate from the signal score: the signal score says how real a role looks; the match says how well it suits you.
+        Missing information is never counted against a role, or for it.
+    </p>
+}
+</div>
+
+@code {
+    /// <summary>How many skills are offered to tick: the most asked for across live roles.</summary>
+    private const int SkillsOffered = 40;
+
+    private bool _loaded;
+    private IReadOnlyList<string> _offered = [];
+    private HashSet<string> _skills = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<WorkMode> _modes = [];
+    private string _level = "";
+    private decimal? _minSalary, _minDayRate;
+    private string _titles = "", _place = "";
+    private int _radius = RoleQuery.DefaultRadius;
+    private string? _placeProblem, _saved;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await Profiles.LoadAsync();
+        var p = Profiles.Profile;
+        var snapshot = await Snapshots.GetAsync();
+        _offered = MatchProfile.SkillsToOffer(snapshot.Roles, SkillsOffered)
+            .Concat(p.Skills ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _skills = new(p.Skills ?? [], StringComparer.OrdinalIgnoreCase);
+        _modes = [.. p.Modes ?? []];
+        _level = p.Level?.ToString() ?? "";
+        (_minSalary, _minDayRate) = (p.MinSalary, p.MinDayRate);
+        _titles = string.Join(", ", p.Titles ?? []);
+        _place = p.Near?.Label ?? "";
+        _radius = p.RadiusMiles;
+        _loaded = true;
+        StateHasChanged();
+    }
+
+    private static void Toggle<T>(HashSet<T> set, T item, ChangeEventArgs e)
+    {
+        if (e.Value is true) set.Add(item);
+        else set.Remove(item);
+    }
+
+    private async Task SaveAsync()
+    {
+        _placeProblem = _saved = null;
+        VisitorLocation? near = null;
+        if (!string.IsNullOrWhiteSpace(_place))
+        {
+            if (Profiles.Profile.Near is { } kept && kept.Label.Equals(_place.Trim(), StringComparison.OrdinalIgnoreCase)) near = kept;   // no new lookup
+            else if ((await Places.ResolveAsync(_place)) is { Location: { } found }) near = found;
+            else
+            {
+                _placeProblem = "Role Radar couldn't find that place. Try a UK town, city or postcode district such as LS1.";
+                return;
+            }
+        }
+        await Profiles.SaveAsync(new MatchProfile(
+            _skills.ToList(),
+            Enum.TryParse<Seniority>(_level, out var level) ? level : null,
+            _minSalary, _minDayRate, near, near is null ? null : _radius,
+            _modes.ToList(), MatchProfile.SplitTitles(_titles)));
+        _place = Profiles.Profile.Near?.Label ?? "";
+        _saved = Profiles.Profile.IsEmpty ? "Nothing filled in, so there's nothing to match on yet." : "Saved in this browser.";
+    }
+
+    private async Task ClearAsync()
+    {
+        await Profiles.SaveAsync(new());
+        (_skills, _modes, _level, _minSalary, _minDayRate, _titles, _place, _radius) = (new(StringComparer.OrdinalIgnoreCase), [], "", null, null, "", "", RoleQuery.DefaultRadius);
+        _saved = "Cleared.";
+    }
+}

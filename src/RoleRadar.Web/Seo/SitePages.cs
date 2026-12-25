@@ -65,5 +65,9 @@ public static class SitePages
         "Your saved UK tech job searches, with the roles that are new since you last opened each one. Saved only in this browser, never on a server.",
         Crawl: false);
 
-    public static readonly IReadOnlyList<SitePage> All = [Home, Insights, Advertisers, Check, About, ApiDocs, Blog, Status, Contact, Privacy, Cookies, Terms, Methodology, Disclosure, Applied, Searches];
+    public static readonly SitePage Profile = new("/profile", "What you're looking for · Role Radar",
+        "Describe the UK tech role you want: skills, level, pay, place and working pattern, and see how well each role matches. Saved only in this browser.",
+        Crawl: false);
+
+    public static readonly IReadOnlyList<SitePage> All = [Home, Insights, Advertisers, Check, About, ApiDocs, Blog, Status, Contact, Privacy, Cookies, Terms, Methodology, Disclosure, Applied, Searches, Profile];
 }
