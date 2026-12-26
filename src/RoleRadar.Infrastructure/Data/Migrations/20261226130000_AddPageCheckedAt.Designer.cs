@@ -132,6 +132,10 @@ partial class _20261226130000_AddPageCheckedAt
                 b.Property<DateTimeOffset>("FirstSeenAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("Fingerprint")
+                    .HasMaxLength(684)
+                    .HasColumnType("character varying(684)");
+
                 b.Property<DateTimeOffset>("LastSeenAt")
                     .HasColumnType("timestamp with time zone");
 

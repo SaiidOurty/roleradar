@@ -132,6 +132,10 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
 
+                b.Property<string>("Fingerprint")
+                    .HasMaxLength(684)
+                    .HasColumnType("character varying(684)");
+
                 b.Property<DateTimeOffset>("FirstSeenAt")
                     .HasColumnType("timestamp with time zone");
 

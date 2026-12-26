@@ -61,7 +61,7 @@ public static partial class ArrangementText
 
     /// <summary>"Two days a week from our Leeds office": days with a few words before the office.</summary>
     private static int? DaysAt(string text) =>
-        (DaysAtOffice().Match(text) is { Success: true } m ? m : DaysInBrackets().Match(text)) is { Success: true } found
+        new[] { DaysAtOffice(), OnSiteDays(), DaysToSite(), DaysInBrackets() }.Select(p => p.Match(text)).FirstOrDefault(m => m.Success) is { } found
             ? Number(found.Groups["n"].Value) : null;
 
     private static int? Number(string word) => word switch
@@ -109,24 +109,32 @@ public static partial class ArrangementText
         _ => Seniority.Mid,   // mid, mid-level, midlevel, intermediate
     };
 
-    [GeneratedRegex(@"\bfully remote\b|\b(largely|mainly|mostly|predominantly) remote\b|\b(location|working arrangement|working pattern|working model|work model|arrangement):?\s*remote\b|\bremote \(uk\)|\bremote[ -](role|position|job|opportunity|based)\b|\bwork(ing)? (fully )?remotely\b")]
+    [GeneratedRegex(@"\bfully remote\b|\b(largely|mainly|mostly|predominantly) remote\b|\b(location|working arrangement|working pattern|working model|work model|arrangement):?\s*remote\b|\bremote \(uk\)|\bremote[ -](role|position|job|opportunity|based)\b|\bwork(ing)? (fully )?remotely\b|\buk[ -]remote\b|\bremote,? uk\b")]
     private static partial Regex RemoteRole();
 
-    [GeneratedRegex(@"\b(role|position|job) is (fully |based )?(on[ -]?site|office[ -]based)\b|\bon[ -]?site in [a-z]")]
+    [GeneratedRegex(@"\b(role|position|job) is (fully |based )?(on[ -]?site|office[ -]based)\b|\bon[ -]?site in [a-z]|\|\s*on[ -]?site\s*\||\bon[ -]?site (5|five) days\b|\b(5|five) days (in|at) (the )?office\b")]
     private static partial Regex OnSite();
 
     /// <summary>"London (3 days a week)": a place followed by its office days in brackets.</summary>
     [GeneratedRegex(@"\((?<n>[1-4]|one|two|three|four)\s*days?\s*(a|per|each)\s*week\)")]
     private static partial Regex DaysInBrackets();
 
-    [GeneratedRegex(@"\b(?<n>[1-4]|one|two|three|four)\s*days?\s*(a|per|each)\s*week\s*(in|at|from)\s*(our|the|your)?\s*([a-z]+\s+){0,2}(office|site|hq)\b")]
+    [GeneratedRegex(@"\b(?<n>[1-4]|one|two|three|four)\s*days?\s*(a|per|each)\s*week\s*(in|at|from)\s*(our|the|your)?\s*([a-z]+\s+){0,3}(office|site|hq)\b")]
     private static partial Regex DaysAtOffice();
+
+    /// <summary>"You'll need to be on site 3 days a week": the site first, then its days.</summary>
+    [GeneratedRegex(@"\bon[ -]?site\s*(?:for\s*)?(?<n>[1-4]|one|two|three|four)\s*days?\s*(a|per|each)\s*week\b")]
+    private static partial Regex OnSiteDays();
+
+    /// <summary>"1 day per week to Heathrow": days travelling to a named site.</summary>
+    [GeneratedRegex(@"\b(?<n>[1-4]|one|two|three|four)\s*days?\s*(a|per|each)\s*week\s*(?:to|into)\s+(?:our |the )?(?!work\b|be\b|support\b|focus\b|help\b|start\b|develop\b|learn\b|study\b)[a-z]{3,}")]
+    private static partial Regex DaysToSite();
 
     /// <summary>
     /// A level naming this role: at the start of a line (a title) or after "a", "an", "as", "is" or "this", and before
     /// a singular job word. "Mentor junior developers" or "report to the Lead Engineer" name other people.
     /// </summary>
-    [GeneratedRegex(@"(?:^|\b(?:a|an|as|is|this)\s+)(?<level>junior|graduate|trainee|apprentice|entry[- ]level|mid[- ]?level|intermediate|senior|lead|principal)\s+(?:[\w#.+/&-]+\s+){0,3}?(?:developer|engineer|analyst|tester|consultant|architect|scientist|administrator|designer|programmer|technician|specialist|role|position|opportunity)\b", RegexOptions.Multiline)]
+    [GeneratedRegex(@"(?:^|\b(?:a|an|as|is|this)\s+)(?<level>junior|graduate|trainee|apprentice|entry[- ]level|mid[- ]?level|intermediate|senior|lead|principal),?\s+(?:[\w#.+/&-]+,?\s+){0,3}?(?:developer|engineer|analyst|tester|consultant|architect|scientist|administrator|designer|programmer|technician|specialist|role|position|opportunity)\b", RegexOptions.Multiline)]
     private static partial Regex RoleLevel();
 
     /// <summary>"Level: mid-senior", "Experience level: Senior": the advert labels it (the first level named counts).</summary>
