@@ -67,16 +67,9 @@ public static partial class WorkArrangements
 {
     public static WorkArrangement Read(JobListing listing)
     {
-        var text = $"{listing.Title} . {listing.Location} . {listing.Description}".ToLowerInvariant();
-
+        var text = ListingText(listing);
         var days = OfficeDaysIn(text);
-        var mode =
-            FullyRemote().IsMatch(text) ? WorkMode.Remote
-            : FullWeekInOffice().IsMatch(text) ? WorkMode.Office
-            : days is not null || Hybrid().IsMatch(text) ? WorkMode.Hybrid
-            : Remote().IsMatch(text) && !NotRemote().IsMatch(text) ? WorkMode.Remote
-            : Office().IsMatch(text) ? WorkMode.Office
-            : WorkMode.Unknown;
+        var mode = ModeIn(text, days);
 
         var ir35 = Ir35Undecided().IsMatch(text) ? Ir35.Unknown
             : OutsideIr35().IsMatch(text) ? Ir35.Outside : InsideIr35().IsMatch(text) ? Ir35.Inside : Ir35.Unknown;
@@ -95,8 +88,29 @@ public static partial class WorkArrangements
     /// the title naming contract or permanent as the employment term (not both); the board's own job type (Reed's
     /// "contract", "permanent", "temporary"); contract wording in the text that doesn't also say permanent.
     /// </summary>
+    /// <summary>
+    /// The work mode the advert's title, place and search snippet give, before the full advert is read: what tells a
+    /// role's work mode from the listing apart from one read from the full text (<see cref="RoleFactSources"/>).
+    /// </summary>
+    public static WorkMode ListingMode(JobListing listing)
+    {
+        var text = ListingText(listing);
+        return ModeIn(text, OfficeDaysIn(text));
+    }
+
+    private static string ListingText(JobListing listing) =>
+        $"{listing.Title} . {listing.Location} . {listing.Description}".ToLowerInvariant();
+
+    private static WorkMode ModeIn(string text, int? days) =>
+        FullyRemote().IsMatch(text) ? WorkMode.Remote
+        : FullWeekInOffice().IsMatch(text) ? WorkMode.Office
+        : days is not null || Hybrid().IsMatch(text) ? WorkMode.Hybrid
+        : Remote().IsMatch(text) && !NotRemote().IsMatch(text) ? WorkMode.Remote
+        : Office().IsMatch(text) ? WorkMode.Office
+        : WorkMode.Unknown;
+
     public static ContractEvidence Evidence(JobListing listing) =>
-        Evidence(listing, $"{listing.Title} . {listing.Location} . {listing.Description}".ToLowerInvariant());
+        Evidence(listing, ListingText(listing));
 
     private static ContractEvidence Evidence(JobListing listing, string text) =>
         OutsideIr35().IsMatch(text) || InsideIr35().IsMatch(text) ? ContractEvidence.Ir35
