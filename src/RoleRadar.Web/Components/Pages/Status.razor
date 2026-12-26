@@ -92,6 +92,31 @@ else
         </section>
 
         <section class="card">
+            <h2>Checking advert pages</h2>
+            <p>
+                Reed sometimes keeps an advert in its search after taking its page down. About once a day Ping asks each live
+                advert's page on reed.co.uk whether it's still there (just the answer, not the page), and closes adverts
+                whose page has gone. If Reed asks it to slow down or refuses, it waits for the next fetch.
+            </p>
+            <p><strong>Pages checked today: @details.PagesToday.Checked.ToString("N0"), closed: @details.PagesToday.Closed.ToString("N0"), blocked or no answer: @details.PagesToday.Blocked.ToString("N0")</strong></p>
+            @if (details.LastPagesRun is { } pr)
+            {
+                <p class="small">
+                    Last run @pr.StartedAt.ToString("d MMM HH:mm") UTC: checked @pr.Done.ToString("N0") of @pr.Due.ToString("N0") due,
+                    @UiFormat.Count(pr.Closed, "advert") closed.
+                    @if (pr.Stopped is { } why)
+                    {
+                        <span>Stopped early: @why.</span>
+                    }
+                </p>
+            }
+            else
+            {
+                <p class="muted small">No run recorded yet: the first one comes with the next fetch.</p>
+            }
+        </section>
+
+        <section class="card">
             <h2>Market history</h2>
             @if (history.Count == 0)
             {

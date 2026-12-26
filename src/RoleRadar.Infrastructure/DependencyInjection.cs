@@ -53,6 +53,8 @@ public static class DependencyInjection
         {
             c.Timeout = TimeSpan.FromSeconds(15);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; RoleRadar/1.0; +https://roleradar.uk)");
+            // The ordinary Accept a browser sends for a page; nothing else is dressed up.
+            c.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml");
         });
         services.AddHttpClient<CompaniesHouseClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddHttpClient<VisaSponsorClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
