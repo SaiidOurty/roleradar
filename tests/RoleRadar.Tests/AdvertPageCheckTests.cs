@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using RoleRadar.Core;
+using RoleRadar.Infrastructure.Data;
 using RoleRadar.Infrastructure.Ingestion;
 using RoleRadar.Infrastructure.Sources;
 using static RoleRadar.Tests.TestData;
@@ -101,6 +102,62 @@ public class AdvertPageCheckTests : IDisposable
 
         Assert.Equal(AdvertPageCheckService.MaxNoAnswersInARow, site.Requests.Count);
         Assert.All(await _db.NewContext().Listings.ToListAsync(), l => Assert.Null(l.PageCheckedAt ?? l.ClosedAt));
+        var run = await _db.NewContext().StepRuns.SingleAsync();
+        Assert.Equal((StepRun.Pages, 6, 0, 3), (run.Step, run.Due, run.Done, run.Failed));
+        Assert.Equal("3 answers in a row said nothing (last: Reed answered 403); the rest wait for the next poll", run.Stopped);
+    }
+
+    [Fact]
+    public async Task When_reed_asks_us_to_wait_we_wait_and_check_the_same_page_again()
+    {
+        // Round 3, PR 02: Reed's Cloudflare answered 403/429 after ~100 quick requests; a Retry-After is honoured.
+        _db.Context.Listings.Add(Advert("57623304", GonePage));
+        await _db.Context.SaveChangesAsync();
+        var calls = 0;
+        var site = new Site(_ => ++calls == 1 ? HttpStatusCode.TooManyRequests : HttpStatusCode.NotFound, retryAfter: TimeSpan.Zero);
+
+        Assert.Equal(1, await Service(site).RunAsync());
+
+        Assert.Equal(2, site.Requests.Count);
+        Assert.Equal(Now, (await _db.NewContext().Listings.SingleAsync()).ClosedAt);
+    }
+
+    [Fact]
+    public async Task A_wait_longer_than_two_minutes_ends_the_run_instead()
+    {
+        _db.Context.Listings.AddRange(Advert("1", LivePage), Advert("2", LivePage));
+        await _db.Context.SaveChangesAsync();
+        var site = new Site(_ => HttpStatusCode.TooManyRequests, retryAfter: TimeSpan.FromMinutes(30));
+
+        Assert.Equal(0, await Service(site).RunAsync());
+
+        Assert.Single(site.Requests);
+        Assert.Equal("Reed asked us to wait 30 minutes; the rest wait for the next poll", (await _db.NewContext().StepRuns.SingleAsync()).Stopped);
+    }
+
+    [Fact]
+    public void The_riskiest_adverts_are_checked_first()
+    {
+        // Round 3, PR 02: Noir posted 76 ".NET Developer" adverts, 74 of them gone from reed.co.uk.
+        var noir = Enumerable.Range(1, 6).Select(i => Advert($"5762330{i}", GonePage)).ToList();   // one advertiser, one title, many copies
+        var quiet = Listing("Data Analyst", "Harnham", externalId: "57617575");
+        quiet.LastSeenAt = Now.AddHours(-30);
+        var old = Listing("QA Engineer", "Acme", externalId: "old", firstSeenDaysAgo: 40);
+        var quietOldCopy = Advert("57623251", GonePage);
+        quietOldCopy.LastSeenAt = Now.AddHours(-30);
+        quietOldCopy.FirstSeenAt = Now.AddDays(-40);
+        var ordinary = Listing("Software Developer", "Fabrikam", externalId: "plain");
+        var neverChecked = Listing("Tester", "Contoso", externalId: "never");
+        ordinary.PageCheckedAt = Now.AddDays(-2);
+        List<JobListing> live = [ordinary, neverChecked, quiet, old, .. noir, quietOldCopy];
+
+        var order = AdvertPageCheckService.Order(live, live, Now, Now.AddHours(-24)).Select(l => l.ExternalId).ToList();
+
+        Assert.Equal("57623251", order[0]);                                           // quiet, old and a copy: three risks
+        Assert.Equal(["never", "plain"], order[^2..]);                                // no risk: unchecked first
+        Assert.True(order.IndexOf("57617575") < order.IndexOf("never"));
+        Assert.True(order.IndexOf("old") < order.IndexOf("never"));
+        Assert.True(order.IndexOf("57623301") < order.IndexOf("never"));
     }
 
     [Fact]
@@ -138,14 +195,17 @@ public class AdvertPageCheckTests : IDisposable
         Options.Create(new ReedOptions { MaxPageChecksPerRun = max }), Options.Create(new RoleRadarOptions()), new FixedClock(Now),
         NullLogger<AdvertPageCheckService>.Instance);
 
-    private sealed class Site(Func<HttpRequestMessage, HttpStatusCode> answer) : HttpMessageHandler
+    private sealed class Site(Func<HttpRequestMessage, HttpStatusCode> answer, TimeSpan? retryAfter = null) : HttpMessageHandler
     {
         public List<HttpRequestMessage> Requests { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Requests.Add(request);
-            return Task.FromResult(new HttpResponseMessage(answer(request)));
+            var response = new HttpResponseMessage(answer(request));
+            if (retryAfter is { } wait && !response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
+                response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(wait);
+            return Task.FromResult(response);
         }
     }
 }
