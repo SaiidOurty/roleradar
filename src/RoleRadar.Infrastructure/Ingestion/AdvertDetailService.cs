@@ -11,7 +11,8 @@ namespace RoleRadar.Infrastructure.Ingestion;
 /// Reads Reed's details for live adverts not yet read (newest first), then for adverts that have gone quiet (missing from
 /// recent searches) to see whether Reed has closed them (#165), then for those last read over a week ago so their
 /// applications count stays current; a capped number per poll. Closed adverts aren't read again.
-/// Only what the details say is kept (pay period, contract type, expiry, apply link, signal codes), never the full text.
+/// Only what the details say is kept (pay period, contract type, expiry, apply link, signal codes, the text's fingerprint),
+/// never the full text. Adverts read before a reader was added (no skills or no fingerprint yet) are read again.
 /// </summary>
 public sealed class AdvertDetailService(
     RoleRadarDbContext db,
@@ -31,7 +32,7 @@ public sealed class AdvertDetailService(
         var quietBefore = now.AddHours(-options.Value.RecheckQuietAfterHours);
         var due = await db.Listings
             .Where(l => l.Source == JobSource.Reed && l.LastSeenAt >= liveFrom && l.ClosedAt == null
-                        && (l.DetailsReadAt == null || l.DetailsReadAt < staleBefore || l.SkillNeeds == null
+                        && (l.DetailsReadAt == null || l.DetailsReadAt < staleBefore || l.SkillNeeds == null || l.Fingerprint == null
                             || (l.LastSeenAt < quietBefore && l.DetailsReadAt < l.LastSeenAt)))   // quiet, not re-read since
             .OrderBy(l => l.DetailsReadAt != null)
             .ThenBy(l => !(l.LastSeenAt < quietBefore && l.DetailsReadAt < l.LastSeenAt))

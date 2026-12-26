@@ -55,6 +55,12 @@ public sealed class JobListing
     /// </summary>
     public DateTimeOffset? ClosedAt { get; set; }
 
+    /// <summary>
+    /// When the advert's page on its job board was last checked and answered (fix prompt round 2, PR 4); null until it has
+    /// been. A page that has gone closes the advert (<see cref="AdvertClosure.Record"/>).
+    /// </summary>
+    public DateTimeOffset? PageCheckedAt { get; set; }
+
     /// <summary>The board's pay period ("per annum", "per day"), from the details call.</summary>
     public string? SalaryType { get; set; }
 
@@ -78,6 +84,13 @@ public sealed class JobListing
     /// the advert has been read for them; empty when it was read and names no known skill.
     /// </summary>
     public string? SkillNeeds { get; set; }
+
+    /// <summary>
+    /// A fingerprint of the full advert text (#215), stored by <see cref="AdvertFingerprint.Of"/>: what finds copies of one
+    /// advert in other towns or by other agencies. Null until the advert has been read for it; empty when it was read and
+    /// had too little text.
+    /// </summary>
+    public string? Fingerprint { get; set; }
 
     /// <summary>The site applications go to when it isn't the job board, such as "careers.acme.co.uk".</summary>
     public string? ApplyHost => Uri.TryCreate(ApplyUrl, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "") : null;

@@ -132,7 +132,8 @@ public static class Categories
             [S("Selenium", @"\bselenium\b"), S("Playwright", @"\bplaywright\b"), S("Cypress", @"\bcypress\b"), S("API testing", @"\bpostman\b|api test|rest ?assured"),
              S("Performance testing", @"performance test|load test|\bjmeter\b|\bk6\b|\bgatling\b"), S("BDD / Cucumber", @"\bbdd\b|\bcucumber\b|\bspecflow\b|\bgherkin\b"),
              S("ISTQB", @"\bistqb\b"), S("Manual testing", @"manual test"), S("Mobile testing", @"\bappium\b|mobile test"),
-             S("Java", @"\bjava\b"), S("C#", @"\bc#|\.net\b"), Python, S("JavaScript / TypeScript", @"\bjavascript\b|\btypescript\b"), CiCd]),
+             S("Java", @"\bjava\b"), S("C#", @"\bc#|\.net\b"), Python, S("JavaScript / TypeScript", @"\bjavascript\b|\btypescript\b"), CiCd,
+             S("Git", @"\bgit\b|\bgithub\b(?! actions)|\bgitlab\b(?! ci)|\bbitbucket\b")]),
 
         new("mobile", "Mobile", true,
             ["iOS developer", "Android developer", "Mobile developer", "Flutter developer", "React Native developer"],
