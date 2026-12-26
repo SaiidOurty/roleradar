@@ -59,7 +59,10 @@ else
                 {
                     <tr>
                         <td>@a.Name</td>
-                        <td>@UiFormat.Poster(a.Type)</td>
+                        <td>
+                            @UiFormat.Advertiser(a.Kind)
+                            @if (a.HighVolume) { <br /><span class="chip chip--need" title="@UiFormat.HighVolumeTitle(a)">High-volume poster</span> }
+                        </td>
                         <td class="num">@a.Adverts</td>
                         <td class="num">@a.Roles</td>
                         <td class="num @(a.RepostRate >= 0.25 ? "warn-text" : "")">@UiFormat.Percent(a.RepostRate)</td>
@@ -142,6 +145,6 @@ else
         };
         _snapshot = await Snapshots.GetAsync();
         _companies = _snapshot.Companies is { Count: > 0 };
-        _reports = AdvertiserSort.Apply(Insights.Advertisers(_snapshot.RolesIn(_category).ToList(), MinAdverts), _sort.Order, _descending);
+        _reports = AdvertiserSort.Apply(Insights.Advertisers(_snapshot.RolesIn(_category).ToList(), MinAdverts, _snapshot.CompanyFor, _snapshot.GeneratedAt), _sort.Order, _descending);
     }
 }
