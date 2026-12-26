@@ -61,6 +61,46 @@ public static class UkPlace
     public static bool IsBroadArea(string? name) =>
         !string.IsNullOrWhiteSpace(name) && (Countries.Contains(name.Trim()) || IsCounty(name.Trim()));
 
+    private static readonly System.Text.RegularExpressions.Regex TrailingPlace = new(
+        @"^(?<title>.+?)\s*(?:\s[-\u2013\u2014|]\s*(?<place>[^-\u2013\u2014|()]+)|\((?<place>[^()]+)\))\s*$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// A job title without a trailing place (round 3, PR 03): ".NET Developer - Colchester" and ".NET Developer (Colchester)"
+    /// posted at Colchester are ".NET Developer". Only a place the advert is at, or a county, region or nation, is taken
+    /// off: ".NET Developer - Azure" keeps its "Azure".
+    /// </summary>
+    public static string TitleWithoutPlace(string title, string? location)
+    {
+        var m = TrailingPlace.Match(title ?? "");
+        if (!m.Success) return title ?? "";
+        var place = m.Groups["place"].Value.Trim();
+        var at = Words(location);
+        var named = Words(place);
+        var isPlace = IsBroadArea(place) || (named.Count > 0 && at.Count > 0 && named.IsSubsetOf(at))
+                      || (Name(place) is { } n && Name(location) is { } here && string.Equals(n, here, StringComparison.OrdinalIgnoreCase));
+        return isPlace ? m.Groups["title"].Value.Trim() : title!;
+
+        static HashSet<string> Words(string? s) =>
+            Text.Canonicalise(s).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+    }
+
+    // Counties named after their county town, as canonical words.
+    private static readonly Dictionary<string, string> CountyTowns = new(StringComparer.Ordinal)
+    {
+        ["bedfordshire"] = "bedford", ["buckinghamshire"] = "buckingham", ["cambridgeshire"] = "cambridge",
+        ["cheshire"] = "chester", ["derbyshire"] = "derby", ["gloucestershire"] = "gloucester", ["hertfordshire"] = "hertford",
+        ["lancashire"] = "lancaster", ["leicestershire"] = "leicester", ["lincolnshire"] = "lincoln",
+        ["northamptonshire"] = "northampton", ["nottinghamshire"] = "nottingham", ["oxfordshire"] = "oxford",
+        ["staffordshire"] = "stafford", ["warwickshire"] = "warwick", ["worcestershire"] = "worcester", ["yorkshire"] = "york",
+    };
+
+    /// <summary>
+    /// A county named after its county town, read as that town ("leicestershire" is "leicester"), so a town and its county
+    /// count as one area when comparing adverts (round 3, PR 03). Any other word is returned as it is.
+    /// </summary>
+    public static string CountyAsTown(string word) => CountyTowns.GetValueOrDefault(word, word);
+
     private static string Tidy(string part)
     {
         var p = part.Trim().TrimEnd('.');

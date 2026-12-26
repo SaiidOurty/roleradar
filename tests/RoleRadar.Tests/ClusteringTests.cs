@@ -212,4 +212,21 @@ public class ClusteringTests
         var direct = Listing(company: "Ocado Technology", poster: PosterType.DirectEmployer);
         Assert.Same(direct, DuplicateClusterer.Cluster([agency, direct]).Single().Representative);
     }
+
+    [Fact]
+    public void A_town_and_its_county_are_one_area_when_two_advertisers_post_the_same_specific_job()
+    {
+        // Round 3, PR 03: "Leicester" and "Leicestershire" (Harnham 57617575 and 57608779) are one area. Harnham's own two
+        // adverts merge once both are read in full (their text fingerprints match, whatever the town); this is the
+        // weakest-evidence path, where two agencies post a near-identical, specific title in one area at the same pay.
+        var leicester = Listing("Graduate Data Analyst SQL Power BI", "Harnham", location: "Leicester", min: 30_000, max: 37_000,
+            description: "Join a growing insurer building reporting.", externalId: "57617575");
+        var county = Listing("Graduate Data Analyst SQL Power BI", "Hays", location: "Leicestershire", min: 30_000, max: 37_000,
+            description: "An exciting opportunity for an analyst at a leading business.", externalId: "57608779");
+        var elsewhere = Listing("Graduate Data Analyst SQL Power BI", "Hays", location: "Nottingham", min: 30_000, max: 37_000,
+            description: "An exciting opportunity for an analyst at a leading business.");
+
+        Assert.Single(DuplicateClusterer.Cluster([leicester, county]));
+        Assert.Equal(2, DuplicateClusterer.Cluster([leicester, elsewhere]).Count);
+    }
 }

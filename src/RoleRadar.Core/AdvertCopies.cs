@@ -8,13 +8,18 @@ public sealed record ListEntry(RoleView Lead, IReadOnlyList<RoleView> Copies)
 }
 
 /// <summary>
-/// Groups, for the role list only, one advertiser's same job title posted in several places on the same day: agencies
-/// post one vacancy to many towns at once (Noir's ".NET Developer" went to 45 places on 30 Nov 2026), and the clusterer
-/// rightly keeps different towns apart. The roles aren't merged: each keeps its page, score, pay and place in searches,
-/// so a wrong grouping costs a click, never data. The key is exact (advertiser, title words, day), so groups can't chain.
+/// Groups one advertiser's same job title posted in several places within <see cref="Window"/>: agencies post one
+/// vacancy to many towns (Noir's ".NET Developer" went to 45 places on 30 Nov 2026 and more over the next two weeks),
+/// and the clusterer rightly keeps different towns apart. A trailing place in the title (".NET Developer - Colchester")
+/// is ignored (round 3, PR 03). The roles aren't merged: each keeps its page, score, pay and place in searches, so a wrong
+/// grouping costs a click, never data. A role joins a group only within the window of the group's first role, so groups
+/// can't chain across months. Used by the role list and by the Insights counts.
 /// </summary>
 public static class AdvertCopies
 {
+    /// <summary>How far apart a copy's first advert date can be from its group's first role.</summary>
+    public static readonly TimeSpan Window = TimeSpan.FromDays(14);
+
     /// <summary>
     /// Entries in the order given: a group sits where its first role was, led by it. A role in a place its group already
     /// has stays its own entry (two roles kept apart in one town are different jobs).
@@ -22,28 +27,38 @@ public static class AdvertCopies
     public static IReadOnlyList<ListEntry> Collapse(IReadOnlyList<RoleView> roles)
     {
         var entries = new List<(RoleView Lead, List<RoleView> Copies, HashSet<string> Places)>();
-        var byKey = new Dictionary<string, int>(StringComparer.Ordinal);
+        var byKey = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         foreach (var role in roles)
         {
             var place = Place(role);
-            if (Key(role) is { } key && byKey.TryGetValue(key, out var at) && entries[at].Places.Add(place))
+            var key = Key(role);
+            if (key is not null && byKey.TryGetValue(key, out var groups) &&
+                groups.FirstOrDefault(g => Near(entries[g].Lead, role) && !entries[g].Places.Contains(place), -1) is var at && at >= 0)
             {
+                entries[at].Places.Add(place);
                 entries[at].Copies.Add(role);
                 continue;
             }
-            if (Key(role) is { } newKey) byKey.TryAdd(newKey, entries.Count);
+            if (key is not null)
+            {
+                if (!byKey.TryGetValue(key, out var list)) byKey[key] = list = [];
+                list.Add(entries.Count);
+            }
             entries.Add((role, [], new HashSet<string>(StringComparer.OrdinalIgnoreCase) { place }));
         }
         return entries.Select(e => new ListEntry(e.Lead, e.Copies)).ToList();
     }
+
+    private static bool Near(RoleView lead, RoleView role) =>
+        (lead.Cluster.FirstAdvertisedAt - role.Cluster.FirstAdvertisedAt).Duration() <= Window;
 
     private static string? Key(RoleView role)
     {
         var advert = role.Cluster.Representative;
         var advertiser = Text.PosterKey(advert.Company);
         if (string.IsNullOrWhiteSpace(advertiser)) return null;
-        var title = string.Join(' ', Text.TitleTokens(advert.Title).Order(StringComparer.Ordinal));
-        return $"{advertiser}|{title}|{role.Cluster.FirstAdvertisedAt.UtcDateTime:yyyy-MM-dd}";
+        var title = string.Join(' ', Text.TitleTokens(UkPlace.TitleWithoutPlace(advert.Title, advert.Location)).Order(StringComparer.Ordinal));
+        return $"{advertiser}|{title}";
     }
 
     private static string Place(RoleView role) => role.Cluster.Location.Trim();
