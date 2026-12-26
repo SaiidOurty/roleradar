@@ -120,7 +120,7 @@ public static class UiFormat
         }) + (run.Retries > 0 ? $", {Count(run.Retries, "retry", "retries")}" : "");
 
     /// <summary>Where a remote role is (#164): the advertised city is usually the agency's, not where you'd work.</summary>
-    public const string RemoteUk = "Remote (UK)";
+    public const string RemoteUk = RoleLocation.RemoteUk;
 
     /// <summary>How many advertised cities <see cref="AdvertisedUnder"/> names before "+N".</summary>
     private const int CitiesNamed = 4;
@@ -205,6 +205,7 @@ public static class UiFormat
         if (q.VisaSponsor) parts.Add("Visa sponsors");
         if (q.Skills is { Count: > 0 } skills) parts.Add($"Skills: {string.Join(", ", skills.Names)}");
         if (!q.IncludeTrainingSchemes) parts.Add("No training schemes");
+        if (!q.IncludeClearance) parts.Add("No security clearance");
         if (read.Near is { } near)
         {
             parts.Add($"Within {q.RadiusMiles} miles of {near}");

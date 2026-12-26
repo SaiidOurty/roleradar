@@ -30,11 +30,11 @@ public sealed class RoleReasonsTests : IAsyncLifetime
     [Fact]
     public void The_biggest_changes_come_first_and_labels_worth_no_points_are_left_out()
     {
-        // Reposted twice (-30) outweighs hidden pay (-10), which outweighs agency only (-5 since #183); ties keep the scorer's order.
+        // Reposted twice (-30) outweighs agency only and hidden pay (-10 each); the tie keeps the scorer's order.
         var role = Analysed(Listing(min: null, max: null, firstSeenDaysAgo: 30), Listing(min: null, max: null, firstSeenDaysAgo: 20),
             Listing(min: null, max: null, firstSeenDaysAgo: 10));
 
-        Assert.Equal("Re-posted 2 times · Salary hidden", RoleReasons.Line(role, Now));
+        Assert.Equal("Re-posted 2 times · Agency only", RoleReasons.Line(role, Now));
         Assert.Equal(-SignalScorer.AgencyOnlyPenalty, role.Signal.Flags.Single(f => f.Code == "agency-only").Points);
         Assert.DoesNotContain(RoleReasons.Top(role.Signal), f => f.Points == 0);
     }
@@ -43,7 +43,7 @@ public sealed class RoleReasonsTests : IAsyncLifetime
     public void Every_flag_the_scorer_can_raise_has_a_short_form()
     {
         var known = new[] { "direct-employer", "agency-only", "multi-agency", "many-places", "multi-location", "reposted", "long-running",
-            "fresh", "hidden-salary", "company-verified", "company-new", "company-failing", "company-is-agency", "scam.upfront-fee" };
+            "fresh", "hidden-salary", "copied-advert", "contract-no-rate", "visa-sponsor", "company-verified", "company-new", "company-failing", "company-is-agency", "scam.upfront-fee" };
         var role = Analysed(Listing()).Cluster;
 
         foreach (var code in known)

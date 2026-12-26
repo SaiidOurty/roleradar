@@ -25,7 +25,7 @@ public sealed class PostgresIntegrationTests : IDisposable
     private const string SharedNameCount = "20261214120000_AddPlaceSharedNameCount";
     private const string PayHistory = "20261217120000_AddPayHistory";
     private const string SkillNeedsMigration = "20261224120000_AddSkillNeeds";
-    private const string ClosedAtMigration = "20261224130000_AddClosedAt";
+    private const string LatestMigration = "20261226130000_AddPageCheckedAt";
 
     private readonly string? _database = Postgres.Available ? Postgres.CreateDatabase() : null;
 
@@ -37,7 +37,7 @@ public sealed class PostgresIntegrationTests : IDisposable
         await db.Database.MigrateAsync();
 
         Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(ClosedAtMigration, (await db.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.Equal(LatestMigration, (await db.Database.GetAppliedMigrationsAsync()).Last());
         Assert.False(db.Database.HasPendingModelChanges());
         await db.Database.MigrateAsync();   // a second start finds nothing to do
     }

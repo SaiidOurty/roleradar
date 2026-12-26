@@ -23,9 +23,10 @@ public sealed class DatabaseDownPagesTests : IDisposable
         });
         var snapshot = await app.Services.GetRequiredService<MarketSnapshotService>().RefreshAsync();
         var role = snapshot.Roles[0].Cluster;
+        var rolePage = $"/roles/{Uri.EscapeDataString(role.Key)}";
         var pages = new Dictionary<string, string>
         {
-            [$"/roles/{Uri.EscapeDataString(role.Key)}"] = WebUtility.HtmlEncode(role.Title),
+            [rolePage] = WebUtility.HtmlEncode(role.Title),
             ["/insights"] = "Market insights",
             ["/status"] = "Status",
         };
@@ -48,7 +49,10 @@ public sealed class DatabaseDownPagesTests : IDisposable
         {
             var body = answers[path].Body;
             Assert.Contains(shows, body);         // the page itself, from the snapshot
-            Assert.Contains(Unavailable, body);   // with a note where the database part would be
+            // With a note where the database part would be. A role page has none while Claude's explainer is off (fix
+            // prompt round 2, PR 8): it reads nothing from the database, so it has nothing to say is unavailable.
+            if (path == rolePage) Assert.DoesNotContain(Unavailable, body);
+            else Assert.Contains(Unavailable, body);
             foreach (var secret in new[] { _file, "Data Source", "Exception", "no such table", "   at " })
                 Assert.DoesNotContain(secret, body);
         }

@@ -48,6 +48,12 @@ public static class DependencyInjection
         // covers the whole call, retries and waits included, so it is the outer bound: three attempts plus two waits.
         services.AddHttpClient<ReedJobSource>(c => c.Timeout = JobBoardCallLimit).AddHttpMessageHandler(() => new RetryHandler());
         services.AddHttpClient<AdzunaJobSource>(c => c.Timeout = JobBoardCallLimit).AddHttpMessageHandler(() => new RetryHandler());
+        // A plain browser-like name: reed.co.uk answers HEAD for its job pages without one too, but some edges refuse blank ones.
+        services.AddHttpClient<AdvertPageChecker>(c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(15);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; RoleRadar/1.0; +https://roleradar.uk)");
+        });
         services.AddHttpClient<CompaniesHouseClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddHttpClient<VisaSponsorClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
         services.AddSingleton<PostcodeCache>();
@@ -65,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<MarketHistoryService>();
         services.AddScoped<CompanyCheckService>();
         services.AddScoped<AdvertDetailService>();
+        services.AddScoped<AdvertPageCheckService>();
         services.AddScoped<VisaSponsorService>();
         services.AddScoped<PlaceLocationService>();
         services.AddSingleton(_ => PostcodeDistricts.Load());   // read once from the embedded file

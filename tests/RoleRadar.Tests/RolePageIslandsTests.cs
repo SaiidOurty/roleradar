@@ -8,7 +8,7 @@ namespace RoleRadar.Tests;
 
 /// <summary>
 /// #146: a role page is static, with live islands only for the parts you interact with (the applied panel and the
-/// Claude explainer). A role can list hundreds of adverts; an interactive page made the browser rebuild them all on load.
+/// match panel; Claude's explainer became a static card shown only with a result, fix prompt round 2, PR 8). A role can list hundreds of adverts; an interactive page made the browser rebuild them all on load.
 /// </summary>
 public sealed partial class RolePageIslandsTests : IAsyncLifetime
 {
@@ -19,7 +19,7 @@ public sealed partial class RolePageIslandsTests : IAsyncLifetime
         _app = await RealApp.StartAsync(new Dictionary<string, string> { ["ConnectionStrings:RoleRadar"] = $"Data Source={_file}" });
 
     [Fact]
-    public async Task The_adverts_table_is_static_and_only_the_applied_panel_match_panel_and_explainer_are_interactive()
+    public async Task The_adverts_table_is_static_and_only_the_applied_panel_and_match_panel_are_interactive()
     {
         var snapshot = await _app.Services.GetRequiredService<MarketSnapshotService>().GetAsync();
         var role = snapshot.Roles.First(r => r.Cluster.Listings.Count > 1);
@@ -28,14 +28,13 @@ public sealed partial class RolePageIslandsTests : IAsyncLifetime
         var islands = Islands(page);
         var outside = WebUtility.HtmlDecode(IslandBlock().Replace(page, ""));
 
-        Assert.Equal(3, islands.Count);                                         // the applied panel, the match panel (F6) and the explainer
-        Assert.Contains(islands, i => i.Contains("What is this job really?"));  // the explainer, prerendered
+        Assert.Equal(2, islands.Count);                                         // the applied panel and the match panel (F6)
+        Assert.DoesNotContain("What is this job really?", page);                // no Claude key here, so no explainer at all
         Assert.Contains("Title as advertised", outside);                        // the adverts table stays outside them
         Assert.Contains("Why this score", outside);
         Assert.Contains($"<h1", outside);
-        Assert.DoesNotContain("What is this job really?", outside);
         // The match needs the profile in the browser: prerendered empty and placed low, so its arrival moves nothing on screen.
-        Assert.Single(islands, i => !i.Contains("applied-card") && !i.Contains("What is this job really?") && !i.Contains("<section"));
+        Assert.Single(islands, i => !i.Contains("applied-card") && !i.Contains("<section"));
     }
 
     [Fact]

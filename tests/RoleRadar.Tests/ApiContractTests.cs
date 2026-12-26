@@ -19,7 +19,7 @@ public class ApiContractTests
     [Fact]
     public void Roles_keep_their_fields() => Assert.Equal(
         "id,title,category,stack,categoryReason,location,locations,seniority,adverts,posters,agencies,reposts,salary,firstSeen,lastSeen," +
-        "score,verdict,flags,visaSponsor,sponsorshipWording,visaPay,applications,workMode,officeDays,contract,ir35,manyPlaces,distance,skills,trainingScheme,url",
+        "score,verdict,flags,visaSponsor,sponsorshipWording,visaPay,applications,workMode,officeDays,contract,ir35,manyPlaces,distance,skills,trainingScheme,url,sources,advertisedLocation,locationCount",
         Fields(RoleSummary.From(Role(Listing()))));
 
     [Fact]
@@ -33,6 +33,17 @@ public class ApiContractTests
         Assert.Equal("essential,niceToHave", string.Join(",", json.EnumerateObject().Select(p => p.Name)));
         Assert.Equal(["C#", "SQL"], json.GetProperty("essential").EnumerateArray().Select(e => e.GetString()!));
         Assert.Equal(["Azure"], json.GetProperty("niceToHave").EnumerateArray().Select(e => e.GetString()!));
+    }
+
+    [Fact]
+    public void A_role_says_where_its_work_mode_seniority_and_skills_came_from()
+    {
+        // Fix prompt round 2: added at the end; "listing", "advert", "unknown", and for skills "none-found" or "not-read".
+        var json = JsonDocument.Parse(JsonSerializer.Serialize(RoleSummary.From(Role(Listing("Senior .NET Developer - Remote"))), Web))
+            .RootElement.GetProperty("sources");
+
+        Assert.Equal("workMode,seniority,skills", string.Join(",", json.EnumerateObject().Select(p => p.Name)));
+        Assert.Equal(["listing", "listing", "not-read"], json.EnumerateObject().Select(p => p.Value.GetString()!));
     }
 
     [Fact]

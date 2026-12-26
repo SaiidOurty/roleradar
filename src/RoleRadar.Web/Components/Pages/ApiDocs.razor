@@ -57,6 +57,13 @@
         it's true exactly when <code>basis</code> is <code>estimated</code>.
     </p>
     <p>
+        <code>location</code> is <code>Remote (UK)</code> when the role is remote (<code>workMode</code> is <code>Remote</code>):
+        the city a remote advert is filed under is usually the agency's office, not where you'd work.
+        <code>advertisedLocation</code> always gives the place the advert names.
+        <code>locations</code> lists at most 5 of the places a role is listed under, and <code>locationCount</code> says how
+        many there are; <code>/api/roles/{id}</code> lists them all. Distances and <code>near</code> searches use every place.
+    </p>
+    <p>
         <code>url</code> links to the role's advert on its job board (the advert the role's title and pay come from), or is
         null when no advert has a link. Every advert's link is on <code>/api/roles/{id}</code>.
     </p>
@@ -112,7 +119,9 @@
           "visaSponsor": true, "workMode": "Hybrid", "officeDays": 2, "contract": false, "ir35": "Unknown",
           "skills": { "essential": ["C#", "SQL Server"], "niceToHave": ["Azure"] },
           "trainingScheme": false,
-          "url": "https://www.reed.co.uk/jobs/net-developer/57623284"
+          "url": "https://www.reed.co.uk/jobs/net-developer/57623284",
+          "advertisedLocation": "Leeds",
+          "locationCount": 1
         }]
         """;
 

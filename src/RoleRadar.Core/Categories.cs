@@ -39,6 +39,9 @@ public static class Categories
     public const string AllKey = "all";
     public const string GeneralKey = "software";
 
+    /// <summary>Software testing; factory and lab quality jobs are kept out of it (<see cref="NonSoftwareQuality"/>).</summary>
+    public const string QaKey = "qa";
+
     private static Skill S(string name, string pattern) =>
         new(name, new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled));
 
@@ -121,7 +124,7 @@ public static class Categories
             [Aws, Azure, Gcp, Kubernetes, Docker, Terraform, CiCd, Linux, S("Ansible", @"\bansible\b"), S("Monitoring", @"\bprometheus\b|\bgrafana\b|\bdatadog\b|\bnew relic\b|observability"),
              S("Scripting (Bash/PowerShell)", @"\bbash\b|\bpowershell\b|\bshell script"), Python, S("Go", @"\bgolang\b|\bgo\b(?= |,|/)")]),
 
-        new("qa", "QA & testing", true,
+        new(QaKey, "QA & testing", true,
             ["Test automation engineer", "QA engineer", "Software tester"],
             ["test", "tester", "testing", "qa", "quality assurance", "sdet", "test automation", "automation tester", "test engineer",
              "test analyst", "test lead", "quality engineer"],
@@ -129,7 +132,8 @@ public static class Categories
             [S("Selenium", @"\bselenium\b"), S("Playwright", @"\bplaywright\b"), S("Cypress", @"\bcypress\b"), S("API testing", @"\bpostman\b|api test|rest ?assured"),
              S("Performance testing", @"performance test|load test|\bjmeter\b|\bk6\b|\bgatling\b"), S("BDD / Cucumber", @"\bbdd\b|\bcucumber\b|\bspecflow\b|\bgherkin\b"),
              S("ISTQB", @"\bistqb\b"), S("Manual testing", @"manual test"), S("Mobile testing", @"\bappium\b|mobile test"),
-             S("Java", @"\bjava\b"), S("C#", @"\bc#|\.net\b"), Python, S("JavaScript / TypeScript", @"\bjavascript\b|\btypescript\b"), CiCd]),
+             S("Java", @"\bjava\b"), S("C#", @"\bc#|\.net\b"), Python, S("JavaScript / TypeScript", @"\bjavascript\b|\btypescript\b"), CiCd,
+             S("Git", @"\bgit\b|\bgithub\b(?! actions)|\bgitlab\b(?! ci)|\bbitbucket\b")]),
 
         new("mobile", "Mobile", true,
             ["iOS developer", "Android developer", "Mobile developer", "Flutter developer", "React Native developer"],
@@ -352,6 +356,8 @@ public static class CategoryClassifier
                 .ThenByDescending(x => IsHint(x.Category))
                 .ThenBy(x => x.Order)
                 .First();
+            // "Quality Engineer" at a busbar maker isn't software testing (fix prompt round 2, PR 5).
+            if (best.Category.Key == Categories.QaKey && NonSoftwareQuality.Is(title, description)) return null;
             return new(best.Category, CategoryReason.Title, [best.Hit!.Value.Term]);
         }
 
