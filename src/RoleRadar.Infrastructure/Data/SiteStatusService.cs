@@ -14,6 +14,10 @@ namespace RoleRadar.Infrastructure.Data;
 /// <param name="LastDetailsRun">The latest run reading advert details, if any.</param>
 /// <param name="PagesToday">Advert pages checked since midnight (UTC), adverts they closed, and answers that said nothing (round 3, PR 02).</param>
 /// <param name="LastPagesRun">The latest run checking advert pages, if any.</param>
+/// <param name="Unmatched">
+/// Live advertisers looked up on Companies House and not found (round 3, PR 13), most adverts first, at most
+/// <see cref="SiteStatusService.UnmatchedShown"/>; <c>UnmatchedCount</c> is all of them.
+/// </param>
 public sealed record SiteStatus(
     int Listings,
     int CachedInsights,
@@ -25,7 +29,9 @@ public sealed record SiteStatus(
     (int Read, int Live) ReadInFull = default,
     StepRun? LastDetailsRun = null,
     (int Checked, int Closed, int Blocked) PagesToday = default,
-    StepRun? LastPagesRun = null)
+    StepRun? LastPagesRun = null,
+    IReadOnlyList<(string Name, int Adverts)>? Unmatched = null,
+    int UnmatchedCount = 0)
 {
     /// <summary>The share of live adverts read in full, rounded; null when there are none.</summary>
     public int? ReadInFullPercent => ReadInFull.Live == 0 ? null : (int)Math.Round(100.0 * ReadInFull.Read / ReadInFull.Live);
@@ -35,6 +41,9 @@ public sealed record SiteStatus(
 public sealed class SiteStatusService(RoleRadarDbContext db, IOptions<RoleRadarOptions> radar, TimeProvider clock, ILogger<SiteStatusService> log)
 {
     public const int RecentRunCount = 12;
+
+    /// <summary>The most unmatched advertisers listed by name on the status page.</summary>
+    public const int UnmatchedShown = 50;
 
     /// <summary>The status details, or unavailable while the database can't be read.</summary>
     public Task<OptionalRead<SiteStatus?>> TryGetAsync(CancellationToken ct = default) =>
@@ -60,8 +69,27 @@ public sealed class SiteStatusService(RoleRadarDbContext db, IOptions<RoleRadarO
         var pageRuns = await db.StepRuns.AsNoTracking().Where(r => r.Step == StepRun.Pages && r.StartedAt >= today)
             .Select(r => new { r.Done, r.Closed, r.Failed }).ToListAsync(ct);
         var pagesToday = (pageRuns.Sum(r => r.Done), pageRuns.Sum(r => r.Closed), pageRuns.Sum(r => r.Failed));
+        var (unmatched, unmatchedCount) = await UnmatchedAsync(liveFrom, ct);
         return new SiteStatus(listings, insights, checkedCount, found, sponsorRead, history, runs, readInFull, lastDetails,
-            pagesToday, await LastRunAsync(StepRun.Pages, ct));
+            pagesToday, await LastRunAsync(StepRun.Pages, ct), unmatched, unmatchedCount);
+    }
+
+    /// <summary>
+    /// Live advertisers the register lookup didn't find, named as their adverts most often spell them. Grouped in memory:
+    /// names are normalised by <see cref="Text.PosterKey"/>, which SQL can't run (as in the lookup itself). Two columns only.
+    /// </summary>
+    private async Task<(IReadOnlyList<(string Name, int Adverts)> Shown, int Count)> UnmatchedAsync(DateTimeOffset liveFrom, CancellationToken ct)
+    {
+        var notFound = (await db.Companies.AsNoTracking().Where(c => !c.Found).Select(c => c.PosterKey).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        if (notFound.Count == 0) return ([], 0);
+        var all = (await db.Listings.AsNoTracking().Where(l => l.LastSeenAt >= liveFrom && l.ClosedAt == null).Select(l => l.Company).ToListAsync(ct))
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .GroupBy(Text.PosterKey)
+            .Where(g => notFound.Contains(g.Key))
+            .Select(g => (Name: g.CountBy(c => c).MaxBy(kv => kv.Value).Key, Adverts: g.Count()))
+            .OrderByDescending(x => x.Adverts).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return (all.Take(UnmatchedShown).ToList(), all.Count);
     }
 
     private Task<StepRun?> LastRunAsync(string step, CancellationToken ct) =>
