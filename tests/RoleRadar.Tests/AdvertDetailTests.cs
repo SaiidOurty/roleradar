@@ -132,14 +132,99 @@ public class AdvertDetailTests : IDisposable
     }
 
     [Fact]
-    public async Task Stops_at_the_first_error_and_tries_again_next_poll()
+    public async Task Stops_after_four_failures_in_a_row_records_why_and_tries_again_next_poll()
     {
         _db.Context.Listings.AddRange(Listing(externalId: "1"), Listing(externalId: "2"));
         await _db.Context.SaveChangesAsync();
+        var board = new FakeBoard(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
 
-        Assert.Equal(0, await Service(new FakeBoard(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests))).RunAsync());
+        Assert.Equal(0, await Service(board).RunAsync());
+
+        Assert.Equal(AdvertDetailService.MaxFailuresInARow, board.Paths.Count);   // the same advert, retried
         Assert.False(await _db.NewContext().Listings.AnyAsync(l => l.DetailsReadAt != null));
+        var run = await _db.NewContext().StepRuns.SingleAsync();
+        Assert.Equal((StepRun.Details, 2, 0, 4), (run.Step, run.Due, run.Done, run.Failed));
+        Assert.Equal("4 failed calls in a row (last: Reed answered 429); the rest wait for the next poll", run.Stopped);
     }
+
+    [Fact]
+    public async Task One_rate_limited_answer_no_longer_ends_the_run()
+    {
+        // Round 3, PR 01: a single null used to end the whole run, leaving most adverts unread.
+        _db.Context.Listings.AddRange(Listing(externalId: "1"), Listing(externalId: "2"));
+        await _db.Context.SaveChangesAsync();
+        var calls = 0;
+        var board = new FakeBoard(_ => ++calls == 1 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : Json(Details));
+
+        Assert.Equal(2, await Service(board).RunAsync());
+
+        var run = await _db.NewContext().StepRuns.SingleAsync();
+        Assert.Equal((2, 2, 1), (run.Due, run.Done, run.Failed));
+        Assert.Null(run.Stopped);
+    }
+
+    [Fact]
+    public async Task A_dropped_connection_counts_as_a_failure_not_a_crash()
+    {
+        _db.Context.Listings.Add(Listing(externalId: "1"));
+        await _db.Context.SaveChangesAsync();
+        var calls = 0;
+        var board = new FakeBoard(_ => ++calls == 1 ? throw new HttpRequestException("reset") : Json(Details));
+
+        Assert.Equal(1, await Service(board).RunAsync());
+        Assert.Equal(1, (await _db.NewContext().StepRuns.SingleAsync()).Failed);
+    }
+
+    [Fact]
+    public async Task Unread_adverts_keep_their_share_when_re_reads_pile_up()
+    {
+        // Round 3, PR 01: re-reads of week-old adverts must not starve ones never read (reed-57567754 was still unread).
+        var rereads = Enumerable.Range(1, 10).Select(i =>
+        {
+            var l = Listing(externalId: $"old{i}", firstSeenDaysAgo: 1);
+            l.DetailsReadAt = Now.AddDays(-9);
+            l.SkillNeeds = "+SQL";
+            return l;
+        }).ToList();
+        var unread = Listing(externalId: "57567754", firstSeenDaysAgo: 3);
+        _db.Context.Listings.AddRange([.. rereads, unread]);
+        await _db.Context.SaveChangesAsync();
+        var board = new FakeBoard(_ => Json(Details));
+
+        Assert.Equal(4, await Service(board, max: 4).RunAsync());
+
+        Assert.Equal("/api/1.0/jobs/57567754", board.Paths[0]);
+        Assert.Equal(4, board.Paths.Count);
+    }
+
+    [Fact]
+    public async Task A_backlog_of_unread_adverts_is_read_beyond_the_cap()
+    {
+        _db.Context.Listings.AddRange(Enumerable.Range(1, 5).Select(i => Listing(externalId: $"{i}")));
+        await _db.Context.SaveChangesAsync();
+        var board = new FakeBoard(_ => Json(Details));
+
+        Assert.Equal(5, await Service(board, max: 2, backfill: 10).RunAsync());
+    }
+
+    [Theory]
+    [InlineData(1500, 500, 300, 70, 1200, 1410, 90)]   // a backlog: 210 of the cap plus 1,200 extra; re-reads get the other 90
+    [InlineData(0, 500, 300, 70, 1200, 0, 300)]        // nothing unread: re-reads use the whole cap
+    [InlineData(50, 500, 300, 70, 1200, 50, 250)]      // a few unread: all read, re-reads fill the rest
+    [InlineData(1500, 0, 300, 70, 0, 300, 0)]          // no re-reads and no backfill: unread use the whole cap
+    [InlineData(1500, 500, 300, 70, 0, 210, 90)]       // no backfill: the 70% share
+    public void Splits_each_run_between_unread_adverts_and_re_reads(int unread, int rereads, int cap, int percent, int backfill, int wantUnread, int wantRereads) =>
+        Assert.Equal((wantUnread, wantRereads), AdvertDetailService.Split(unread, rereads, cap, percent, backfill));
+
+    [Theory]
+    [InlineData(1, null, 15, 15)]
+    [InlineData(2, null, 15, 30)]
+    [InlineData(3, null, 15, 60)]
+    [InlineData(1, 45, 15, 45)]      // Reed asked for longer
+    [InlineData(1, 600, 15, 120)]    // but never more than two minutes
+    public void Waits_longer_after_each_failure_and_honours_retry_after(int failures, int? retryAfter, int baseSeconds, int wantSeconds) =>
+        Assert.Equal(TimeSpan.FromSeconds(wantSeconds),
+            AdvertDetailService.RetryPause(failures, retryAfter is { } s ? TimeSpan.FromSeconds(s) : null, baseSeconds));
 
     [Fact]
     public async Task A_job_reed_no_longer_has_is_marked_read()
@@ -177,9 +262,9 @@ public class AdvertDetailTests : IDisposable
 
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body) };
 
-    private AdvertDetailService Service(FakeBoard board, string? key = "test-key", int max = 300)
+    private AdvertDetailService Service(FakeBoard board, string? key = "test-key", int max = 300, int backfill = 0)
     {
-        var options = Options.Create(new ReedOptions { ApiKey = key, MaxDetailsPerRun = max });
+        var options = Options.Create(new ReedOptions { ApiKey = key, MaxDetailsPerRun = max, MaxBackfillPerRun = backfill, DetailsRetryPauseSeconds = 0 });
         var reed = new ReedJobSource(new HttpClient(board), options, NullLogger<ReedJobSource>.Instance);
         return new AdvertDetailService(_db.Context, reed, options, Options.Create(new RoleRadarOptions()), new FixedClock(Now),
             NullLogger<AdvertDetailService>.Instance);
@@ -372,7 +457,7 @@ public class ApplicationCountTests : IDisposable
 
     private AdvertDetailService Service(Board board)
     {
-        var options = Options.Create(new ReedOptions { ApiKey = "test-key" });
+        var options = Options.Create(new ReedOptions { ApiKey = "test-key", DetailsRetryPauseSeconds = 0 });
         var reed = new ReedJobSource(new HttpClient(board), options, NullLogger<ReedJobSource>.Instance);
         return new AdvertDetailService(_db.Context, reed, options, Options.Create(new RoleRadarOptions()), new FixedClock(Now),
             NullLogger<AdvertDetailService>.Instance);

@@ -384,6 +384,48 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ingestion_runs");
             });
 
+        modelBuilder.Entity("RoleRadar.Infrastructure.Data.StepRun", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Closed")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Done")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Due")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Failed")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("FinishedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Step")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("Stopped")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Step", "Id");
+
+                b.ToTable("step_runs");
+            });
+
         modelBuilder.Entity("RoleRadar.Infrastructure.Data.RoleInsight", b =>
             {
                 b.Property<string>("ClusterKey")

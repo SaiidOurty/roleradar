@@ -65,6 +65,33 @@ else
         var runs = details.RecentRuns;
 
         <section class="card">
+            <h2>Reading adverts in full</h2>
+            <p>
+                Search results only carry a short snippet, so Ping reads each live advert's full text once to find its skills,
+                office days, seniority and requirements. It keeps what it finds, never the text.
+            </p>
+            @if (details.ReadInFullPercent is { } readPercent)
+            {
+                <p><strong>Adverts read in full: @details.ReadInFull.Read.ToString("N0") of @details.ReadInFull.Live.ToString("N0") live (@readPercent%)</strong></p>
+            }
+            @if (details.LastDetailsRun is { } dr)
+            {
+                <p class="small">
+                    Last run @dr.StartedAt.ToString("d MMM HH:mm") UTC: read @dr.Done.ToString("N0") of @dr.Due.ToString("N0") due,
+                    @UiFormat.Count(dr.Closed, "advert") closed by Reed, @UiFormat.Count(dr.Failed, "failed call").
+                    @if (dr.Stopped is { } why)
+                    {
+                        <span>Stopped early: @why.</span>
+                    }
+                </p>
+            }
+            else
+            {
+                <p class="muted small">No run recorded yet: the first one comes with the next fetch.</p>
+            }
+        </section>
+
+        <section class="card">
             <h2>Market history</h2>
             @if (history.Count == 0)
             {

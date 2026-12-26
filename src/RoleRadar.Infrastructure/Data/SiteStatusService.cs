@@ -1,12 +1,17 @@
+using RoleRadar.Core;
 using RoleRadar.Infrastructure.Companies;
+using RoleRadar.Infrastructure.Ingestion;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace RoleRadar.Infrastructure.Data;
 
 /// <summary>What the status page shows from the database.</summary>
 /// <param name="History">One entry per recorded day, oldest first; Backfilled when every row that day was rebuilt.</param>
 /// <param name="RecentRuns">The latest fetches, newest first.</param>
+/// <param name="ReadInFull">Live Reed adverts whose full text has been read, of all live Reed adverts (round 3, PR 01).</param>
+/// <param name="LastDetailsRun">The latest run reading advert details, if any.</param>
 public sealed record SiteStatus(
     int Listings,
     int CachedInsights,
@@ -14,10 +19,16 @@ public sealed record SiteStatus(
     int CompaniesFound,
     VisaSponsorRead? LatestSponsorRead,
     IReadOnlyList<(DateOnly Day, bool Backfilled)> History,
-    IReadOnlyList<IngestionRun> RecentRuns);
+    IReadOnlyList<IngestionRun> RecentRuns,
+    (int Read, int Live) ReadInFull = default,
+    StepRun? LastDetailsRun = null)
+{
+    /// <summary>The share of live adverts read in full, rounded; null when there are none.</summary>
+    public int? ReadInFullPercent => ReadInFull.Live == 0 ? null : (int)Math.Round(100.0 * ReadInFull.Read / ReadInFull.Live);
+}
 
 /// <summary>Reads the status page's figures, so the page itself never queries the database.</summary>
-public sealed class SiteStatusService(RoleRadarDbContext db, ILogger<SiteStatusService> log)
+public sealed class SiteStatusService(RoleRadarDbContext db, IOptions<RoleRadarOptions> radar, TimeProvider clock, ILogger<SiteStatusService> log)
 {
     public const int RecentRunCount = 12;
 
@@ -36,6 +47,11 @@ public sealed class SiteStatusService(RoleRadarDbContext db, ILogger<SiteStatusS
         var history = days.GroupBy(d => d.Day).OrderBy(g => g.Key).Select(g => (g.Key, g.All(d => d.Backfilled))).ToList();
         // Ids increase with time, so the newest runs are the highest ids.
         var runs = await db.IngestionRuns.AsNoTracking().OrderByDescending(r => r.Id).Take(RecentRunCount).ToListAsync(ct);
-        return new SiteStatus(listings, insights, checkedCount, found, sponsorRead, history, runs);
+        // Live as the analysis counts it: seen in a search within the live window and not closed.
+        var liveFrom = clock.GetUtcNow().AddDays(-radar.Value.LiveWindowDays);
+        var live = db.Listings.Where(l => l.Source == JobSource.Reed && l.LastSeenAt >= liveFrom && l.ClosedAt == null);
+        var readInFull = (await live.CountAsync(l => l.SkillNeeds != null, ct), await live.CountAsync(ct));
+        var lastDetails = await db.StepRuns.AsNoTracking().Where(r => r.Step == StepRun.Details).OrderByDescending(r => r.Id).FirstOrDefaultAsync(ct);
+        return new SiteStatus(listings, insights, checkedCount, found, sponsorRead, history, runs, readInFull, lastDetails);
     }
 }
