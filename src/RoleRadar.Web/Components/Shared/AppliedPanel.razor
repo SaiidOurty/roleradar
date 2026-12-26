@@ -25,9 +25,13 @@
         {
             <h2 id="applied-title">You applied for this role</h2>
             <p>
-                Marked as applied <strong>@UiFormat.Ago(m.Applied.AppliedAt, Clock.GetUtcNow())</strong>
+                Applied <strong>@UiFormat.Ago(m.Applied.AppliedAt, Clock.GetUtcNow())</strong>
                 (@m.Applied.AppliedAt.ToString("d MMM yyyy"))@(m.Applied.Via is { } via ? $", through {via}" : "").
             </p>
+            <label class="stage-pick">
+                Applied on
+                <input type="date" value="@UiFormat.UkDate(m.Applied.AppliedAt).ToString("yyyy-MM-dd")" max="@Today.ToString("yyyy-MM-dd")" @onchange="SetAppliedOnAsync" />
+            </label>
             @if (m.NewAdverts.Count > 0)
             {
                 <div class="note">
@@ -119,6 +123,7 @@
         if (!firstRender || _role is null) return;
         await Applied.LoadAsync();
         _match = Applied.Match(Role);
+        _appliedOn = Today;
         _loaded = true;
         StateHasChanged();
     }
@@ -136,6 +141,10 @@
                 }
                 <option value="the employer directly">The employer directly</option>
             </select>
+            <label class="applied-on">
+                Applied on
+                <input type="date" @bind="_appliedOn" @bind:format="yyyy-MM-dd" max="@Today.ToString("yyyy-MM-dd")" disabled="@(!_loaded)" />
+            </label>
             <button type="button" class="btn btn--small" disabled="@(!_loaded)" @onclick="AddAsync" data-track="@Analytics.Track(AnalyticsEvents.AppliedMark)">Mark as applied</button>
             @if (offerInterested)
             {
@@ -156,9 +165,23 @@
         _match = Applied.Match(Role);
     }
 
+    /// <summary>The day they applied, today unless changed (round 3, PR 08).</summary>
+    private DateOnly? _appliedOn;
+
     private async Task AddAsync()
     {
         await Applied.AddAsync(Role, _via, Clock.GetUtcNow());
+        _match = Applied.Match(Role);
+        if (_appliedOn is { } on && on != Today && _match is { } m) await SetAppliedOnAsync(m.Applied, on);
+    }
+
+    private Task SetAppliedOnAsync(ChangeEventArgs e) =>
+        DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var on)
+            ? SetAppliedOnAsync(_match!.Applied, on) : Task.CompletedTask;
+
+    private async Task SetAppliedOnAsync(AppliedRole applied, DateOnly on)
+    {
+        await Applied.AppliedOnAsync(applied, on, Role, Today);
         _match = Applied.Match(Role);
     }
 

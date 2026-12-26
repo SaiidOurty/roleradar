@@ -81,6 +81,34 @@ public static class Applications
 
     private static DateOnly FirstFollowUp(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime).AddDays(FollowUpAfterDays);
 
+    /// <summary>
+    /// The day someone says they applied (round 3, PR 08: applied on 25 Dec, marked on 26 Dec). Stored at noon UTC so
+    /// it reads as that day in the UK. The dated "Applied" step moves with it, a follow-up still on its suggested day
+    /// moves too (one set by hand stays), and when the role is known the adverts posted after that day count as new.
+    /// A day in the future, or on an application not yet made, changes nothing.
+    /// </summary>
+    public static AppliedRole AppliedOn(AppliedRole a, DateOnly on, RoleCluster? role, DateOnly today)
+    {
+        if (on > today || !HasApplied(a)) return a;
+        var at = new DateTimeOffset(on.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
+        var history = HistoryOf(a).ToList();
+        var step = history.FindIndex(s => s.Status == ApplicationStatus.Applied);
+        if (step >= 0) history[step] = history[step] with { At = at };
+        var adverts = role is null ? a.Adverts
+            : a.Adverts.Except(role.Listings.Where(l => AdvertDay(l) > on).Select(l => l.SourceKey), StringComparer.Ordinal)
+                .Union(role.Listings.Where(l => AdvertDay(l) <= on).Select(l => l.SourceKey), StringComparer.Ordinal).ToList();
+        return a with
+        {
+            AppliedAt = at,
+            History = history.OrderBy(s => s.At).ToList(),
+            FollowUpOn = a.FollowUpOn == FirstFollowUp(a.AppliedAt) ? FirstFollowUp(at) : a.FollowUpOn,
+            Adverts = adverts,
+        };
+    }
+
+    /// <summary>The day an advert went up.</summary>
+    private static DateOnly AdvertDay(JobListing l) => DateOnly.FromDateTime(l.AdvertisedFrom.UtcDateTime);
+
     /// <summary>The application with a new follow-up day, or none.</summary>
     public static AppliedRole FollowUp(AppliedRole applied, DateOnly? on) => applied with { FollowUpOn = on };
 
