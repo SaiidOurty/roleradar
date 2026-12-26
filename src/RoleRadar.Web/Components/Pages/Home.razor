@@ -611,7 +611,7 @@
         return _sort switch
         {
             RoleSort.Nearest when query.Near is not null => query.NearestFirst(roles, _snapshot!.PointOf),
-            RoleSort.Match when _matches.Count > 0 => roles.OrderByDescending(r => _matches.GetValueOrDefault(r.Cluster.Key)?.Score ?? -1).ThenByDescending(r => r.Signal.Score),
+            RoleSort.Match when _matches.Count > 0 => roles.OrderByDescending(r => _matches.GetValueOrDefault(r.Cluster.Key)?.Rank ?? -1).ThenByDescending(r => r.Signal.Score),
             RoleSort.Newest => roles.OrderByDescending(r => r.Cluster.FirstAdvertisedAt),
             RoleSort.Posters => roles.OrderByDescending(r => r.Cluster.Listings.Count),
             _ => roles.OrderByDescending(r => r.Signal.Score).ThenByDescending(r => r.Cluster.FirstAdvertisedAt),

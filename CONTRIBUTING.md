@@ -80,7 +80,8 @@ Before writing any of these, use the one that exists:
 | Pay over time (weekly, annual and day rates apart, shown from 8 weeks) | `PayTrends.ByWeek` (Core/Insights), shown by `PayTrendCard` on Insights |
 | The visitor's real address behind Cloudflare's proxy | `Web/CloudflareClientIp` (dated list of Cloudflare ranges; refresh from cloudflare.com/ips-v4 and ips-v6), run right after `UseForwardedHeaders` |
 | Where a link to an advert left out of the analysis (abroad, board switched off) leads | `FormerRoles.Map` (built in `MarketSnapshotService`), used by `MarketSnapshot.Find`; `FoundThroughExcludedAdvert` drives the role page note |
-| What a visitor is looking for (match profile), cleaned | `MatchProfile` (Core), kept by `ProfileStore` (browser), filled in on /profile |
+| What a visitor is looking for (match profile), cleaned | `MatchProfile` (Core: several `Levels`, `MustHaves`; an old single `Level` is read through `AllLevels`), kept by `ProfileStore` (browser), filled in on /profile |
+| How well a role suits a visitor | `RoleMatching` (Core: beyond the radius is a miss and caps at `OutsideAreaCap`; skills only when read from the advert, full marks from `SkillsForFullMarks`; `TitleFit` ignores generic words); `RoleMatch.Rank` is what "Best match first" sorts on |
 | A score reason in a few words, and the ones a role card shows | `RoleReasons` (Web: `Short`, `Top`, `Line`) |
 | Scam signs in an advert (snippet and full text) | `ScamDetector.ForListing`; new text patterns go in `ScamDetector.Rules` |
 | An advert's stated annual salary (no day rates, no guesses) | `JobListing.AnnualSalaryRange` |

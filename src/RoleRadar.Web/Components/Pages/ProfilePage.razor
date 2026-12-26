@@ -30,16 +30,13 @@ else
         </fieldset>
 
         <div class="profile-grid">
-            <label>
-                <span>Experience level</span>
-                <select @bind="_level">
-                    <option value="">Any</option>
-                    @foreach (var level in Enum.GetValues<Seniority>().Where(s => s != Seniority.Unknown))
-                    {
-                        <option value="@level">@level</option>
-                    }
-                </select>
-            </label>
+            <fieldset class="profile-levels">
+                <legend>Experience levels you'd take</legend>
+                @foreach (var level in Enum.GetValues<Seniority>().Where(s => s != Seniority.Unknown))
+                {
+                    <label class="check"><input type="checkbox" checked="@_levels.Contains(level)" @onchange="e => Toggle(_levels, level, e)" /> @level</label>
+                }
+            </fieldset>
             <label>
                 <span>Lowest salary, £ a year</span>
                 <input type="number" min="1" max="@MatchProfile.MaxSalary" step="1" inputmode="numeric" @bind="_minSalary" placeholder="e.g. 50000" />
@@ -72,6 +69,15 @@ else
             @foreach (var mode in Enum.GetValues<WorkMode>().Where(m => m != WorkMode.Unknown))
             {
                 <label class="check"><input type="checkbox" checked="@_modes.Contains(mode)" @onchange="e => Toggle(_modes, mode, e)" /> @mode</label>
+            }
+        </fieldset>
+
+        <fieldset>
+            <legend>Must-haves</legend>
+            <p class="muted small">A role that misses one of these shows "Doesn't meet your must-haves" and goes to the bottom of "Best match first".</p>
+            @foreach (var (part, label) in MustHaveChoices)
+            {
+                <label class="check"><input type="checkbox" checked="@_mustHaves.Contains(part)" @onchange="e => Toggle(_mustHaves, part, e)" /> @label</label>
             }
         </fieldset>
 
@@ -110,7 +116,14 @@ else
     private IReadOnlyList<string> _offered = [];
     private HashSet<string> _skills = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<WorkMode> _modes = [];
-    private string _level = "";
+    private HashSet<Seniority> _levels = [];
+    private HashSet<MatchPart> _mustHaves = [];
+
+    private static readonly (MatchPart Part, string Label)[] MustHaveChoices =
+    [
+        (MatchPart.Distance, "Within my distance"), (MatchPart.Pay, "At or above my pay"), (MatchPart.Level, "Near my level"),
+        (MatchPart.WorkPattern, "A working pattern I chose"), (MatchPart.Skills, "Some of my skills"), (MatchPart.Title, "One of my job titles"),
+    ];
     private decimal? _minSalary, _minDayRate;
     private string _titles = "", _place = "";
     private int _radius = RoleQuery.DefaultRadius;
@@ -126,7 +139,8 @@ else
             .Concat(p.Skills ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         _skills = new(p.Skills ?? [], StringComparer.OrdinalIgnoreCase);
         _modes = [.. p.Modes ?? []];
-        _level = p.Level?.ToString() ?? "";
+        _levels = [.. p.AllLevels];
+        _mustHaves = [.. p.MustHaves ?? []];
         (_minSalary, _minDayRate) = (p.MinSalary, p.MinDayRate);
         _titles = string.Join(", ", p.Titles ?? []);
         _place = p.Near?.Label ?? "";
@@ -156,10 +170,9 @@ else
             }
         }
         await Profiles.SaveAsync(new MatchProfile(
-            _skills.ToList(),
-            Enum.TryParse<Seniority>(_level, out var level) ? level : null,
+            _skills.ToList(), null,
             _minSalary, _minDayRate, near, near is null ? null : _radius,
-            _modes.ToList(), MatchProfile.SplitTitles(_titles)));
+            _modes.ToList(), MatchProfile.SplitTitles(_titles), _levels.ToList(), _mustHaves.ToList()));
         _place = Profiles.Profile.Near?.Label ?? "";
         _saved = Profiles.Profile.IsEmpty ? "Nothing filled in, so there's nothing to match on yet." : "Saved in this browser.";
     }
@@ -167,7 +180,7 @@ else
     private async Task ClearAsync()
     {
         await Profiles.SaveAsync(new());
-        (_skills, _modes, _level, _minSalary, _minDayRate, _titles, _place, _radius) = (new(StringComparer.OrdinalIgnoreCase), [], "", null, null, "", "", RoleQuery.DefaultRadius);
+        (_skills, _modes, _levels, _mustHaves, _minSalary, _minDayRate, _titles, _place, _radius) = (new(StringComparer.OrdinalIgnoreCase), [], [], [], null, null, "", "", RoleQuery.DefaultRadius);
         _saved = "Cleared.";
     }
 }

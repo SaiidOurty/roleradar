@@ -13,6 +13,14 @@
                 <h2 id="match-title">How well it suits you</h2>
                 <span class="match-score" title="Match: how well it suits what you're looking for. Not the signal score, which says how real it looks.">Match @m.Score<span class="visually-hidden"> out of 100</span></span>
             </div>
+            @if (m.MissesMustHave)
+            {
+                <p class="warn-text"><strong>@UiFormat.MustHavesMissed(m)</strong></p>
+            }
+            else if (m.OutsideArea)
+            {
+                <p class="warn-text">Outside your area, so its match is capped at @RoleMatching.OutsideAreaCap.</p>
+            }
             <ul class="match-reasons">
                 @foreach (var reason in m.Reasons)
                 {

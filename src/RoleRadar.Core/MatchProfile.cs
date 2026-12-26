@@ -14,6 +14,9 @@ namespace RoleRadar.Core;
 /// <param name="Radius">Miles from <paramref name="Near"/>: one of <see cref="RoleQuery.RadiusOptions"/>.</param>
 /// <param name="Modes">Working patterns they'd accept; never <see cref="WorkMode.Unknown"/>.</param>
 /// <param name="Titles">Job titles they're after, such as "Data Engineer".</param>
+/// <param name="Levels">Levels they'd take, such as Junior and Mid (round 3, PR 04). Profiles saved before this have
+/// <paramref name="Level"/> instead; <see cref="Clean"/> moves it here.</param>
+/// <param name="MustHaves">Parts a role must meet: one it misses shows "Doesn't meet your must-haves" and sorts last.</param>
 public sealed record MatchProfile(
     IReadOnlyList<string>? Skills = null,
     Seniority? Level = null,
@@ -22,15 +25,20 @@ public sealed record MatchProfile(
     VisitorLocation? Near = null,
     int? Radius = null,
     IReadOnlyList<WorkMode>? Modes = null,
-    IReadOnlyList<string>? Titles = null)
+    IReadOnlyList<string>? Titles = null,
+    IReadOnlyList<Seniority>? Levels = null,
+    IReadOnlyList<MatchPart>? MustHaves = null)
 {
+    /// <summary>The levels to match on: <see cref="Levels"/>, or the single <see cref="Level"/> an older profile kept.</summary>
+    [JsonIgnore] public IReadOnlyList<Seniority> AllLevels => Levels is { Count: > 0 } levels ? levels : Level is { } one ? [one] : [];
+
     public const int MaxSkills = 40, MaxTitles = 5, MaxTitleLength = 60;
     public const decimal MaxSalary = 1_000_000, MaxDayRate = 5_000;
 
     [JsonIgnore] public int RadiusMiles => Radius ?? RoleQuery.DefaultRadius;
 
     /// <summary>Nothing filled in: there's nothing to match on.</summary>
-    [JsonIgnore] public bool IsEmpty => Skills is not { Count: > 0 } && Level is null && MinSalary is null && MinDayRate is null && Near is null
+    [JsonIgnore] public bool IsEmpty => Skills is not { Count: > 0 } && AllLevels.Count == 0 && MinSalary is null && MinDayRate is null && Near is null
                            && Modes is not { Count: > 0 } && Titles is not { Count: > 0 };
 
     /// <summary>
@@ -48,15 +56,19 @@ public sealed record MatchProfile(
         var titles = (p.Titles ?? []).Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim() is var x && x.Length > MaxTitleLength ? x[..MaxTitleLength].Trim() : t.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxTitles).ToList();
         var modes = (p.Modes ?? []).Where(m => m != WorkMode.Unknown && Enum.IsDefined(m)).Distinct().Order().ToList();
+        var levels = p.AllLevels.Where(l => l != Seniority.Unknown && Enum.IsDefined(l)).Distinct().Order().ToList();
+        var must = (p.MustHaves ?? []).Where(Enum.IsDefined).Distinct().Order().ToList();
         return new(
             skills.Count > 0 ? skills : null,
-            p.Level is { } level && level != Seniority.Unknown && Enum.IsDefined(level) ? level : null,
+            null,
             Pay(p.MinSalary, MaxSalary),
             Pay(p.MinDayRate, MaxDayRate),
             p.Near is { Label.Length: > 0 and <= 100 } near && Math.Abs(near.Point.Latitude) <= 90 && Math.Abs(near.Point.Longitude) <= 180 ? near : null,
             p.Near is not null && p.Radius is { } r && RoleQuery.RadiusOptions.Contains(r) ? r : null,
             modes.Count > 0 ? modes : null,
-            titles.Count > 0 ? titles : null);
+            titles.Count > 0 ? titles : null,
+            levels.Count > 0 ? levels : null,
+            must.Count > 0 ? must : null);
     }
 
     /// <summary>The skills to offer on the profile form: those the most roles list in their stack, most first.</summary>
