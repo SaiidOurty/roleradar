@@ -14,10 +14,20 @@ public sealed record MatchReason(MatchPart Part, MatchState State, string Text, 
 /// How well a role suits one visitor, from 0 to 100, with a reason per part (F6, #36). This is not the signal score:
 /// that says how real a role looks, this how well it suits someone. They're never combined.
 /// </summary>
-public sealed record RoleMatch(int Score, IReadOnlyList<MatchReason> Reasons)
+/// <param name="MustHavesMissed">Parts the visitor marked as must-haves that the role misses (round 3, PR 04).</param>
+public sealed record RoleMatch(int Score, IReadOnlyList<MatchReason> Reasons, IReadOnlyList<MatchPart>? MustHavesMissed = null)
 {
     /// <summary>The parts the role doesn't state, which count as half.</summary>
     public IEnumerable<MatchReason> NotStated => Reasons.Where(r => r.State == MatchState.NotStated);
+
+    /// <summary>The role misses something the visitor said they must have.</summary>
+    public bool MissesMustHave => MustHavesMissed is { Count: > 0 };
+
+    /// <summary>An office or hybrid role beyond the visitor's radius: its score is capped at <see cref="RoleMatching.OutsideAreaCap"/>.</summary>
+    public bool OutsideArea => Reasons.Any(r => r.Part == MatchPart.Distance && r.State == MatchState.Missed);
+
+    /// <summary>What "Best match first" sorts on: the score, with roles missing a must-have below every other.</summary>
+    public int Rank => MissesMustHave ? Score - 1_000 : Score;
 }
 
 /// <summary>
@@ -35,6 +45,16 @@ public static class RoleMatching
     private const double Half = 0.5;
     private const int MissingSkillsNamed = 3;
 
+    /// <summary>The most an office or hybrid role beyond the visitor's radius can score (round 3, PR 04).</summary>
+    public const int OutsideAreaCap = 40;
+
+    /// <summary>Known skills a role needs for "you have all its skills" to earn full marks: one named skill says little.</summary>
+    public const int SkillsForFullMarks = 3;
+
+    /// <summary>Title words that say nothing about the job on their own (after <see cref="Text.TitleTokens"/>).</summary>
+    private static readonly HashSet<string> GenericTitleWords = new(StringComparer.Ordinal)
+        { "dev", "senior", "junior", "mid", "lead", "principal", "staff", "head", "trainee", "associate", "apprentice", "level" };
+
     /// <summary>The match; null when the profile has nothing to match on.</summary>
     /// <param name="pointOf">Locates the role's places (<see cref="MarketSnapshot.PointOf"/>), for the distance part.</param>
     public static RoleMatch? Of(MatchProfile profile, RoleView role, Func<string, GeoPoint?> pointOf)
@@ -42,8 +62,13 @@ public static class RoleMatching
         var reasons = new[] { Skills(profile, role), Pay(profile, role), Level(profile, role), Distance(profile, role, pointOf), Pattern(profile, role), Title(profile, role) }
             .OfType<MatchReason>().ToList();
         if (reasons.Count == 0) return null;
-        var score = reasons.Sum(r => r.Weight * r.Fraction) / reasons.Sum(r => r.Weight) * 100;
-        return new((int)Math.Round(score, MidpointRounding.AwayFromZero), reasons);
+        var score = (int)Math.Round(reasons.Sum(r => r.Weight * r.Fraction) / reasons.Sum(r => r.Weight) * 100, MidpointRounding.AwayFromZero);
+        // Beyond the radius is a dealbreaker for a role you'd have to travel to, however well the rest fits.
+        if (reasons.Any(r => r.Part == MatchPart.Distance && r.State == MatchState.Missed)) score = Math.Min(score, OutsideAreaCap);
+        var mustHaves = profile.MustHaves is { Count: > 0 } must
+            ? reasons.Where(r => r.State == MatchState.Missed && must.Contains(r.Part)).Select(r => r.Part).ToList()
+            : [];
+        return new(score, reasons, mustHaves.Count > 0 ? mustHaves : null);
     }
 
     private static MatchReason Reason(MatchPart part, MatchState state, string text, double? fraction = null) =>
@@ -52,14 +77,22 @@ public static class RoleMatching
     private static MatchReason? Skills(MatchProfile profile, RoleView role)
     {
         if (profile.Skills is not { Count: > 0 } mine) return null;
-        var asked = (role.Stack ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        // Skills guessed from the title alone ("React" in "Senior React Developer") say too little to score on: only skills
+        // read from the advert itself count (round 3, PR 04).
+        var source = RoleFactSources.For(role.Cluster).Skills;
+        if (source == FactSource.NotRead) return Reason(MatchPart.Skills, MatchState.NotStated, "Skills not known yet: its advert hasn't been read in full");
+        var asked = source == FactSource.Advert ? (role.Stack ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList() : [];
         if (asked.Count == 0) return Reason(MatchPart.Skills, MatchState.NotStated, "Skills not stated in its adverts");
         var missing = asked.Where(s => !mine.Contains(s, StringComparer.OrdinalIgnoreCase)).ToList();
         var have = asked.Count - missing.Count;
         var named = missing.Count == 0 ? "" : $" (not {string.Join(", ", missing.Take(MissingSkillsNamed))}{(missing.Count > MissingSkillsNamed ? " and more" : "")})";
-        return have == asked.Count ? Reason(MatchPart.Skills, MatchState.Met, asked.Count == 1 ? "You have its one skill" : $"You have all {asked.Count} of its skills")
+        if (have == asked.Count && asked.Count < SkillsForFullMarks)
+            return Reason(MatchPart.Skills, MatchState.Partly,
+                $"You have {(asked.Count == 1 ? "the one skill" : $"both skills")} it names, but too few are known to be sure",
+                (double)have / SkillsForFullMarks);
+        return have == asked.Count ? Reason(MatchPart.Skills, MatchState.Met, $"You have all {asked.Count} of its skills")
             : have == 0 ? Reason(MatchPart.Skills, MatchState.Missed, $"You have none of its {asked.Count} skills{named}")
-            : Reason(MatchPart.Skills, MatchState.Partly, $"You have {have} of its {asked.Count} skills{named}", (double)have / asked.Count);
+            : Reason(MatchPart.Skills, MatchState.Partly, $"You have {have} of its {asked.Count} skills{named}", (double)have / Math.Max(asked.Count, SkillsForFullMarks));
     }
 
     private static MatchReason? Pay(MatchProfile profile, RoleView role)
@@ -79,15 +112,16 @@ public static class RoleMatching
 
     private static MatchReason? Level(MatchProfile profile, RoleView role)
     {
-        if (profile.Level is not { } mine) return null;
+        if (profile.AllLevels is not { Count: > 0 } mine) return null;
         var level = role.Cluster.Seniority;
         if (level == Seniority.Unknown) return Reason(MatchPart.Level, MatchState.NotStated, "Level not stated");
-        var gap = (int)level - (int)mine;
+        // The nearest of the levels they ticked (Junior and Mid, say).
+        var gap = mine.Select(m => (int)level - (int)m).MinBy(Math.Abs);
         return gap switch
         {
-            0 => Reason(MatchPart.Level, MatchState.Met, $"{level}, your level"),
-            1 or -1 => Reason(MatchPart.Level, MatchState.Partly, $"{level}, one level {(gap > 0 ? "above" : "below")} yours"),
-            _ => Reason(MatchPart.Level, MatchState.Missed, $"{level}, {Math.Abs(gap)} levels {(gap > 0 ? "above" : "below")} yours"),
+            0 => Reason(MatchPart.Level, MatchState.Met, $"{level}, {(mine.Count == 1 ? "your level" : "one of your levels")}"),
+            1 or -1 => Reason(MatchPart.Level, MatchState.Partly, $"{level}, one level {(gap > 0 ? "above" : "below")} {(mine.Count == 1 ? "yours" : "the nearest of yours")}"),
+            _ => Reason(MatchPart.Level, MatchState.Missed, $"{level}, {Math.Abs(gap)} levels {(gap > 0 ? "above" : "below")} {(mine.Count == 1 ? "yours" : "the nearest of yours")}"),
         };
     }
 
@@ -99,9 +133,9 @@ public static class RoleMatching
         if (RoleDistance.Nearest(role.Cluster, near.Point, pointOf) is not { } d) return Reason(MatchPart.Distance, MatchState.NotStated, "Where it's based isn't precise enough to measure");
         var radius = profile.RadiusMiles;
         var text = $"{char.ToUpperInvariant(d.Text[0])}{d.Text[1..]} from {near.Label}";
+        // Beyond the radius is a miss, not half marks: an office or hybrid role there means a commute you ruled out (round 3, PR 04).
         return d.Miles <= radius ? Reason(MatchPart.Distance, MatchState.Met, $"{text}, within your {radius} miles")
-            : d.Miles <= radius * 2 ? Reason(MatchPart.Distance, MatchState.Partly, $"{text}, beyond your {radius} miles")
-            : Reason(MatchPart.Distance, MatchState.Missed, $"{text}, well beyond your {radius} miles");
+            : Reason(MatchPart.Distance, MatchState.Missed, $"{text}: outside your {radius} miles");
     }
 
     private static MatchReason? Pattern(MatchProfile profile, RoleView role)
@@ -119,11 +153,32 @@ public static class RoleMatching
         var tokens = role.Cluster.TitleTokens;
         var best = titles.Select(t => (Title: t, Want: Text.TitleTokens(t)))
             .Where(t => t.Want.Count > 0)
-            .Select(t => (t.Title, Share: (double)t.Want.Count(tokens.Contains) / t.Want.Count))
+            .Select(t => (t.Title, Share: TitleFit(t.Want, tokens)))
             .OrderByDescending(t => t.Share).FirstOrDefault();
         return best.Title is null ? null
             : best.Share >= 1 ? Reason(MatchPart.Title, MatchState.Met, $"Matches “{best.Title}”")
             : best.Share >= Half ? Reason(MatchPart.Title, MatchState.Partly, $"Close to “{best.Title}”")
             : Reason(MatchPart.Title, MatchState.Missed, "Not one of your job titles");
+    }
+
+    /// <summary>
+    /// How well a role's title fits a wanted title: 1 is a full match, a half or more is close, less is not one of
+    /// theirs. Judged first on the words that say what the job is (round 3, PR 04): "developer" or "senior" alone can't
+    /// make "Software Developer" a full match for "Senior React Developer".
+    /// <list type="bullet">
+    /// <item>All the specific words ("Platform" in "Platform Engineer"): full when every other word is there too, else
+    /// close ("Platform Architect").</item>
+    /// <item>Some of them: close when at least half are there.</item>
+    /// <item>A wanted title of generic words only ("Software Developer"): full only for a title naming nothing more
+    /// specific, else at most close.</item>
+    /// </list>
+    /// </summary>
+    public static double TitleFit(IReadOnlySet<string> want, IReadOnlySet<string> role)
+    {
+        var overall = (double)want.Count(role.Contains) / want.Count;
+        var specific = want.Where(w => !GenericTitleWords.Contains(w)).ToList();
+        if (specific.Count == 0) return role.All(GenericTitleWords.Contains) ? overall : Math.Min(overall, Half);
+        var specificShare = (double)specific.Count(role.Contains) / specific.Count;
+        return specificShare >= 1 ? Math.Max(overall, Half) : specificShare * 0.99;
     }
 }
