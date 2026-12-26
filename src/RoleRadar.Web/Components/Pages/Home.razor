@@ -194,6 +194,10 @@
                 }
             </p>
 
+            @if (_someWords)
+            {
+                <p class="warn-text small" role="status">No roles have all these words; showing roles with some of them.</p>
+            }
             @if (_visible.Count == 0)
             {
                 <div class="card empty">
@@ -561,7 +565,9 @@
         _shown = PageSize;
         var query = CurrentQuery;
         var roles = Shown(_snapshot!.Roles).ToList();
-        _visible = Sorted(query.Apply(roles, _snapshot.PointOf), query).ToList();
+        var (found, someWords) = query.ApplyOrSomeWords(roles, _snapshot.PointOf);
+        _someWords = someWords;
+        _visible = query.PhraseFirst(Sorted(found, query)).ToList();
         _entries = AdvertCopies.Collapse(_visible);
         _unlocatedLeftOut = query.UnlocatedLeftOut(roles, _snapshot.PointOf);
         _distances = query.Near is null ? []
@@ -605,6 +611,9 @@
         if (_hideApplied) roles = roles.Where(r => _applied.GetValueOrDefault(r.Cluster.Key) is not { } m || !Applications.HasApplied(m.Applied));   // Interested stays in view
         return roles;
     }
+
+    /// <summary>No title had every searched word, so roles with some of them are shown (round 3, PR 09).</summary>
+    private bool _someWords;
 
     private IEnumerable<RoleView> Sorted(IEnumerable<RoleView> roles, RoleQuery query)
     {

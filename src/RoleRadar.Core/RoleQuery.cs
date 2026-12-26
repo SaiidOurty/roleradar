@@ -18,6 +18,10 @@ namespace RoleRadar.Core;
 /// Roles one advertiser lists in many places (<see cref="RoleView.Spread"/>) are always left out: they are near everyone.
 /// </param>
 /// <param name="IncludeTrainingSchemes">False to leave out paid-training schemes (<see cref="RoleView.TrainingScheme"/>).</param>
+/// <param name="AnyWord">
+/// True to match titles with any of the searched words rather than all of them: only the fallback
+/// <see cref="ApplyOrSomeWords"/> sets it, when no title has them all. Never in a link.
+/// </param>
 /// <param name="IncludeClearance">False to leave out roles needing security clearance or police vetting (<see cref="HardRequirements.NeedsClearance"/>).</param>
 /// <param name="Radius">Miles from <paramref name="Near"/>: one of <see cref="RadiusOptions"/>; null for <see cref="DefaultRadius"/>.</param>
 /// <param name="Skills">
@@ -27,7 +31,7 @@ namespace RoleRadar.Core;
 public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null, bool VisaSponsor = false,
     WorkMode? Mode = null, bool? Contract = null, Ir35? Ir35 = null, Verdict? Verdict = null,
     VisitorLocation? Near = null, int? Radius = null, bool IncludeRemote = true, bool IncludeUnlocated = false, SkillSet? Skills = null,
-    bool IncludeTrainingSchemes = true, bool IncludeClearance = true)
+    bool IncludeTrainingSchemes = true, bool IncludeClearance = true, bool AnyWord = false)
 {
     public static readonly IReadOnlyList<int> RadiusOptions = [5, 10, 25, 50, 100];
     public const int DefaultRadius = 25;
@@ -47,7 +51,7 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
     {
         if (Near is not null && pointOf is null) throw new ArgumentNullException(nameof(pointOf), "A distance filter needs the places' locations.");
         var search = Search;
-        var tokens = search is null ? null : Text.TitleTokens(search);
+        var words = TitleSearch.Words(search);
         return roles.Where(r => r.Signal.Score >= (MinScore ?? 0))
              .Where(r => Category is null || r.Cluster.Category == Category)
              .Where(r => !VisaSponsor || r.VisaSponsor)
@@ -58,11 +62,26 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
              .Where(r => Skills is not { Count: > 0 } had || SkillNeeds.For(r.Cluster).Essential.All(had.Contains))
              .Where(r => IncludeTrainingSchemes || !r.TrainingScheme)
              .Where(r => IncludeClearance || !HardRequirements.NeedsClearance(r.Cluster))
-             .Where(r => search is null ||
-                         r.Cluster.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                         (tokens!.Count > 0 && tokens.All(r.Cluster.TitleTokens.Contains)))
+             .Where(r => search is null || r.Cluster.Title.Contains(search, StringComparison.OrdinalIgnoreCase) || TitleSearch.Matches(r.Cluster.Title, words, AnyWord))
              .Where(r => Near is null || IsNear(r, pointOf!));
     }
+
+    /// <summary>
+    /// The roles with every searched word in the title; when none has them all, those with some of them, and
+    /// <c>SomeWords</c> says so (round 3, PR 09): "No roles have all these words; showing roles with some of them".
+    /// </summary>
+    public (IReadOnlyList<RoleView> Roles, bool SomeWords) ApplyOrSomeWords(IEnumerable<RoleView> roles, Func<string, GeoPoint?>? pointOf = null)
+    {
+        var all = roles as IReadOnlyCollection<RoleView> ?? roles.ToList();
+        var found = Apply(all, pointOf).ToList();
+        if (found.Count > 0 || TitleSearch.Words(Search).Count < 2) return (found, false);
+        var some = (this with { AnyWord = true }).Apply(all, pointOf).ToList();
+        return (some, some.Count > 0);
+    }
+
+    /// <summary>Titles with the search as one phrase first, each group keeping the order it came in.</summary>
+    public IEnumerable<RoleView> PhraseFirst(IEnumerable<RoleView> roles) =>
+        Search is not { } search ? roles : roles.OrderByDescending(r => TitleSearch.HasPhrase(r.Cluster.Title, search));
 
     /// <summary>
     /// How far the role is from <see cref="Near"/>; null with no location set, for a remote role (it shows "Remote"
