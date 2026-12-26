@@ -138,6 +138,14 @@ public static class UiFormat
     };
 
     /// <summary>A match chip's tooltip: what the figure is, then each part's reason.</summary>
+    /// <summary>The names containing what was typed in a filter box, any case; an empty filter keeps them all.</summary>
+    public static IReadOnlyList<string> Filtered(IEnumerable<string> names, string? filter) =>
+        names.Where(n => string.IsNullOrWhiteSpace(filter) || n.Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+    /// <summary>".NET 31% · Cloud & DevOps 28%": each area's share of live roles (round 3, PR 05).</summary>
+    public static string SkillAreaTotals(IEnumerable<SkillCount> areas) =>
+        string.Join(" · ", areas.Select(a => $"{a.Skill} {Percent(a.Share)}"));
+
     public static string MatchTitle(RoleMatch match) =>
         "How well it suits what you're looking for (not the signal score): " + string.Join("; ", match.Reasons.Select(r => r.Text)) + ".";
 

@@ -59,12 +59,6 @@ public sealed record MatchProfile(
             titles.Count > 0 ? titles : null);
     }
 
-    /// <summary>The skills to offer on the profile form: those the most roles list in their stack, most first.</summary>
-    public static IReadOnlyList<string> SkillsToOffer(IEnumerable<RoleView> roles, int max) =>
-        roles.SelectMany(r => (r.Stack ?? []).Distinct(StringComparer.OrdinalIgnoreCase))
-            .CountBy(s => s, StringComparer.OrdinalIgnoreCase).OrderByDescending(c => c.Value).ThenBy(c => c.Key, StringComparer.Ordinal)
-            .Select(c => c.Key).Take(max).ToList();
-
     /// <summary>Titles typed as one line, separated by commas.</summary>
     public static IReadOnlyList<string> SplitTitles(string? text) =>
         (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
