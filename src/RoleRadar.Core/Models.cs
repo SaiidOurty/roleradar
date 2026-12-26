@@ -55,6 +55,12 @@ public sealed class JobListing
     /// </summary>
     public DateTimeOffset? ClosedAt { get; set; }
 
+    /// <summary>
+    /// When the advert's page on its job board was last checked and answered (fix prompt round 2, PR 4); null until it has
+    /// been. A page that has gone closes the advert (<see cref="AdvertClosure.Record"/>).
+    /// </summary>
+    public DateTimeOffset? PageCheckedAt { get; set; }
+
     /// <summary>The board's pay period ("per annum", "per day"), from the details call.</summary>
     public string? SalaryType { get; set; }
 

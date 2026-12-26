@@ -150,6 +150,9 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("PostedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<DateTimeOffset?>("PageCheckedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("PosterType")
                     .IsRequired()
                     .HasMaxLength(16)

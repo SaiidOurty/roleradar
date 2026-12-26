@@ -45,6 +45,10 @@ internal static class OptionsValidation
             "Live adverts' details are read again after this many days.");
         yield return Between("Reed:RecheckQuietAfterHours", o.RecheckQuietAfterHours, 1, 24 * 14, "hours",
             "An advert missing from searches this long is checked for closure.");
+        yield return Between("Reed:MaxPageChecksPerRun", o.MaxPageChecksPerRun, 0, 5000, "pages",
+            "Each check is one HEAD request to an advert's page on reed.co.uk; 0 switches the checks off.");
+        yield return Between("Reed:RecheckPagesAfterHours", o.RecheckPagesAfterHours, 1, 24 * 7, "hours",
+            "A live advert's page is checked again after this many hours.");
     }
 
     public static IEnumerable<string?> Problems(AdzunaOptions o)

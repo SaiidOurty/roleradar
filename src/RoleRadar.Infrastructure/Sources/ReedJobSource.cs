@@ -24,6 +24,16 @@ public sealed class ReedOptions
     /// one missed run.
     /// </summary>
     public int RecheckQuietAfterHours { get; set; } = 24;
+
+    /// <summary>
+    /// Most advert pages checked per poll (fix prompt round 2, PR 4): one light HEAD request each to the advert's page on
+    /// reed.co.uk, which answers 404 once Reed has taken the advert down, even while its search still returns it. 0
+    /// switches the checks off.
+    /// </summary>
+    public int MaxPageChecksPerRun { get; set; } = 1000;
+
+    /// <summary>A live advert's page is checked again once this many hours have passed: daily, with room for the poll times.</summary>
+    public int RecheckPagesAfterHours { get; set; } = 20;
 }
 
 /// <summary>

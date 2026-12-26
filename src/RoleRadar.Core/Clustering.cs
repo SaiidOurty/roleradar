@@ -53,6 +53,10 @@ public sealed class RoleCluster
             .GroupBy(s => s).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).Select(g => g.Key).FirstOrDefault();
     private Seniority? _seniority;
 
+    /// <summary>What its adverts say people must have or accept (clearance, nationality, a licence, shifts): <see cref="HardRequirements"/>.</summary>
+    public IReadOnlyList<HardRequirement> Requirements => _requirements ??= HardRequirements.For(this);
+    private IReadOnlyList<HardRequirement>? _requirements;
+
     /// <summary>Title tokens, kept for search so typing doesn't re-tokenise every title.</summary>
     public IReadOnlySet<string> TitleTokens => _titleTokens ??= Text.TitleTokens(Title);
     private IReadOnlySet<string>? _titleTokens;
