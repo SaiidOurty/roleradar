@@ -52,6 +52,22 @@ else
             }
             <li><span class="dot @(Enricher.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Claude (role explanations): @(Enricher.IsConfigured ? "connected" : "not configured")</li>
             <li><span class="dot @(CompanyChecks.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Companies House: @(!CompanyChecks.IsConfigured ? "not configured" : details is null ? "connected" : $"connected, {details.CompaniesFound} of {details.CompaniesChecked} advertisers matched")</li>
+            @if (details is { UnmatchedCount: > 0 } u)
+            {
+                <li>
+                    <span class="dot info" aria-hidden="true"></span>
+                    <details class="status-unmatched">
+                        <summary>Companies House unmatched advertisers: @u.UnmatchedCount.ToString("N0")</summary>
+                        <p class="muted small">Live advertisers with no company of that name on the register: often trading names, sole traders or overseas firms. Most adverts first@(u.UnmatchedCount > u.Unmatched!.Count ? $", the first {u.Unmatched.Count}" : "").</p>
+                        <ul>
+                            @foreach (var (name, adverts) in u.Unmatched!)
+                            {
+                                <li>@name <span class="muted">· @UiFormat.Count(adverts, "advert")</span></li>
+                            }
+                        </ul>
+                    </details>
+                </li>
+            }
             @if (details is not null)
             {
                 <li><span class="dot @(details.LatestSponsorRead is null ? "info" : "pos")" aria-hidden="true"></span> Visa sponsor register: @(details.LatestSponsorRead is { } sr ? $"read {sr.ListedOn:d MMM yyyy}, {sr.Organisations:N0} organisations, {sr.Matched} advertisers listed" : "not read yet")</li>

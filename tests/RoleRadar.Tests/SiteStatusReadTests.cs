@@ -1,3 +1,4 @@
+using RoleRadar.Core;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using RoleRadar.Infrastructure.Data;
@@ -56,6 +57,28 @@ public sealed class SiteStatusReadTests : IDisposable
 
         Assert.Equal((660, 75, 5), status.PagesToday);
         Assert.Equal("blocked", status.LastPagesRun!.Stopped);
+    }
+
+    [Fact]
+    public async Task Lists_live_advertisers_companies_house_didnt_find_most_adverts_first()
+    {
+        // Round 3, PR 13: "Companies House unmatched advertisers: N (list)".
+        var gone = Listing(company: "Old Firm Ltd");
+        gone.LastSeenAt = Now.AddDays(-30);
+        _db.Context.Listings.AddRange(Listing(company: "Noir"), Listing(company: "Noir"), Listing(company: "NOIR"),
+            Listing(company: "Gold Group Ltd"), Listing(company: "Matched Co Ltd"), gone);
+        _db.Context.Companies.AddRange(
+            new CompanyRecord { PosterKey = Text.PosterKey("Noir"), Found = false, CheckedAt = Now },
+            new CompanyRecord { PosterKey = Text.PosterKey("Gold Group Ltd"), Found = false, CheckedAt = Now },
+            new CompanyRecord { PosterKey = Text.PosterKey("Matched Co Ltd"), Found = true, CheckedAt = Now },
+            new CompanyRecord { PosterKey = Text.PosterKey("Old Firm Ltd"), Found = false, CheckedAt = Now });   // no live adverts
+        await _db.Context.SaveChangesAsync();
+
+        var status = await new SiteStatusService(_db.NewContext(), Options.Create(new RoleRadarOptions()), new FixedClock(Now),
+            NullLogger<SiteStatusService>.Instance).GetAsync();
+
+        Assert.Equal(2, status.UnmatchedCount);
+        Assert.Equal([("Noir", 3), ("Gold Group Ltd", 1)], status.Unmatched!);
     }
 
     [Fact]
