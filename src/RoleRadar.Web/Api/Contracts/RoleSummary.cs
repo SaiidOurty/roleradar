@@ -51,6 +51,9 @@ public sealed record RoleSourcesDto(string WorkMode, string Seniority, string Sk
 /// <param name="Location">"Remote (UK)" for a remote role, otherwise the place its main advert names (<see cref="RoleLocation"/>).</param>
 /// <param name="AdvertisedLocation">The place the main advert names, whatever the work mode: for a remote role, usually the
 /// agency's city. Added at the end so existing clients are unaffected (fix prompt round 2, PR 7).</param>
+/// <param name="Locations">Every place the role is listed under; at most <see cref="ListLocations"/> on the list endpoint.</param>
+/// <param name="LocationCount">How many places the role is listed under, also when <paramref name="Locations"/> is cut
+/// short (fix prompt round 2, PR 9). Added at the end so existing clients are unaffected.</param>
 public sealed record RoleSummary(
     string Id,
     string Title,
@@ -84,18 +87,23 @@ public sealed record RoleSummary(
     bool TrainingScheme = false,
     string? Url = null,
     RoleSourcesDto? Sources = null,
-    string? AdvertisedLocation = null)
+    string? AdvertisedLocation = null,
+    int LocationCount = 0)
 {
+    /// <summary>Most places a role lists on <c>/api/roles</c>: one role was listed under 117. <c>/api/roles/{id}</c> has them all.</summary>
+    public const int ListLocations = 5;
+
     /// <param name="distance">How far it is from the search's <c>near</c> place, when one was given.</param>
-    public static RoleSummary From(RoleView r, DistanceDto? distance = null)
+    /// <param name="maxLocations">Most places to list (the list endpoint passes <see cref="ListLocations"/>); null lists all.</param>
+    public static RoleSummary From(RoleView r, DistanceDto? distance = null, int? maxLocations = null)
     {
         var c = r.Cluster;
-        return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", RoleLocation.Primary(r), c.Locations, c.Seniority.ToString(), c.Listings.Count,
+        return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", RoleLocation.Primary(r), maxLocations is { } max ? c.Locations.Take(max).ToList() : c.Locations, c.Seniority.ToString(), c.Listings.Count,
             c.Posters, c.AgencyPosterCount, c.RepostCount, SalaryBand.From(r), c.FirstAdvertisedAt, c.LastSeenAt,
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor,
             r.Visa?.Wording.ToString(), r.Visa?.Pay.ToString(), c.Applications?.Total,
             c.Arrangement.Mode.ToString(), c.Arrangement.OfficeDays, c.Arrangement.Contract, c.Arrangement.Ir35.ToString(),
             r.Spread is not null, distance, RoleSkillsDto.From(SkillNeeds.For(c)), r.TrainingScheme, c.AdvertUrl,
-            RoleSourcesDto.From(RoleFactSources.For(c)), c.Location);
+            RoleSourcesDto.From(RoleFactSources.For(c)), c.Location, c.Locations.Count);
     }
 }

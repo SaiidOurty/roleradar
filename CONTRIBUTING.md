@@ -47,6 +47,7 @@ Before writing any of these, use the one that exists:
 | Which job boards' adverts count (configured, however the last poll went) | `JobBoards.Configured`, used by the analysis and the daily history |
 | Is a role live, live roles, find a role by key | `MarketSnapshot.IsLive`, `LiveRoles`, `LiveRolesIn`, `Find` |
 | The "all categories" key; .NET's key for internal uses only (old adverts, clustering's default, list order). Pages have no default category: no `category` means all of UK tech | `Categories.AllKey`, `Categories.DotNetKey` |
+| How many places an API role lists: at most `RoleSummary.ListLocations` (5) on `/api/roles` with `locationCount`, all of them on `/api/roles/{id}`; distances and `near` always use every place | `RoleSummary.From(…, maxLocations)`, called by `ApiEndpoints` |
 | Where a role is, in words: "Remote (UK)" for a remote role, else its main advert's place (site, API `location`, RSS); the API's `advertisedLocation` keeps the advert's place | `RoleLocation.Primary` (Core); `UiFormat.Places` adds the many-places and "+N" forms for cards |
 | Reading `?category=` and building any link that carries it (links always state it, #100) | `CategoryLinks.Resolve`, `CategoryLinks.Href`; `RoleQuery.ToParameters` writes `category=all` |
 | Which category an advert is in, and which adverts aren't software jobs at all (left out); factory and lab quality jobs kept out of QA & testing | `CategoryClassifier.Match`; the QA check is `NonSoftwareQuality.Is` (title and snippet: physical-work wording with no software wording) |
