@@ -236,6 +236,7 @@ public class ApplicationCountTests : IDisposable
         var fresh = Listing(externalId: "1");
         fresh.DetailsReadAt = Now.AddDays(-2);
         fresh.SkillNeeds = "";   // read since skills were read (#162): nothing found, so not due
+        fresh.Fingerprint = "";
         var stale = Listing(externalId: "2");
         stale.DetailsReadAt = Now.AddDays(-9);
         var unread = Listing(externalId: "3");
@@ -267,6 +268,7 @@ public class ApplicationCountTests : IDisposable
         var seen = Listing(externalId: "2");   // seen in the latest search, read two days ago (skills too): not due
         seen.DetailsReadAt = Now.AddDays(-2);
         seen.SkillNeeds = "";
+        seen.Fingerprint = "";
         var stale = Listing(externalId: "3");
         stale.DetailsReadAt = Now.AddDays(-9);
         var closed = Listing(externalId: "4");   // already closed: never read again, even with no skills reading
@@ -317,6 +319,7 @@ public class ApplicationCountTests : IDisposable
         var since = Listing(externalId: "2");
         since.DetailsReadAt = Now.AddDays(-2);
         since.SkillNeeds = "";
+        since.Fingerprint = "";
         _db.Context.Listings.AddRange(before, since);
         await _db.Context.SaveChangesAsync();
         var paths = new List<string>();
@@ -331,6 +334,34 @@ public class ApplicationCountTests : IDisposable
 
         Assert.Equal(["/api/1.0/jobs/1"], paths);
         Assert.Equal("+Python", (await _db.NewContext().Listings.SingleAsync(l => l.ExternalId == "1")).SkillNeeds);
+    }
+
+    [Fact]
+    public async Task An_advert_read_before_fingerprints_is_due_again_inside_the_refresh_period()
+    {
+        // #215: adverts read before fingerprints have none, so they are read again to get one (the text isn't kept, so
+        // there is nothing to fingerprint without reading it); one fingerprinted since, even "" (too short), waits.
+        var before = Listing(externalId: "1");
+        before.DetailsReadAt = Now.AddDays(-2);
+        before.SkillNeeds = "";
+        var since = Listing(externalId: "2");
+        since.DetailsReadAt = Now.AddDays(-2);
+        since.SkillNeeds = "";
+        since.Fingerprint = "";
+        _db.Context.Listings.AddRange(before, since);
+        await _db.Context.SaveChangesAsync();
+        var paths = new List<string>();
+        var board = new Board(r =>
+        {
+            paths.Add(r.RequestUri!.AbsolutePath);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("""{"jobId":1,"jobTitle":"Dev","jobDescription":"<p>Short advert.</p>"}""") };
+        });
+
+        Assert.Equal(1, await Service(board).RunAsync());
+
+        Assert.Equal(["/api/1.0/jobs/1"], paths);
+        Assert.Equal("", (await _db.NewContext().Listings.SingleAsync(l => l.ExternalId == "1")).Fingerprint);
     }
 
     private sealed class Board(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
