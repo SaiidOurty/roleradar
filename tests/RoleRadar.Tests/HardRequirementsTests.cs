@@ -79,9 +79,45 @@ public class HardRequirementsTests
     {
         var query = new RoleQuery(IncludeClearance: false);
 
-        Assert.Contains("clearance=false", query.ToQueryString());
+        // Round 3, PR 07: the link says what the box does.
+        Assert.Contains("hideClearance=1", query.ToQueryString());
+        Assert.DoesNotContain("clearance=false", query.ToQueryString());
         Assert.False(RoleQueryLink.ReadQueryString(query.ToQueryString()).Query.IncludeClearance);
         Assert.True(RoleQueryLink.ReadQueryString("").Query.IncludeClearance);
+    }
+
+    [Theory]
+    [InlineData("clearance=false", false)]   // links saved before round 3
+    [InlineData("clearance=true", true)]
+    [InlineData("hideClearance=1", false)]
+    [InlineData("hideClearance=true", false)]
+    [InlineData("hideClearance=0", true)]
+    public void Old_and_new_clearance_links_both_open(string link, bool included)
+    {
+        var reading = RoleQueryLink.ReadQueryString(link);
+
+        Assert.Empty(reading.Problems);
+        Assert.Equal(included, reading.Query.IncludeClearance);
+    }
+
+    [Fact]
+    public void A_hide_value_that_isnt_1_or_0_is_refused() =>
+        Assert.Equal(RoleQueryLink.HideClearance, Assert.Single(RoleQueryLink.ReadQueryString("hideClearance=yes").Problems).Parameter);
+
+    [Fact]
+    public void Sole_uk_nationals_roles_hide_with_their_own_box_and_link()
+    {
+        // reed-57671509 asks for sole UK nationals; reed-57558410 for active SC clearance.
+        var nationals = Role(Listing("Software Engineer", description: "We can only consider sole UK Nationals for this role."));
+        var sc = Role(Listing("Software Engineer", description: "Active SC Clearance Required."));
+        var open = Role(Listing("Software Engineer"));
+
+        var query = new RoleQuery(IncludeUkNationalsOnly: false);
+
+        Assert.Equal([sc, open], query.Apply([nationals, sc, open]).ToList());
+        Assert.Equal([nationals, open], new RoleQuery(IncludeClearance: false).Apply([nationals, sc, open]).ToList());
+        Assert.Contains("hideUkNationalsOnly=1", query.ToQueryString());
+        Assert.False(RoleQueryLink.ReadQueryString(query.ToQueryString()).Query.IncludeUkNationalsOnly);
     }
 
     [Fact]
