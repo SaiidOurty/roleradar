@@ -12,8 +12,10 @@ public sealed record CvTextItem(string Text, double X, double Y, double Width, d
 /// <summary>
 /// A CV's text as the browser read it: never the file itself, and never stored (round 3, CV1).
 /// <paramref name="PageWidth"/> and <paramref name="PageHeight"/> are in points (A4 is 595 by 842); 0 when unknown.
+/// <paramref name="FirstPageImages"/> is how many pictures page 1 has (CV2: a photo); null when unknown, as for a paste.
 /// </summary>
-public sealed record CvFile(CvFileKind Kind, int Pages, double PageWidth, double PageHeight, IReadOnlyList<CvTextItem> Items)
+public sealed record CvFile(CvFileKind Kind, int Pages, double PageWidth, double PageHeight, IReadOnlyList<CvTextItem> Items,
+    int? FirstPageImages = null)
 {
     /// <summary>Text pasted in, one item per line.</summary>
     public static CvFile Pasted(string text) => new(CvFileKind.Pasted, 1, 0, 0,

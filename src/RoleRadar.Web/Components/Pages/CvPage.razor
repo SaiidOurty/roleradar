@@ -1,6 +1,7 @@
 @page "/cv"
 @rendermode InteractiveServer
 @inject CvReader Reader
+@inject TimeProvider Clock
 
 <PageMeta Page="SitePages.Cv" />
 
@@ -50,6 +51,24 @@
         </section>
 
         <section class="card">
+            <h2>Checks</h2>
+            <p class="muted small">Each check says what it found in your CV, why it matters, and where the rule comes from.</p>
+            @foreach (var part in _checks.GroupBy(c => c.Part))
+            {
+                <h3>@UiFormat.CvPartName(part.Key)</h3>
+                <ul class="cv-checks">
+                    @foreach (var c in part)
+                    {
+                        <li class="cv-check cv-check--@c.Status.ToString().ToLowerInvariant()">
+                            <strong>@UiFormat.CvStatus(c.Status) @c.Title.</strong> @c.Found
+                            <span class="muted small">@c.Why <a href="@c.Source.Url" rel="noopener" target="_blank">@c.Source.Name</a></span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="card">
             <h2>What a parser sees</h2>
             <p class="muted small">The text in the order it comes out, under the heading it falls under. Headings Ping recognises: Profile, Experience, Skills, Education, Projects, Certifications and similar wording.</p>
             @foreach (var section in r.Sections)
@@ -78,6 +97,13 @@
     private bool _busy;
     private string? _error;
     private CvReading? _reading;
+    private IReadOnlyList<CvCheck> _checks = [];
+
+    private void Show(CvReading? reading)
+    {
+        _reading = reading;
+        _checks = reading is null ? [] : CvConventions.Check(reading, UiFormat.UkDate(Clock.GetUtcNow()));
+    }
 
     private async Task ReadFileAsync()
     {
@@ -87,12 +113,12 @@
         {
             var (file, error) = await Reader.ReadAsync(_file);
             _error = error;
-            _reading = file is null ? null : CvText.Read(file);
+            Show(file is null ? null : CvText.Read(file));
         }
         catch (Exception e) when (e is JSException or InvalidOperationException or IOException or System.Text.Json.JsonException)
         {
             _error = "That file couldn't be read here. Try saving it again as a PDF, or paste the text.";
-            _reading = null;
+            Show(null);
         }
         finally { _busy = false; }
     }
@@ -100,6 +126,6 @@
     private void ReadPasted()
     {
         _error = null;
-        _reading = CvText.Read(CvFile.Pasted(_pasted.Length > MaxPaste ? _pasted[..MaxPaste] : _pasted));
+        Show(CvText.Read(CvFile.Pasted(_pasted.Length > MaxPaste ? _pasted[..MaxPaste] : _pasted)));
     }
 }

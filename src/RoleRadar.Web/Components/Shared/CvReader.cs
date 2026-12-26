@@ -35,10 +35,11 @@ public sealed class CvReader(IJSRuntime js) : IAsyncDisposable
         if (sent?.Kind is not { } kind || sent.Items is null) return (null, "That file couldn't be read.");
         var items = sent.Items.Take(MaxItems)
             .Select(i => i with { Text = i.Text.Length > MaxItemLength ? i.Text[..MaxItemLength] : i.Text }).ToList();
-        return (new CvFile(kind, Math.Max(1, sent.Pages), sent.PageWidth, sent.PageHeight, items), null);
+        return (new CvFile(kind, Math.Max(1, sent.Pages), sent.PageWidth, sent.PageHeight, items, sent.FirstPageImages), null);
     }
 
-    private sealed record Sent(string? Error, CvFileKind? Kind, int Pages, double PageWidth, double PageHeight, List<CvTextItem>? Items);
+    private sealed record Sent(string? Error, CvFileKind? Kind, int Pages, double PageWidth, double PageHeight, List<CvTextItem>? Items,
+        int? FirstPageImages);
 
     public async ValueTask DisposeAsync()
     {
