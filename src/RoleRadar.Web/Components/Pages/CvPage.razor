@@ -2,6 +2,8 @@
 @rendermode InteractiveServer
 @inject CvReader Reader
 @inject TimeProvider Clock
+@inject CvBenchmarks Benchmarks
+@inject RoleRadar.Infrastructure.Places.VisitorLocationService Places
 
 <PageMeta Page="SitePages.Cv" />
 
@@ -18,14 +20,35 @@
             <label for="cv-file">Your CV (PDF or Word .docx, up to 5 MB)</label>
             <input id="cv-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" @ref="_file" />
         </div>
+        <fieldset class="cv-target">
+            <legend>The jobs you're aiming for (optional: compares your skills with what their adverts ask for)</legend>
+            <div class="field">
+                <label for="cv-category">Category</label>
+                <select id="cv-category" @bind="_category">
+                    <option value="">Choose one</option>
+                    @foreach (var c in Categories.All) { <option value="@c.Key">@c.Name</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label for="cv-level">Level</label>
+                <select id="cv-level" @bind="_level">
+                    <option value="">Any level</option>
+                    @foreach (var l in Levels) { <option value="@l.ToString().ToLowerInvariant()">@l</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label for="cv-near">Near (town or postcode district, optional)</label>
+                <input id="cv-near" @bind="_near" maxlength="60" autocomplete="off" />
+            </div>
+        </fieldset>
         <button class="btn" @onclick="ReadFileAsync" disabled="@_busy">@(_busy ? "Reading…" : "Read my CV")</button>
         <details class="cv-paste">
             <summary>Or paste the text</summary>
             <div class="field">
                 <label for="cv-text">CV text</label>
-                <textarea id="cv-text" rows="10" maxlength="@MaxPaste" @bind="_pasted"></textarea>
+                <textarea id="cv-text" rows="10" maxlength="@MaxPaste" @bind="_pasted" @bind:event="oninput"></textarea>
             </div>
-            <button class="btn btn--ghost" @onclick="ReadPasted" disabled="@string.IsNullOrWhiteSpace(_pasted)">Check this text</button>
+            <button class="btn btn--ghost" @onclick="ReadPastedAsync" disabled="@string.IsNullOrWhiteSpace(_pasted)">Check this text</button>
         </details>
         @if (_error is not null)
         {
@@ -78,6 +101,37 @@
             }
         </section>
 
+        @if (_market is { } m)
+        {
+            <section class="card">
+                <h2>Skills the market asks for</h2>
+                <p class="muted small">The @m.Benchmark.Skills.Count essential skills most often asked for in @UiFormat.Count(m.Benchmark.RolesRead, "live role") read for skills (@_targetName), @m.Benchmark.AsOf.ToString("d MMM yyyy"). Only skills you already have count: we'll never suggest adding one you don't.</p>
+                <ul class="cv-checks">
+                    @foreach (var s in m.Skills)
+                    {
+                        <li class="cv-check cv-check--@(s.Use == CvSkillUse.Missing ? "note" : s.Use == CvSkillUse.Listed ? "fix" : "pass")">
+                            <strong>@s.Skill.Skill</strong> <span class="muted small">asked for in @UiFormat.Count(s.Skill.Roles, "role") (@s.Skill.Share.ToString("P0"))</span> · @UiFormat.CvSkillUse(s.Use)
+                        </li>
+                    }
+                </ul>
+                @if (m.Missing.Any())
+                {
+                    <p class="small"><strong>If you've used these, say where:</strong> @string.Join(", ", m.Missing.Select(x => x.Skill)). Put each in a job bullet about what you did with it.</p>
+                }
+            </section>
+        }
+        else if (_benchmark is { Enough: false } b)
+        {
+            <section class="card">
+                <h2>Skills the market asks for</h2>
+                <p class="small">Not shown: only @UiFormat.Count(b.RolesRead, "live role") for @_targetName @(b.RolesRead == 1 ? "has" : "have") been read for skills, and at least @CvMarket.MinRoles are needed to say what the market asks for. Try a wider area or any level.</p>
+            </section>
+        }
+        @if (_targetError is not null)
+        {
+            <p class="warn-text" role="alert">@_targetError</p>
+        }
+
         <section class="card">
             <h2>What a parser sees</h2>
             <p class="muted small">The text in the order it comes out, under the heading it falls under. Headings Ping recognises: Profile, Experience, Skills, Education, Projects, Certifications and similar wording.</p>
@@ -108,12 +162,35 @@
     private string? _error;
     private CvReading? _reading;
     private IReadOnlyList<CvCheck> _checks = [];
+    private string _category = "", _level = "", _near = "";
+    private string? _targetName, _targetError;
+    private CvBenchmark? _benchmark;
+    private CvMarketMatch? _market;
 
-    private void Show(CvReading? reading)
+    private static readonly Seniority[] Levels = [Seniority.Junior, Seniority.Mid, Seniority.Senior, Seniority.Lead];
+
+    private async Task ShowAsync(CvReading? reading)
     {
         _reading = reading;
+        _benchmark = null;
+        _market = null;
+        _targetError = null;
         var today = UiFormat.UkDate(Clock.GetUtcNow());
-        _checks = reading is null ? [] : [.. CvConventions.Check(reading, today), .. CvEvidence.Check(reading, today)];
+        if (reading is not null && Categories.Find(_category) is { } category)
+        {
+            var (level, _) = CvBenchmarks.ParseLevel(_level);
+            VisitorLocation? near = null;
+            if (!string.IsNullOrWhiteSpace(_near))
+            {
+                var lookup = await Places.ResolveAsync(_near);
+                near = lookup.Location;
+                if (near is null) _targetError = $"{lookup.Message} The market match covers the whole UK instead.";
+            }
+            _benchmark = await Benchmarks.ForAsync(new RoleQuery(Category: category.Key, Near: near), level);
+            _targetName = UiFormat.CvTarget(category.Name, level, near?.Label);
+            _market = CvMarket.Match(reading, _benchmark, today);
+        }
+        _checks = reading is null ? [] : [.. CvConventions.Check(reading, today), .. _market is null ? [] : new[] { _market.Check }, .. CvEvidence.Check(reading, today)];
     }
 
     private async Task ReadFileAsync()
@@ -124,19 +201,19 @@
         {
             var (file, error) = await Reader.ReadAsync(_file);
             _error = error;
-            Show(file is null ? null : CvText.Read(file));
+            await ShowAsync(file is null ? null : CvText.Read(file));
         }
         catch (Exception e) when (e is JSException or InvalidOperationException or IOException or System.Text.Json.JsonException)
         {
             _error = "That file couldn't be read here. Try saving it again as a PDF, or paste the text.";
-            Show(null);
+            await ShowAsync(null);
         }
         finally { _busy = false; }
     }
 
-    private void ReadPasted()
+    private async Task ReadPastedAsync()
     {
         _error = null;
-        Show(CvText.Read(CvFile.Pasted(_pasted.Length > MaxPaste ? _pasted[..MaxPaste] : _pasted)));
+        await ShowAsync(CvText.Read(CvFile.Pasted(_pasted.Length > MaxPaste ? _pasted[..MaxPaste] : _pasted)));
     }
 }

@@ -36,7 +36,7 @@ public static partial class CvEvidence
                 new("verbs", CvPart.Evidence, CvCheckStatus.Note, "Bullets start with what you did", none, LaddersWhy, CvSource.Ladders),
                 new("numbers", CvPart.Evidence, CvCheckStatus.Note, "Numbers show the result", none, LaddersWhy, CvSource.Ladders),
                 new("duties", CvPart.Evidence, CvCheckStatus.Note, "Results, not duties", none, LaddersWhy, CvSource.Ladders),
-                new("recent", CvPart.Evidence, CvCheckStatus.Note, "Most detail on your latest job", none, LaddersWhy, CvSource.Ladders),
+                new("recent", CvPart.Evidence, CvCheckStatus.Note, "Most detail on your latest job", none, RecentWhy, CvSource.Ladders),
             ];
         }
         var verbs = bullets.Count(StartsWithAction);
@@ -45,15 +45,17 @@ public static partial class CvEvidence
         return
         [
             new("verbs", CvPart.Evidence, Share(verbs, bullets.Count) >= VerbShare ? CvCheckStatus.Pass : CvCheckStatus.Fix, "Bullets start with what you did",
-                $"{verbs} of {bullets.Count} bullets start with an action (\"Led\", \"Built\", \"Cut\").", LaddersWhy, CvSource.Ladders),
+                $"{verbs} of {UiCount(bullets.Count)} start with an action (\"Led\", \"Built\", \"Cut\").", LaddersWhy, CvSource.Ladders),
             new("numbers", CvPart.Evidence, Share(numbers, bullets.Count) >= NumberShare ? CvCheckStatus.Pass : CvCheckStatus.Fix, "Numbers show the result",
-                $"{numbers} of {bullets.Count} bullets have a number (%, £, time, users, volume).", LaddersWhy, CvSource.Ladders),
+                $"{numbers} of {UiCount(bullets.Count)} have a number (%, £, time, users, volume).", LaddersWhy, CvSource.Ladders),
             new("duties", CvPart.Evidence, duties.Count == 0 ? CvCheckStatus.Pass : CvCheckStatus.Fix, "Results, not duties",
                 duties.Count == 0 ? "No bullets read as a list of duties." : $"{duties.Count} {(duties.Count == 1 ? "bullet reads" : "bullets read")} as a duty, such as \"{Cut(duties[0])}\". Say what changed because of you.",
                 LaddersWhy, CvSource.Ladders),
             Recent(jobs),
         ];
     }
+
+    private const string RecentWhy = "Recruiters skimmed a CV for about 7.4 seconds at first (Ladders), and they start at the top: your latest job is where detail is read.";
 
     private const string LaddersWhy = "In the Ladders eye-tracking study, bold titles and bulleted accomplishments did well and long sentences did worse. A bullet that starts with what you did, with a number, is that kind of accomplishment.";
 
@@ -62,13 +64,13 @@ public static partial class CvEvidence
         var dated = jobs.Where(j => j.Start != DateOnly.MinValue).ToList();
         if (dated.Count < 2)
             return new("recent", CvPart.Evidence, CvCheckStatus.Note, "Most detail on your latest job",
-                "Fewer than two dated jobs were found, so this can't be compared.", LaddersWhy, CvSource.Ladders);
+                "Fewer than two dated jobs were found, so this can't be compared.", RecentWhy, CvSource.Ladders);
         var latest = dated.MaxBy(j => j.Start);
         var most = dated.Max(j => j.Bullets.Count);
         return new("recent", CvPart.Evidence, latest.Bullets.Count >= most ? CvCheckStatus.Pass : CvCheckStatus.Fix, "Most detail on your latest job",
             latest.Bullets.Count >= most ? $"Your latest job has the most bullets ({latest.Bullets.Count})."
                 : $"Your latest job has {latest.Bullets.Count} {(latest.Bullets.Count == 1 ? "bullet" : "bullets")}; an older one has {most}.",
-            "Recruiters skimmed a CV for about 7.4 seconds at first (Ladders), and they start at the top: your latest job is where detail is read.", CvSource.Ladders);
+            RecentWhy, CvSource.Ladders);
     }
 
     /// <summary>
@@ -97,6 +99,8 @@ public static partial class CvEvidence
         if (first.Length == 0 || Weak.Contains(first)) return false;
         return Actions.Contains(first) || (first.Length > 4 && first.EndsWith("ed", StringComparison.OrdinalIgnoreCase));
     }
+
+    private static string UiCount(int bullets) => bullets == 1 ? "1 bullet" : $"{bullets} bullets";
 
     private static double Share(int count, int of) => of == 0 ? 0 : (double)count / of;
 
