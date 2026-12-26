@@ -231,9 +231,9 @@ public static class UiFormat
         $"This link had filters the page couldn't use, so they were left out: {string.Join(", ", parameters)}.";
 
     /// <summary>The button under a long list: "Show the other 47 roles", or "Show 50 more of 120 roles".</summary>
-    /// <summary>The fold under a role whose advertiser posted the same job in other places that day (#166).</summary>
+    /// <summary>The fold under a role whose advertiser posted the same job in other places within two weeks (#166, round 3 PR 03).</summary>
     public static string CopiesSummary(ListEntry entry) =>
-        $"{entry.Lead.Cluster.Representative.Company} posted this the same day in {Count(entry.Copies.Count, "more place")}";
+        $"{entry.Lead.Cluster.Representative.Company} also posted this in {Count(entry.Copies.Count, "more place")}";
 
     public static string ShowMore(int remaining, int pageSize) => remaining switch
     {

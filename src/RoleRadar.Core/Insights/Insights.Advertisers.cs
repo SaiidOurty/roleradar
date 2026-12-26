@@ -1,6 +1,7 @@
 namespace RoleRadar.Core;
 
 /// <summary>How one advertiser behaves across all the roles it has advertised.</summary>
+/// <param name="Jobs">Its roles once copies of one job in other towns are counted once (<see cref="AdvertCopies"/>, round 3, PR 03).</param>
 public sealed record AdvertiserReport(
     string Key,
     string Name,
@@ -10,7 +11,8 @@ public sealed record AdvertiserReport(
     int RepostedRoles,
     int SharedRoles,
     double HiddenSalaryShare,
-    int AverageScore)
+    int AverageScore,
+    int Jobs = 0)
 {
     public double RepostRate => Roles == 0 ? 0 : (double)RepostedRoles / Roles;
 
@@ -44,7 +46,8 @@ public static partial class Insights
                     itsRoles.Count(r => RepostsBy(r.Cluster, g.Key) > 0),
                     itsRoles.Count(r => r.Cluster.Posters.Count > 1),
                     (double)adverts.Count(l => !l.HasDisclosedSalary) / adverts.Count,
-                    (int)Math.Round(itsRoles.Average(r => r.Signal.Score)));
+                    (int)Math.Round(itsRoles.Average(r => r.Signal.Score)),
+                    AdvertCopies.Collapse(itsRoles).Count);
             })
             .Where(a => a.Adverts >= minAdverts)
             .OrderByDescending(a => a.Adverts).ThenBy(a => a.Name)
