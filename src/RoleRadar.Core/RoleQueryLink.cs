@@ -12,7 +12,17 @@ public static class RoleQueryLink
 {
     /// <summary>Every parameter a search can have, in the order they're written and checked.</summary>
     public static readonly IReadOnlyList<string> Names =
-        ["category", "q", "minScore", "sponsor", "mode", "contract", "ir35", "verdict", "skills", "training", "clearance", "near", "radius", "remote", "unlocated"];
+        ["category", "q", "minScore", "sponsor", "mode", "contract", "ir35", "verdict", "skills", "training", HideClearance, HideUkNationalsOnly,
+         "near", "radius", "remote", "unlocated"];
+
+    /// <summary>Leaves out roles needing security clearance: <c>hideClearance=1</c> (round 3, PR 07).</summary>
+    public const string HideClearance = "hideClearance";
+
+    /// <summary>Leaves out roles open to sole UK nationals only: <c>hideUkNationalsOnly=1</c>.</summary>
+    public const string HideUkNationalsOnly = "hideUkNationalsOnly";
+
+    /// <summary>The old name for <see cref="HideClearance"/>, the other way round (<c>clearance=false</c>): links saved with it still open.</summary>
+    public const string OldClearance = "clearance";
 
     /// <param name="Query">The search, without its place: <see cref="Near"/> is only a label until it's looked up.</param>
     /// <param name="Near">The place as the link gives it; null when there's none (or it was refused).</param>
@@ -90,7 +100,8 @@ public static class RoleQueryLink
         if (unknownSkills.Count > 0)
             Refuse("skills", $"Unknown skill: {string.Join(", ", unknownSkills)}. Skill names are as /api/roles lists them, separated by {SkillSet.Separator}.");
         var training = Flag("training");
-        var clearance = Flag("clearance");
+        var hideClearance = Hide(HideClearance) ?? (Flag(OldClearance) is { } include ? !include : null);
+        var hideNationalsOnly = Hide(HideUkNationalsOnly);
 
         // Only a district goes into links and lookups: a full postcode is refused before anything is looked up.
         var near = Text("near");
@@ -120,8 +131,18 @@ public static class RoleQueryLink
 
         var query = new RoleQuery(minScore, Text("q"), category, sponsor == true, mode, contract, ir35, verdict,
             Radius: radius, IncludeRemote: remote ?? true, IncludeUnlocated: unlocated == true, Skills: skills, IncludeTrainingSchemes: training ?? true,
-            IncludeClearance: clearance ?? true);
+            IncludeClearance: hideClearance != true, IncludeUkNationalsOnly: hideNationalsOnly != true);
         return new Reading(query, near, problems);
+
+        // A "hide" box: 1 or true hides, 0 or false doesn't.
+        bool? Hide(string name)
+        {
+            if (Text(name) is not { } f) return null;
+            if (f == "1" || f.Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
+            if (f == "0" || f.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
+            Refuse(name, $"{name} must be 1 (hide) or 0.");
+            return null;
+        }
 
         bool? Flag(string name)
         {
