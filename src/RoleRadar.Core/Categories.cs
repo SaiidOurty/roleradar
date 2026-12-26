@@ -65,7 +65,21 @@ public static class Categories
     private static readonly Skill Angular = S("Angular", @"\bangular(js)?\b");
     private static readonly Skill Vue = S("Vue", @"\bvue(\.?js)?\b");
     private static readonly Skill TypeScript = S("TypeScript", @"\btypescript\b");
-    private static readonly Skill Ai = S("AI / LLMs", @"\bllms?\b|\bgenerative ai\b|\bgen ?ai\b|\bopenai\b|\bmachine learning\b|\bai\b");
+    // One skill per thing (round 3, PR 05): every category uses these rather than its own copy under another name.
+    private static readonly Skill CSharp = S("C#", @"\bc#|\.net\b");
+    private static readonly Skill JavaScript = S("JavaScript", @"\bjavascript\b");
+    private static readonly Skill Maui = S("MAUI / Xamarin", @"\bmaui\b|\bxamarin\b");
+
+    /// <summary>
+    /// Building with AI or machine learning (round 3, PR 05). Not a bare "AI": "use AI to improve productivity" or
+    /// "AI-assisted tools" ask nothing of the job, so only work with models counts: LLMs, generative AI, machine learning,
+    /// RAG, AI engineering or building AI features, agents and models.
+    /// </summary>
+    private static readonly Skill Ai = S("AI / LLMs",
+        @"\bllms?\b|\blarge language models?\b|\bgenerative ai\b|\bgen ?ai\b|\bopenai\b|\banthropic\b|\bmachine learning\b|\bai ?/ ?ml\b|\bml ?/ ?ai\b"
+        + @"|\bai (?:engineer|engineers|engineering|developer|developers|models?|agents?|agentic|features?|products?|pipelines?|platforms?|systems?|applications?|integrations?)\b"
+        + @"|\b(?:build|building|built|develop|developing|integrate|integrating|deploy|deploying) (?:with )?(?:ai|llm|ml)\b|\bagentic\b|\bprompt engineering\b"
+        + @"|\bretrieval[- ]augmented\b|\brag pipelines?\b|\blangchain\b|\bdeep learning\b|\bgpt-?\d|\bclaude\b");
     private static readonly Skill Testing = S("Unit testing", @"\bunit test|\btdd\b|\bxunit\b|\bnunit\b|\bjunit\b|\bpytest\b|\bjest\b");
     private static readonly Skill Linux = S("Linux", @"\blinux\b|\bunix\b");
     private static readonly Skill Python = S("Python", @"\bpython\b");
@@ -87,7 +101,6 @@ public static class Categories
              S("Incident response", @"incident response|\bdfir\b"), S("ISO 27001", @"\biso ?27001\b"), S("NIST", @"\bnist\b"),
              S("Certifications (CISSP, CISM...)", @"\bcissp\b|\bcism\b|\bcrest\b|\boscp\b|\bceh\b|security\+"),
              S("Cloud security", @"cloud security|\bcspm\b"), S("Identity / IAM", @"\biam\b|identity and access|\bokta\b|entra id|active directory"),
-             S("Security clearance", @"\bsc clearance\b|\bdv clearance\b|security clearance|\bsc cleared\b|\bdv cleared\b"),
              S("Vulnerability management", @"vulnerability|\bnessus\b|\bqualys\b"), S("Firewalls / networks", @"\bfirewall|\bpalo alto\b|\bfortinet\b|\bnetwork security\b"),
              Azure, Aws, Python, Linux]),
 
@@ -97,7 +110,7 @@ public static class Categories
              "artificial intelligence", "llm", "llms", "genai", "gen ai", "generative ai", "nlp", "computer vision", "deep learning",
              "applied scientist", "ai architect", "ai researcher", "research scientist", "prompt engineer"],
             ["machine learning", "llm", "llms", "pytorch", "tensorflow", "generative ai", "genai", "nlp", "computer vision", "rag", "deep learning", "mlops"],
-            [S("LLMs / generative AI", @"\bllms?\b|\bgenerative ai\b|\bgen ?ai\b|\bopenai\b|\bclaude\b|\bgpt"), S("PyTorch", @"\bpytorch\b"),
+            [Ai, S("PyTorch", @"\bpytorch\b"),
              S("TensorFlow", @"\btensorflow\b|\bkeras\b"), S("scikit-learn", @"\bscikit|\bsklearn\b"), S("NLP", @"\bnlp\b|natural language"),
              S("Computer vision", @"computer vision|\bopencv\b"), S("RAG / vector search", @"\brag\b|retrieval.augmented|vector (database|search|store)|embeddings"),
              S("MLOps", @"\bmlops\b|\bmlflow\b|\bkubeflow\b|\bsagemaker\b|vertex ai|azure ml"), S("Hugging Face", @"hugging ?face|transformers"),
@@ -132,7 +145,7 @@ public static class Categories
             [S("Selenium", @"\bselenium\b"), S("Playwright", @"\bplaywright\b"), S("Cypress", @"\bcypress\b"), S("API testing", @"\bpostman\b|api test|rest ?assured"),
              S("Performance testing", @"performance test|load test|\bjmeter\b|\bk6\b|\bgatling\b"), S("BDD / Cucumber", @"\bbdd\b|\bcucumber\b|\bspecflow\b|\bgherkin\b"),
              S("ISTQB", @"\bistqb\b"), S("Manual testing", @"manual test"), S("Mobile testing", @"\bappium\b|mobile test"),
-             S("Java", @"\bjava\b"), S("C#", @"\bc#|\.net\b"), Python, S("JavaScript / TypeScript", @"\bjavascript\b|\btypescript\b"), CiCd,
+             S("Java", @"\bjava\b"), CSharp, Python, JavaScript, TypeScript, CiCd,
              S("Git", @"\bgit\b|\bgithub\b(?! actions)|\bgitlab\b(?! ci)|\bbitbucket\b")]),
 
         new("mobile", "Mobile", true,
@@ -142,7 +155,7 @@ public static class Categories
             ["ios", "android", "swift", "swiftui", "react native", "flutter", "kotlin multiplatform"],
             [S("Swift / SwiftUI", @"\bswift(ui)?\b"), S("Kotlin", @"\bkotlin\b"), S("Jetpack Compose", @"jetpack compose|\bcompose\b"),
              S("React Native", @"react native"), S("Flutter / Dart", @"\bflutter\b|\bdart\b"), S("Objective-C", @"objective-?c"),
-             S("Xamarin / MAUI", @"\bxamarin\b|\bmaui\b"), S("Firebase", @"\bfirebase\b"), S("App Store / Play", @"app store|play store|google play"),
+             Maui, S("Firebase", @"\bfirebase\b"), S("App Store / Play", @"app store|play store|google play"),
              Rest, CiCd, TypeScript]),
 
         // Listed before .NET so "Dynamics 365 C# Developer" counts as Dynamics work.
@@ -154,7 +167,7 @@ public static class Categories
             ["salesforce", "apex", "dynamics 365", "d365", "power platform", "power apps", "powerapps", "sharepoint", "servicenow", "abap"],
             [S("Salesforce", @"\bsalesforce\b|\bsfdc\b"), S("Apex / LWC", @"\bapex\b|lightning web|\blwc\b"), S("Dynamics 365", @"dynamics ?365|\bd365\b|dynamics crm"),
              S("Power Apps", @"power ?apps"), S("Power Automate", @"power automate|\bflow\b"), S("Dataverse", @"\bdataverse\b"), S("SharePoint", @"\bsharepoint\b"),
-             S("ServiceNow", @"\bservicenow\b"), S("SAP / ABAP", @"\bsap\b|\babap\b"), S("C#", @"\bc#|\.net\b"), S("JavaScript", @"\bjavascript\b"),
+             S("ServiceNow", @"\bservicenow\b"), S("SAP / ABAP", @"\bsap\b|\babap\b"), CSharp, JavaScript,
              Azure, Rest, Sql]),
 
         new("dotnet", ".NET / C#", false,
@@ -210,13 +223,13 @@ public static class Categories
             ["php", "laravel", "symfony", "wordpress", "magento", "drupal"],
             ["php", "laravel", "symfony", "wordpress", "magento", "drupal"],
             [S("Laravel", @"\blaravel\b"), S("Symfony", @"\bsymfony\b"), S("WordPress", @"\bwordpress\b"), S("Magento", @"\bmagento\b"), S("Drupal", @"\bdrupal\b"),
-             MySql, Vue, React, S("JavaScript", @"\bjavascript\b"), Rest, Aws, Docker, Testing]),
+             MySql, Vue, React, JavaScript, Rest, Aws, Docker, Testing]),
 
         new("ruby", "Ruby", false,
             ["Ruby developer", "Ruby on Rails developer"],
             ["ruby", "rails", "ruby on rails", "ror"],
             ["ruby", "rails"],
-            [S("Rails", @"\brails\b"), Postgres, MySql, Redis, React, S("JavaScript", @"\bjavascript\b"), Rest, Aws, Docker, Testing, S("Sidekiq", @"\bsidekiq\b")]),
+            [S("Rails", @"\brails\b"), Postgres, MySql, Redis, React, JavaScript, Rest, Aws, Docker, Testing, S("Sidekiq", @"\bsidekiq\b")]),
 
         new("cpp", "C & C++", false,
             ["C++ developer", "Embedded software engineer"],
@@ -232,7 +245,7 @@ public static class Categories
             [],
             [],
             [],
-            [S("C# / .NET", @"\bc#|\.net\b"), S("Java", @"\bjava\b"), Python, S("JavaScript / TypeScript", @"\bjavascript\b|\btypescript\b"),
+            [CSharp, S("Java", @"\bjava\b"), Python, JavaScript, TypeScript,
              S("Go", @"\bgolang\b"), S("C / C++", @"c\+\+|\bembedded c\b"), S("PHP", @"\bphp\b"), S("Ruby", @"\bruby\b"), S("Rust", @"\brust\b"),
              React, Angular, Sql, Azure, Aws, Gcp, Docker, Kubernetes, CiCd, Microservices, Ai, Testing]),
     ];

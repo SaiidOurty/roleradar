@@ -54,6 +54,11 @@ else
                 <BarRow Label="@s.Skill" Value="s.Share" Max="_skills[0].Share">@UiFormat.Percent(s.Share) <span class="muted">(@s.Roles)</span></BarRow>
             }
         </ul>
+        @if (_skillAreas is { Count: > 0 } areas)
+        {
+            <p class="small"><strong>By area</strong> (roles mentioning any of its skills, each role counted once):
+                @UiFormat.SkillAreaTotals(areas)</p>
+        }
     </section>
 
     <SkillPremiumCard Premiums="_premiums!" />
@@ -167,7 +172,7 @@ else
 
     private IReadOnlyList<RoleView>? _live;
     private IReadOnlyList<CategorySummary>? _byCategory;
-    private IReadOnlyList<SkillCount>? _skills;
+    private IReadOnlyList<SkillCount>? _skills, _skillAreas;
     private IReadOnlyList<SkillPremium>? _premiums;
     private IReadOnlyList<SponsorCount> _topSponsors = [];
     private WorkPatternSummary? _workPatterns;
@@ -197,6 +202,7 @@ else
         var r = Reports.Get(await Snapshots.GetAsync(), _category);
         (_live, _hasSponsors, _byCategory, _skills, _premiums, _topSponsors, _workPatterns) =
             (r.Live, r.HasSponsors, r.ByCategory, r.Skills, r.Premiums, r.TopSponsors, r.WorkPatterns);
+        _skillAreas = r.SkillAreaTotals;
         (_reposted, _reposters, _bySeniority, _withoutLevel, _byRegion, _payByCategory, _dayRatesByCategory, _byMode, _ons) =
             (r.Reposted, r.Reposters, r.BySeniority, r.WithoutLevel, r.ByRegion, r.PayByCategory, r.DayRatesByCategory, r.ByMode, r.Ons);
         (_payStated, _payBySkill, _mostOpen, _leastOpen) = (r.PayStated, r.PayBySkill, r.MostOpen, r.LeastOpen);

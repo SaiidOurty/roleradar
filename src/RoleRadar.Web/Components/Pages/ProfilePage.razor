@@ -3,7 +3,6 @@
 @using RoleRadar.Infrastructure.Places
 @inject ProfileStore Profiles
 @inject VisitorLocationService Places
-@inject MarketSnapshotService Snapshots
 
 <PageMeta Page="SitePages.Profile" />
 
@@ -20,13 +19,25 @@ else
     <form class="card profile-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
         <fieldset>
             <legend>Your skills</legend>
-            <p class="muted small">The skills Role Radar reads in adverts, most asked for first. Tick the ones you'd be happy to be tested on.</p>
-            <div class="skill-ticks">
-                @foreach (var skill in _offered)
-                {
-                    <label class="check"><input type="checkbox" checked="@_skills.Contains(skill)" @onchange="e => Toggle(_skills, skill, e)" /> @skill</label>
-                }
-            </div>
+            <p class="muted small">Every skill Role Radar reads in adverts, by area. Tick the ones you'd be happy to be tested on.</p>
+            <label class="skill-search">
+                <span class="visually-hidden">Find a skill</span>
+                <input type="search" placeholder="Find a skill, e.g. C# or React" @bind="_skillFilter" @bind:event="oninput" />
+            </label>
+            @foreach (var area in SkillAreas.All)
+            {
+                var shown = UiFormat.Filtered(area.Skills, _skillFilter);
+                if (shown.Count == 0) continue;
+                <div class="skill-area">
+                    <h3 class="small">@area.Name</h3>
+                    <div class="skill-ticks">
+                        @foreach (var skill in shown)
+                        {
+                            <label class="check"><input type="checkbox" checked="@_skills.Contains(skill)" @onchange="e => Toggle(_skills, skill, e)" /> @skill</label>
+                        }
+                    </div>
+                </div>
+            }
         </fieldset>
 
         <div class="profile-grid">
@@ -103,11 +114,9 @@ else
 </div>
 
 @code {
-    /// <summary>How many skills are offered to tick: the most asked for across live roles.</summary>
-    private const int SkillsOffered = 40;
 
     private bool _loaded;
-    private IReadOnlyList<string> _offered = [];
+    private string _skillFilter = "";
     private HashSet<string> _skills = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<WorkMode> _modes = [];
     private string _level = "";
@@ -121,9 +130,6 @@ else
         if (!firstRender) return;
         await Profiles.LoadAsync();
         var p = Profiles.Profile;
-        var snapshot = await Snapshots.GetAsync();
-        _offered = MatchProfile.SkillsToOffer(snapshot.Roles, SkillsOffered)
-            .Concat(p.Skills ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         _skills = new(p.Skills ?? [], StringComparer.OrdinalIgnoreCase);
         _modes = [.. p.Modes ?? []];
         _level = p.Level?.ToString() ?? "";

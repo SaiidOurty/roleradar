@@ -34,9 +34,6 @@ public static partial class SkillNeeds
     public const int MaxStored = 1000;
 
     // Declared before Vocabulary, which reads them while the class starts.
-    /// <summary>Category skills that repeat another under a second name ("LLMs / generative AI" is "AI / LLMs").</summary>
-    private static readonly HashSet<string> SameSkillAs = ["LLMs / generative AI", "JavaScript / TypeScript", "C# / .NET"];
-
     private static readonly Dictionary<string, string> Stricter = new()
     {
         ["Go"] = @"\bgolang\b|\bgo (?:developer|engineer|programming|language)\b",
@@ -51,7 +48,6 @@ public static partial class SkillNeeds
     /// everyday words in a requirements list ("go the extra mile", "Salesforce Flow", "compose a report").
     /// </summary>
     public static readonly IReadOnlyList<Skill> Vocabulary = Categories.AllSkills
-        .Where(s => !SameSkillAs.Contains(s.Name))
         .Select(s => Stricter.TryGetValue(s.Name, out var p) ? s with { Pattern = Pattern(p) } : s)
         .ToList();
 
