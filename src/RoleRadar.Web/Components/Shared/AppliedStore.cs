@@ -47,6 +47,10 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
 
     public Task NoteAsync(AppliedRole applied, string? text) => ReplaceAsync(applied, Applications.Note(applied, text));
 
+    /// <summary>Sets the day they applied (round 3, PR 08); <paramref name="role"/> is null when it's no longer tracked.</summary>
+    public Task AppliedOnAsync(AppliedRole applied, DateOnly on, RoleCluster? role, DateOnly today) =>
+        ReplaceAsync(applied, Applications.AppliedOn(applied, on, role, today));
+
     public Task FollowUpAsync(AppliedRole applied, DateOnly? on) => ReplaceAsync(applied, Applications.FollowUp(applied, on));
 
     public Task AcknowledgeAsync(AppliedRole applied, RoleCluster role) => ReplaceAsync(applied, Applications.Acknowledge(applied, role));

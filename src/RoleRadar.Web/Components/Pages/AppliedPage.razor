@@ -81,7 +81,17 @@ else
                                     }
                                 </select>
                             </td>
-                            <td>@(row.Stage == ApplicationStatus.Interested ? "Not yet" : row.Applied.AppliedAt.ToString("d MMM yyyy"))</td>
+                            <td>
+                                @if (row.Stage == ApplicationStatus.Interested)
+                                {
+                                    <text>Not yet</text>
+                                }
+                                else
+                                {
+                                    <input type="date" value="@UiFormat.UkDate(row.Applied.AppliedAt).ToString("yyyy-MM-dd")" max="@UiFormat.UkDate(_now).ToString("yyyy-MM-dd")"
+                                           aria-label="@($"Applied on, for {row.Title}")" @onchange="e => AppliedOnAsync(row, e)" />
+                                }
+                            </td>
                             <td>@row.Via</td>
                             <td><span class="@StatusClass(row.Status)">@row.StatusText(_now)</span></td>
                             <td><span class="@(row.FollowUpDue(_now) ? "chip chip--warn" : "muted")">@row.FollowUpText(_now)</span></td>
@@ -150,6 +160,13 @@ else
     {
         if (!Enum.TryParse<ApplicationStatus>(e.Value?.ToString(), out var stage)) return;
         await Applied.MoveAsync(applied, stage, Clock.GetUtcNow());
+        await BuildRowsAsync();
+    }
+
+    private async Task AppliedOnAsync(AppliedRow row, ChangeEventArgs e)
+    {
+        if (!DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var on)) return;
+        await Applied.AppliedOnAsync(row.Applied, on, row.Role?.Cluster, UiFormat.UkDate(Clock.GetUtcNow()));
         await BuildRowsAsync();
     }
 
