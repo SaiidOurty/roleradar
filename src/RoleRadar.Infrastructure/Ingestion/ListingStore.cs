@@ -33,7 +33,8 @@ public sealed class ListingStore(RoleRadarDbContext db)
             FitToColumns(l);
             if (existing.TryGetValue((l.Source, l.ExternalId), out var current))
             {
-                current.LastSeenAt = now;
+                // A closed advert the search still returns isn't "seen" again: last seen stays when it was last really up.
+                if (current.ClosedAt is null) current.LastSeenAt = now;
                 current.TimesSeen++;
                 current.Title = l.Title;
                 current.Location = l.Location;
