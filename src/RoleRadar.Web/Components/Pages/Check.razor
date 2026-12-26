@@ -49,13 +49,13 @@
             <h2>Is this role already advertised?</h2>
             @if (_matches.Count == 0)
             {
-                <p class="muted">No similar role among the adverts Ping tracks right now.</p>
+                <p class="muted">No similar role among the live roles Ping tracks: no title shares enough words, and no advert shares its wording.</p>
             }
             else
             {
-                <p>It looks like the same role as:</p>
+                <p>The closest live roles Ping tracks, and why. The same advertiser and title, or similar text, usually means the same job.</p>
                 <div class="roles">
-                    @foreach (var (role, similarity) in _matches)
+                    @foreach (var (role, similarity, kind) in _matches)
                     {
                         <a class="role" href="/roles/@role.Cluster.Key">
                             <div>
@@ -63,7 +63,7 @@
                                 <div class="role-meta">
                                     <span><Icon Name="pin" />@UiFormat.Places(role)</span>
                                     <span>@UiFormat.Count(role.Cluster.Listings.Count, "advert") by @string.Join(", ", role.Cluster.Posters.Take(3))</span>
-                                    <span>@Math.Round(similarity * 100)% similar</span>
+                                    <span class="chip @(kind is LikenessKind.SameAdvertiserAndTitle or LikenessKind.SimilarText ? "chip--need" : "chip--quiet")">@UiFormat.Likeness(kind)</span>
                                 </div>
                             </div>
                             <ScoreBadge Signal="role.Signal" />
@@ -84,8 +84,8 @@
             @foreach (var sign in ScamDetector.Signs) { <li>@sign</li> }
         </ul>
         <p>
-            It then compares the advert with the roles Ping already tracks, matching on the title's words or on wording shared with one of their adverts,
-            to show whether the same job is advertised elsewhere and by whom. A clean result isn't a guarantee: check the
+            It then compares the advert with the roles Ping already tracks, matching on the title's words, the place and advertiser if the advert names them,
+            and wording shared with one of their adverts, to show the three closest and whether the same job is advertised elsewhere and by whom. A clean result isn't a guarantee: check the
             company on Companies House, and never pay to apply.
         </p>
     </section>
@@ -99,7 +99,7 @@
     private string _text = "";
     private bool _checked;
     private IReadOnlyList<SignalFlag> _scamFlags = [];
-    private List<(RoleView Role, double Similarity)> _matches = [];
+    private List<AdvertLikeness> _matches = [];
 
     // One check per visitor every couple of seconds: each compares against every advert on the radar.
     private static readonly TimeSpan MinGap = TimeSpan.FromSeconds(2);
