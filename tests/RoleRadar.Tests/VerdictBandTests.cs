@@ -4,8 +4,9 @@ using static RoleRadar.Tests.TestData;
 namespace RoleRadar.Tests;
 
 /// <summary>
-/// #168 (Feature 7, part b): the verdict bands mean something. No concern is "Likely real", one real concern is "Mixed
-/// signals", two or more is "Treat with caution". An agency advert with nothing else wrong is no longer "Mixed signals".
+/// #168 (Feature 7, part b) made the verdict bands mean something; fix prompt round 2 (PR 6) re-balanced them towards
+/// 40% Likely real, 45% Mixed, 15% Caution. No concern is "Likely real"; an unnamed employer or hidden pay is "Mixed
+/// signals"; a re-post or a long run on top of an unnamed employer is "Treat with caution".
 /// </summary>
 public class VerdictBandTests
 {
@@ -15,33 +16,52 @@ public class VerdictBandTests
     private static JobListing Agency(decimal? pay = 60_000) => Listing(min: pay, max: pay, firstSeenDaysAgo: 20);
 
     [Fact]
-    public void A_clean_agency_advert_is_likely_real()
+    public void A_clean_direct_advert_is_likely_real()
     {
-        var signal = Score(Agency());
+        var signal = Score(Listing(poster: PosterType.DirectEmployer, min: 60_000, max: 60_000, firstSeenDaysAgo: 20));
 
-        Assert.Equal(SignalScorer.Baseline - SignalScorer.AgencyOnlyPenalty, signal.Score);
+        Assert.Equal(85, signal.Score);
         Assert.Equal(Verdict.LikelyReal, signal.Verdict);
     }
 
     [Fact]
-    public void One_concern_is_mixed_signals()
+    public void A_clean_agency_advert_is_mixed_signals_because_the_employer_isnt_named()
+    {
+        var signal = Score(Agency());
+
+        Assert.Equal(SignalScorer.Baseline - SignalScorer.AgencyOnlyPenalty, signal.Score);
+        Assert.Equal(Verdict.MixedSignals, signal.Verdict);
+    }
+
+    [Fact]
+    public void A_new_agency_advert_is_likely_real()
+    {
+        // New this week (+5) speaks for it.
+        var signal = Score(Listing(min: 60_000, max: 60_000, firstSeenDaysAgo: 2));
+
+        Assert.Equal(70, signal.Score);
+        Assert.Equal(Verdict.LikelyReal, signal.Verdict);
+    }
+
+    [Fact]
+    public void An_unnamed_employer_and_hidden_pay_are_mixed_signals()
     {
         var hiddenPay = Score(Agency(pay: null));
 
-        Assert.Equal(60, hiddenPay.Score);
+        Assert.Equal(55, hiddenPay.Score);
         Assert.Equal(Verdict.MixedSignals, hiddenPay.Verdict);
     }
 
     [Fact]
-    public void Two_concerns_are_treat_with_caution()
+    public void A_repost_on_top_of_an_unnamed_employer_is_treat_with_caution()
     {
-        // Hidden pay (-10) and re-posted once (-15) on top of agency only (-5).
-        var first = Listing(min: null, max: null, firstSeenDaysAgo: 20);
-        var again = Listing(min: null, max: null, firstSeenDaysAgo: 10);
+        // Re-posted once (-15) on top of agency only (-10).
+        var first = Listing(min: 60_000, max: 60_000, firstSeenDaysAgo: 20);
+        var again = Listing(min: 60_000, max: 60_000, firstSeenDaysAgo: 10);
 
         var signal = Score(first, again);
 
-        Assert.Equal(45, signal.Score);
+        Assert.Equal(50, signal.Score);
         Assert.Equal(Verdict.TreatWithCaution, signal.Verdict);
     }
 

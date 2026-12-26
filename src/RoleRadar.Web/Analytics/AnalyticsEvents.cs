@@ -20,9 +20,6 @@ public static class AnalyticsEvents
     /// <summary>Check this advert on /check.</summary>
     public const string ScamCheck = "scam_check";
 
-    /// <summary>Explain this role: the AI feature, which costs per call.</summary>
-    public const string RoleExplain = "role_explain";
-
     /// <summary>The Map view switch: is the map worth its upkeep?</summary>
     public const string MapView = "map_view";
 }

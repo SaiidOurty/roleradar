@@ -1,77 +1,32 @@
-@inject MarketSnapshotService Snapshots
-@inject RoleEnricher Enricher
 @inject TimeProvider Clock
-@inject SiteAnalytics Analytics
 
-@* A live island on the static role page (#146): only this card and the applied panel need a connection. *@
+@* Claude's stored explanation of a role. Shown only when the feature is on and has a result for the role (fix prompt
+   round 2, PR 8): the role page leaves this card out otherwise, so no page shows a half-finished feature. *@
 <section class="card card--lilac">
     <div class="ai-head">
         <h2>What is this job really?</h2>
         <span class="chip chip--white">AI analysis by Claude</span>
     </div>
-    @if (_insight is { } i)
+    <p>@Insight.Summary</p>
+    <dl class="facts">
+        <dt>Likely employer</dt><dd>@Insight.LikelyEndClient</dd>
+        <dt>Sector</dt><dd>@Insight.Sector</dd>
+        <dt>Tech stack</dt><dd>@Insight.TechStack</dd>
+        <dt>Seniority</dt><dd>@Insight.Seniority</dd>
+    </dl>
+    @if (!string.IsNullOrWhiteSpace(Insight.Concerns))
     {
-        <p>@i.Summary</p>
-        <dl class="facts">
-            <dt>Likely employer</dt><dd>@i.LikelyEndClient</dd>
-            <dt>Sector</dt><dd>@i.Sector</dd>
-            <dt>Tech stack</dt><dd>@i.TechStack</dd>
-            <dt>Seniority</dt><dd>@i.Seniority</dd>
-        </dl>
-        @if (!string.IsNullOrWhiteSpace(i.Concerns))
-        {
-            <h3>Things to check before applying</h3>
-            <ul>
-                @foreach (var line in i.Concerns.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    <li>@line</li>
-                }
-            </ul>
-        }
-        <p class="muted small">Generated @UiFormat.Ago(i.GeneratedAt, Clock.GetUtcNow()) by @i.Model. AI can be wrong, so check the adverts too.</p>
+        <h3>Things to check before applying</h3>
+        <ul>
+            @foreach (var line in Insight.Concerns.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                <li>@line</li>
+            }
+        </ul>
     }
-    else if (_insightUnavailable)
-    {
-        <p class="muted">The stored explanation is temporarily unavailable. Try again shortly.</p>
-    }
-    else if (!Enricher.IsConfigured)
-    {
-        <p class="muted">When a Claude API key is added, Ping can read the adverts and name the likely employer, the real stack and anything to check.</p>
-    }
-    else
-    {
-        <p>Claude reads the adverts for this role and explains who is probably hiring, the real stack, and what to check.</p>
-        <button class="btn" disabled="@(_busy || _role is null)" @onclick="EnrichAsync" data-track="@Analytics.Track(AnalyticsEvents.RoleExplain)">@(_busy ? "Reading the adverts…" : "Explain this role")</button>
-        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
-    }
+    <p class="muted small">Generated @UiFormat.Ago(Insight.GeneratedAt, Clock.GetUtcNow()) by @Insight.Model. AI can be wrong, so check the adverts too.</p>
 </section>
 
 @code {
-    /// <summary>The role's key: a string crosses into the live island, where the role is looked up again.</summary>
-    [Parameter, EditorRequired] public string RoleKey { get; set; } = "";
-
-    private RoleCluster? _role;
-    private RoleInsight? _insight;
-    private bool _insightUnavailable;
-    private bool _busy;
-    private string? _error;
-
-    protected override async Task OnParametersSetAsync()
-    {
-        _role = (await Snapshots.GetAsync()).Find(RoleKey)?.Cluster;
-        var stored = _role is null ? null : await Enricher.TryGetCachedAsync(_role.Key);
-        _insight = stored?.Value;
-        _insightUnavailable = stored is { Available: false };
-    }
-
-    private async Task EnrichAsync()
-    {
-        if (_role is null) return;
-        _busy = true;
-        _error = null;
-        var result = await Enricher.EnrichAsync(_role);
-        _insight = result.Insight;
-        _error = result.Error;
-        _busy = false;
-    }
+    [Parameter, EditorRequired] public RoleInsight Insight { get; set; } = default!;
 }
