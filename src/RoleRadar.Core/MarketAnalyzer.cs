@@ -133,6 +133,16 @@ public sealed record MarketSnapshot(
     public CompanyRecord? CompanyFor(string advertiser) =>
         Companies?.GetValueOrDefault(Text.PosterKey(advertiser));
 
+    private IReadOnlyDictionary<string, AdvertiserReport>? _advertisers;
+
+    /// <summary>
+    /// An advertiser's report card over every role held (its kind and the high-volume flag, round 3, PR 06), worked out
+    /// once per snapshot; null for a name with no adverts.
+    /// </summary>
+    public AdvertiserReport? AdvertiserFor(string advertiser) =>
+        (_advertisers ??= Insights.Advertisers(Roles, 1, CompanyFor, GeneratedAt).ToDictionary(a => a.Key, StringComparer.Ordinal))
+        .GetValueOrDefault(Text.PosterKey(advertiser));
+
     /// <summary>The advertiser's entry on the register of licensed visa sponsors, if it has one.</summary>
     public VisaSponsor? SponsorFor(string advertiser) =>
         Sponsors?.GetValueOrDefault(VisaSponsors.Key(advertiser));

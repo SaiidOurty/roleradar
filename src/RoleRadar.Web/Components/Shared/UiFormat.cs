@@ -251,6 +251,20 @@ public static class UiFormat
         : distance is not null ? $"{distance.Text} · {distance.Place}"
         : $"{Places(role)} · location not precise";
 
+    /// <summary>An advertiser's kind in words (round 3, PR 06).</summary>
+    public static string Advertiser(AdvertiserKind kind) => kind switch
+    {
+        AdvertiserKind.Agency => "Agency",
+        AdvertiserKind.DirectEmployer => "Direct employer",
+        AdvertiserKind.JobBoard => "Job board (employer not named)",
+        AdvertiserKind.TrainingOrUnclear => "Training provider / unclear employer",
+        _ => "Unknown",
+    };
+
+    /// <summary>The chip's explanation for a high-volume poster.</summary>
+    public static string HighVolumeTitle(AdvertiserReport a) =>
+        $"{a.Name} posted {a.Adverts} adverts for {Count(a.Roles, "role")}: over {AdvertiserTypes.HighVolumeRatio} adverts per role in {AdvertiserTypes.VolumeWindow.Days} days.";
+
     public static string Poster(PosterType p) => p switch
     {
         PosterType.Agency => "Agency",

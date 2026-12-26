@@ -62,6 +62,8 @@ internal static class OptionsValidation
             "Each check makes one or two calls; 0 switches checks off.");
         yield return Between("CompaniesHouse:RecheckAfterDays", o.RecheckAfterDays, 1, 365, "days",
             "Advertisers are looked up again after this many days.");
+        yield return Between("CompaniesHouse:RecheckUnmatchedAfterDays", o.RecheckUnmatchedAfterDays, 1, 365, "days",
+            "Advertisers not found on the register are looked up again after this many days.");
     }
 
     public static IEnumerable<string?> Problems(ClaudeOptions o)
