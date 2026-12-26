@@ -19,7 +19,7 @@ public class ApiContractTests
     [Fact]
     public void Roles_keep_their_fields() => Assert.Equal(
         "id,title,category,stack,categoryReason,location,locations,seniority,adverts,posters,agencies,reposts,salary,firstSeen,lastSeen," +
-        "score,verdict,flags,visaSponsor,sponsorshipWording,visaPay,applications,workMode,officeDays,contract,ir35,manyPlaces,distance,skills,trainingScheme,url,sources",
+        "score,verdict,flags,visaSponsor,sponsorshipWording,visaPay,applications,workMode,officeDays,contract,ir35,manyPlaces,distance,skills,trainingScheme,url,sources,advertisedLocation",
         Fields(RoleSummary.From(Role(Listing()))));
 
     [Fact]

@@ -48,6 +48,9 @@ public sealed record RoleSourcesDto(string WorkMode, string Seniority, string Sk
 /// <c>near</c> searches.</param>
 /// <param name="TrainingScheme">Likely a paid course rather than a job: a training provider's trainee advert (#167).</param>
 /// <param name="Sources">Where <paramref name="WorkMode"/>, <paramref name="Seniority"/> and <paramref name="Skills"/> came from.</param>
+/// <param name="Location">"Remote (UK)" for a remote role, otherwise the place its main advert names (<see cref="RoleLocation"/>).</param>
+/// <param name="AdvertisedLocation">The place the main advert names, whatever the work mode: for a remote role, usually the
+/// agency's city. Added at the end so existing clients are unaffected (fix prompt round 2, PR 7).</param>
 public sealed record RoleSummary(
     string Id,
     string Title,
@@ -80,18 +83,19 @@ public sealed record RoleSummary(
     RoleSkillsDto? Skills = null,
     bool TrainingScheme = false,
     string? Url = null,
-    RoleSourcesDto? Sources = null)
+    RoleSourcesDto? Sources = null,
+    string? AdvertisedLocation = null)
 {
     /// <param name="distance">How far it is from the search's <c>near</c> place, when one was given.</param>
     public static RoleSummary From(RoleView r, DistanceDto? distance = null)
     {
         var c = r.Cluster;
-        return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", c.Location, c.Locations, c.Seniority.ToString(), c.Listings.Count,
+        return new(c.Key, c.Title, c.Category, r.Stack ?? [], CategoryClassifier.Match(c.Representative)?.Reason.ToString() ?? "", RoleLocation.Primary(r), c.Locations, c.Seniority.ToString(), c.Listings.Count,
             c.Posters, c.AgencyPosterCount, c.RepostCount, SalaryBand.From(r), c.FirstAdvertisedAt, c.LastSeenAt,
             r.Signal.Score, r.Signal.Verdict.ToString(), r.Signal.Flags.Select(f => f.Code).ToList(), r.VisaSponsor,
             r.Visa?.Wording.ToString(), r.Visa?.Pay.ToString(), c.Applications?.Total,
             c.Arrangement.Mode.ToString(), c.Arrangement.OfficeDays, c.Arrangement.Contract, c.Arrangement.Ir35.ToString(),
             r.Spread is not null, distance, RoleSkillsDto.From(SkillNeeds.For(c)), r.TrainingScheme, c.AdvertUrl,
-            RoleSourcesDto.From(RoleFactSources.For(c)));
+            RoleSourcesDto.From(RoleFactSources.For(c)), c.Location);
     }
 }
