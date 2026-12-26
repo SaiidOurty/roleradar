@@ -124,6 +124,10 @@ public static class DemoData
         Add(".NET Contractor - Outside IR35", "Alpine Ski Recruitment", PosterType.Agency, "Remote", 500, 550,
             "Six-month contract migrating a .NET Framework estate to .NET 10. Outside IR35.", 7);
 
+        // 8. A role many people can't apply for: security clearance and nationality (fix prompt round 2, PR 3).
+        Add(".NET Developer - SC Cleared", "Fabrikam Defence", PosterType.DirectEmployer, "Bristol", 55_000, 65_000,
+            "Mission planning software in C# and WPF. Active SC clearance required; we can only consider sole UK nationals.", 6);
+
         return list;
     }
 }

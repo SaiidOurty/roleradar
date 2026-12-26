@@ -18,6 +18,7 @@ namespace RoleRadar.Core;
 /// Roles one advertiser lists in many places (<see cref="RoleView.Spread"/>) are always left out: they are near everyone.
 /// </param>
 /// <param name="IncludeTrainingSchemes">False to leave out paid-training schemes (<see cref="RoleView.TrainingScheme"/>).</param>
+/// <param name="IncludeClearance">False to leave out roles needing security clearance or police vetting (<see cref="HardRequirements.NeedsClearance"/>).</param>
 /// <param name="Radius">Miles from <paramref name="Near"/>: one of <see cref="RadiusOptions"/>; null for <see cref="DefaultRadius"/>.</param>
 /// <param name="Skills">
 /// The skills someone has (#162): roles whose adverts call another skill essential are left out. Roles with no essential
@@ -26,7 +27,7 @@ namespace RoleRadar.Core;
 public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null, bool VisaSponsor = false,
     WorkMode? Mode = null, bool? Contract = null, Ir35? Ir35 = null, Verdict? Verdict = null,
     VisitorLocation? Near = null, int? Radius = null, bool IncludeRemote = true, bool IncludeUnlocated = false, SkillSet? Skills = null,
-    bool IncludeTrainingSchemes = true)
+    bool IncludeTrainingSchemes = true, bool IncludeClearance = true)
 {
     public static readonly IReadOnlyList<int> RadiusOptions = [5, 10, 25, 50, 100];
     public const int DefaultRadius = 25;
@@ -56,6 +57,7 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
              .Where(r => Verdict is null || r.Signal.Verdict == Verdict)
              .Where(r => Skills is not { Count: > 0 } had || SkillNeeds.For(r.Cluster).Essential.All(had.Contains))
              .Where(r => IncludeTrainingSchemes || !r.TrainingScheme)
+             .Where(r => IncludeClearance || !HardRequirements.NeedsClearance(r.Cluster))
              .Where(r => search is null ||
                          r.Cluster.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                          (tokens!.Count > 0 && tokens.All(r.Cluster.TitleTokens.Contains)))
@@ -119,6 +121,7 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
         if (Verdict is { } v) parts.Add(("verdict", v.ToString().ToLowerInvariant()));
         if (Skills is { Count: > 0 } had) parts.Add(("skills", had.ToString()));
         if (!IncludeTrainingSchemes) parts.Add(("training", "false"));
+        if (!IncludeClearance) parts.Add(("clearance", "false"));
         // Only the label: never a full postcode, which is never kept (see VisitorPlaceInput).
         if ((Near?.Label ?? nearLabel?.Trim()) is { Length: > 0 } label)
         {

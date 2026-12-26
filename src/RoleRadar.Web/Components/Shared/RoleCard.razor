@@ -19,7 +19,7 @@
         {
             <p class="role-why"><span class="visually-hidden">Why @Role.Signal.Score: </span>@why</p>
         }
-        @if (IsNew || Role.Cluster.Listings.Count > 1 || Role.VisaSponsor || Role.AboveMarket is not null || Role.Visa is { LicensedButRefuses: true } || Applied is not null || Match is not null || Role.TrainingScheme || Warnings.Any())
+        @if (IsNew || Role.Cluster.Listings.Count > 1 || Role.VisaSponsor || Role.AboveMarket is not null || Role.Visa is { LicensedButRefuses: true } || Applied is not null || Match is not null || Role.TrainingScheme || Role.Cluster.Requirements.Count > 0 || Warnings.Any())
         {
             <div class="chips role-posters">
                 @if (Match is { } match)
@@ -29,6 +29,10 @@
                 @if (Role.TrainingScheme)
                 {
                     <span class="chip chip--warn">@TrainingScheme.Label</span>
+                }
+                @foreach (var need in Role.Cluster.Requirements)
+                {
+                    <span class="chip chip--need" title="@HardRequirements.Explanation(need)">@HardRequirements.Label(need)</span>
                 }
                 @if (IsNew)
                 {

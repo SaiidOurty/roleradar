@@ -32,6 +32,27 @@ public sealed record PlaceSpread(string Advertiser, int Places)
         return counted.Count;
     }
 
+    /// <summary>
+    /// The most places one advert text is listed in (fix prompt round 2, PR 6): adverts whose full-text fingerprints match
+    /// (<see cref="AdvertFingerprint"/>, the threshold clustering uses) are one text, and their distinct place names are
+    /// counted, whoever posted them. 0 when no advert of the role has a fingerprint yet.
+    /// </summary>
+    public static int CopiedPlaces(RoleCluster role, double threshold = CopyThreshold)
+    {
+        var copies = role.Listings
+            .Select(l => (Print: AdvertFingerprint.Parse(l.Fingerprint), Place: UkPlace.Name(l.Location) ?? l.Location.Trim()))
+            .Where(x => x.Print is not null && x.Place.Length > 0)
+            .ToList();
+        return copies.Count == 0 ? 0 : copies.Max(a => copies
+            .Where(b => AdvertFingerprint.Similarity(a.Print!, b.Print!) >= threshold)
+            .Select(b => b.Place)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count());
+    }
+
+    /// <summary>The similarity at which two adverts are one text, as in <see cref="ClusterOptions.FingerprintThreshold"/>.</summary>
+    public const double CopyThreshold = 0.85;
+
     /// <summary>The advertiser listing the role in the most places, when that is <see cref="ManyPlaces"/> or more; else null.</summary>
     public static PlaceSpread? Of(RoleCluster role, Func<string, GeoPoint?> pointOf) =>
         role.Listings
