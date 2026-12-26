@@ -45,14 +45,14 @@ public static partial class CvConventions
     private static CvCheck TextReadable(CvReading cv) => cv.Warnings.Contains(CvWarning.ImageOnly)
         ? new("text", CvPart.Readable, CvCheckStatus.Fix, "The text can be read",
             "Almost no text came out: it looks like a scan or a picture.",
-            "A parser reads text, not pictures: a scanned CV reaches a recruiter's search empty.", CvSource.ResumeParsing)
+            "Toptal warns that a PDF should be text-based: a parser reads text, so a scan reaches a recruiter's search empty.", CvSource.ResumeParsing)
         : new("text", CvPart.Readable, CvCheckStatus.Pass, "The text can be read",
-            $"{cv.Words:N0} words came out.", "A parser reads text, not pictures.", CvSource.ResumeParsing);
+            $"{cv.Words:N0} words came out.", "Toptal warns that a PDF should be text-based, without graphics or layered formatting.", CvSource.ResumeParsing);
 
     private static CvCheck OneColumn(CvReading cv) => new("columns", CvPart.Readable,
         cv.Warnings.Contains(CvWarning.Columns) ? CvCheckStatus.Fix : CvCheckStatus.Pass, "One column",
         cv.Warnings.Contains(CvWarning.Columns) ? "Text sits side by side on many lines (columns, a sidebar or a table)." : "The text reads in one column.",
-        "Parsers often read straight across columns and tables, mixing them; recruiters also found cluttered, multi-column layouts harder to scan.",
+        "In the Ladders eye-tracking study, multiple columns and cluttered layouts made CVs do worse with recruiters.",
         CvSource.Ladders);
 
     private static CvCheck StandardHeadings(CvReading cv)
@@ -70,10 +70,10 @@ public static partial class CvConventions
         var styles = ranges.Select(r => r.Style).Distinct().ToList();
         return ranges.Count == 0
             ? new("dates", CvPart.Readable, CvCheckStatus.Note, "Dates in one format", "No dates like \"Jan 2020 – Present\" were found.",
-                "Dates on each job let a reader follow your history; one format keeps them easy to scan.", CvSource.Ladders)
+                "Recruiters skimmed a CV for about 7.4 seconds at first (Ladders); dates written one way are quicker to follow.", CvSource.Ladders)
             : new("dates", CvPart.Readable, styles.Count == 1 ? CvCheckStatus.Pass : CvCheckStatus.Fix, "Dates in one format",
                 styles.Count == 1 ? (ranges.Count == 1 ? $"The one date is written as {styles[0]}." : $"All {ranges.Count} dates are written as {styles[0]}.") : $"Dates are written {styles.Count} ways: {string.Join(", ", styles)}.",
-                "Recruiters spend most of a first look on titles, employers and dates; one format keeps them easy to scan.", CvSource.Ladders);
+                "Recruiters skimmed a CV for about 7.4 seconds at first (Ladders); dates written one way are quicker to follow.", CvSource.Ladders);
     }
 
     private static CvCheck ContactInBody(CvReading cv)
@@ -84,7 +84,7 @@ public static partial class CvConventions
             missing ? "No email address or phone number was found in the text."
                 : header ? "Text repeats at the top or bottom of each page: if your contact details are there, move them into the main text."
                 : "An email address or phone number is in the main text.",
-            "Many parsers skip headers, footers, text boxes and pictures.", CvSource.ResumeParsing);
+            "Toptal says headers, footers, text boxes, tables and images often cause parsing problems.", CvSource.ResumeParsing);
     }
 
     private static CvCheck Length(CvReading cv)
@@ -151,7 +151,7 @@ public static partial class CvConventions
         var found = Cliches.Where(c => lower.Contains(c, StringComparison.Ordinal)).ToList();
         return new("cliches", CvPart.UkConventions, found.Count == 0 ? CvCheckStatus.Pass : CvCheckStatus.Fix, "No stock phrases",
             found.Count == 0 ? "None of the usual stock phrases found." : $"Found: {string.Join(", ", found.Select(f => $"\"{f}\""))}. Swap each for something you did that shows it.",
-            "Recruiters responded best to bulleted achievements; a stock phrase is a claim anyone could make.", CvSource.Ladders);
+            "In the Ladders study, bulleted accomplishments did well; a stock phrase is a claim anyone could make.", CvSource.Ladders);
     }
 
     private static int MonthsBetween(DateOnly from, DateOnly to) => (to.Year - from.Year) * 12 + to.Month - from.Month - 1;
