@@ -24,10 +24,6 @@ else if (_rows.Count == 0)
         <p class="muted">Open any role and use "Interested" or "Mark as applied". It'll show up here, and on the role list.</p>
         <div class="actions"><a class="btn" href="/#roles">Browse roles</a></div>
     </div>
-    <section class="card">
-        <h2>Moving from another browser?</h2>
-        <SavedDataTransfer OnImported="BuildRowsAsync" />
-    </section>
 }
 else
 {
@@ -96,15 +92,17 @@ else
             </table>
         </div>
     </section>
-    <section class="card">
-        <h2>Use this list elsewhere</h2>
-        <SavedDataTransfer OnImported="BuildRowsAsync" />
-    </section>
     @if (!Applied.CanSave)
     {
         <p class="warn-text small">This browser blocked saving, so changes won't be kept. Private browsing often does this.</p>
     }
 }
+@* Outside the list's loading state, so a link to /applied#move finds it straight away (fix prompt round 2, PR 10).
+   An import reloads the saved list before merging, so using it before the list has loaded loses nothing. *@
+<section class="card" id="move">
+    <h2>Use your list on another device</h2>
+    <SavedDataTransfer OnImported="BuildRowsAsync" />
+</section>
 </div>
 
 @code {

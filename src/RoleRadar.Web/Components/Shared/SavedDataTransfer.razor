@@ -9,14 +9,14 @@
     <div class="actions">
         @if (Applied.Items.Count > 0 || Searches.Items.Count > 0)
         {
-            <button type="button" class="btn btn--small btn--ghost" @onclick="ExportAsync">Download my list</button>
+            <button type="button" class="btn btn--small btn--ghost" @onclick="ExportAsync">Export my list</button>
         }
         <label class="btn btn--small btn--ghost file-button">
             Import a list
             <InputFile class="visually-hidden" accept=".json,application/json" OnChange="ImportAsync" />
         </label>
     </div>
-    <p class="muted small">To use your applications and saved searches on another device or browser, download them here and import the file there. Importing adds to what's already saved; nothing is removed.</p>
+    <p class="muted small">To use your applications and saved searches on another device or browser, export them here as a file and import that file there. Role Radar reads an imported file only to add it to this browser's list, and doesn't store it. Importing adds to what's already saved; nothing is removed.</p>
     @if (_message is not null)
     {
         <p class="small @(_failed ? "warn-text" : "")" role="status">@_message</p>
