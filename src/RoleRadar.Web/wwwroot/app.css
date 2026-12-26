@@ -142,6 +142,7 @@ img, svg { max-width: 100%; }
 .chip--warn { background: var(--butter); color: var(--mixed); }
 .chip--high { background: var(--peach); color: var(--bad); }
 .chip--good { background: var(--mint); color: var(--good); }
+.chip--need { background: var(--lilac); color: var(--ink); }
 .chip--essential { background: var(--mint); color: var(--ink); font-weight: 700; }
 .skill-needs { margin-top: 1rem; }
 .skill-needs__title { font-size: 1rem; margin: .75rem 0 .4rem; }

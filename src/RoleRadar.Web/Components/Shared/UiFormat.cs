@@ -205,6 +205,7 @@ public static class UiFormat
         if (q.VisaSponsor) parts.Add("Visa sponsors");
         if (q.Skills is { Count: > 0 } skills) parts.Add($"Skills: {string.Join(", ", skills.Names)}");
         if (!q.IncludeTrainingSchemes) parts.Add("No training schemes");
+        if (!q.IncludeClearance) parts.Add("No security clearance");
         if (read.Near is { } near)
         {
             parts.Add($"Within {q.RadiusMiles} miles of {near}");

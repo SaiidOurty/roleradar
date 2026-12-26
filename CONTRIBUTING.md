@@ -82,6 +82,7 @@ Before writing any of these, use the one that exists:
 | An advert's stated annual salary (no day rates, no guesses) | `JobListing.AnnualSalaryRange` |
 | Visa sponsorship wording, pay against the Skilled Worker thresholds | `VisaChecks` (`RoleView.Visa`); show it with `<VisaPanel>` |
 | Skills an advert calls essential or nice to have (headings, cues like "would be a bonus") | `SkillNeeds` (stored on `JobListing.SkillNeeds`, a role's via `SkillNeeds.For`); the line layout comes from `SourceText.Lines` |
+| Hard requirements in an advert (SC/DV/NPPV/BPSS, sole UK nationals, driving licence, shifts, on-call) | `HardRequirements` (Core; hedged sentences are skipped), a role's via `RoleCluster.Requirements`; badges in `RoleCard`, the role page's `RequirementsPanel`, the filter is `RoleQuery.IncludeClearance` (`clearance=false`) |
 | Where a role's work mode, seniority and skills came from (listing, full advert, unknown) | `RoleFactSources` (Core), served as `sources` on the API; the listing-only work mode is `WorkArrangements.ListingMode` |
 | Whether two adverts are copies of one advert (other town, pay, title or agency) | `AdvertFingerprint` (Core: what is left out before comparing, `Of`, `Similarity`), stored on `JobListing.Fingerprint` by `AdvertText.Apply`; the merge rule and its 14-day window are in `DuplicateClusterer` (`ClusterOptions.FingerprintThreshold`, `CopyWindow`) |
 | Cutting free text to a length (never splits a character) | `SourceText.Fit`; adverts are fitted to their columns in `ListingStore` |
