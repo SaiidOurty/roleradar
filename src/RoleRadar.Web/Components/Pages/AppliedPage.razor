@@ -59,6 +59,23 @@ else
                                 {
                                     @row.Applied.Title
                                 }
+                                @if (row.Applied.CvGrade is { } grade && row.Stage != ApplicationStatus.Interested)
+                                {
+                                    <p class="small cv-interview">
+                                        You checked your CV (grade @grade) before applying.
+                                        @if (row.Applied.GotInterview is { } got)
+                                        {
+                                            <span>Interview: <strong>@(got ? "yes" : "no")</strong>.</span>
+                                            <button type="button" class="link-button" @onclick="() => InterviewAsync(row.Applied, null)">Change</button>
+                                        }
+                                        else
+                                        {
+                                            <span>Did you get an interview? (optional, kept only in this browser and your export)</span>
+                                            <button type="button" class="btn btn--small btn--ghost" @onclick="() => InterviewAsync(row.Applied, true)">Yes</button>
+                                            <button type="button" class="btn btn--small btn--ghost" @onclick="() => InterviewAsync(row.Applied, false)">No</button>
+                                        }
+                                    </p>
+                                }
                                 <details class="tracker-more">
                                     <summary>History and notes@(row.Applied.Notes is not null ? " (1 note)" : "")</summary>
                                     <ol class="tracker-history">
@@ -156,6 +173,12 @@ else
     private async Task NoteAsync(AppliedRole applied, ChangeEventArgs e)
     {
         await Applied.NoteAsync(applied, e.Value?.ToString());
+        await BuildRowsAsync();
+    }
+
+    private async Task InterviewAsync(AppliedRole applied, bool? got)
+    {
+        await Applied.InterviewAsync(applied, got);
         await BuildRowsAsync();
     }
 
