@@ -147,7 +147,16 @@ public static class UiFormat
         string.Join(" · ", areas.Select(a => $"{a.Skill} {Percent(a.Share)}"));
 
     public static string MatchTitle(RoleMatch match) =>
-        "How well it suits what you're looking for (not the signal score): " + string.Join("; ", match.Reasons.Select(r => r.Text)) + ".";
+        (match.MissesMustHave ? MustHavesMissed(match) + ". " : "")
+        + "How well it suits what you're looking for (not the signal score): " + string.Join("; ", match.Reasons.Select(r => r.Text)) + ".";
+
+    /// <summary>"Doesn't meet your must-haves: distance, pay" (round 3, PR 04).</summary>
+    public static string MustHavesMissed(RoleMatch match) =>
+        "Doesn't meet your must-haves: " + string.Join(", ", (match.MustHavesMissed ?? []).Select(p => p switch
+        {
+            MatchPart.WorkPattern => "working pattern",
+            _ => p.ToString().ToLowerInvariant(),
+        }));
 
     public static string Places(RoleView role) =>
         RoleQuery.IsRemote(role) ? RemoteUk
@@ -239,9 +248,9 @@ public static class UiFormat
         $"This link had filters the page couldn't use, so they were left out: {string.Join(", ", parameters)}.";
 
     /// <summary>The button under a long list: "Show the other 47 roles", or "Show 50 more of 120 roles".</summary>
-    /// <summary>The fold under a role whose advertiser posted the same job in other places that day (#166).</summary>
+    /// <summary>The fold under a role whose advertiser posted the same job in other places within two weeks (#166, round 3 PR 03).</summary>
     public static string CopiesSummary(ListEntry entry) =>
-        $"{entry.Lead.Cluster.Representative.Company} posted this the same day in {Count(entry.Copies.Count, "more place")}";
+        $"{entry.Lead.Cluster.Representative.Company} also posted this in {Count(entry.Copies.Count, "more place")}";
 
     public static string ShowMore(int remaining, int pageSize) => remaining switch
     {
@@ -258,6 +267,53 @@ public static class UiFormat
         RoleQuery.IsRemote(role) ? RemoteUk
         : distance is not null ? $"{distance.Text} · {distance.Place}"
         : $"{Places(role)} · location not precise";
+
+    /// <summary>A CV warning in plain words, with what to do (round 3, CV1).</summary>
+    public static string CvWarningText(CvWarning warning) => warning switch
+    {
+        CvWarning.Columns => "Text sits side by side on many lines: columns, a sidebar or a table. Many applicant tracking systems read straight across, mixing the two sides, as the text below shows. One column with clear headings reads cleanly.",
+        CvWarning.ImageOnly => "There's almost no text in this PDF: it looks like a scan or a picture of a CV, which a parser can't read at all. Save it from Word or Google Docs as a PDF instead.",
+        CvWarning.HeaderOrFooter => "The same text appears at the top or bottom of each page: a header or footer. Many parsers skip them, so keep your name and contact details in the main text.",
+        CvWarning.NoContactInText => "No email address or phone number was found in the text. If they're in a header, footer, text box or picture, move them into the main text.",
+        _ => warning.ToString(),
+    };
+
+    /// <summary>A CV part's name and weight (round 3, CV2).</summary>
+    public static string CvPartName(CvPart part) => $"{CvReport.Name(part)} ({CvGrading.Weights[part]})";
+
+    /// <summary>Where a CV shows a market skill (round 3, CV4).</summary>
+    public static string CvSkillUse(CvSkillUse use) => use switch
+    {
+        Core.CvSkillUse.LatestJob => "shown in your latest job",
+        Core.CvSkillUse.EarlierJob => "shown in an earlier job",
+        Core.CvSkillUse.Listed => "only listed: show it in a job bullet",
+        _ => "not in your CV",
+    };
+
+    /// <summary>A CV target in words: ".NET, senior, near Leeds".</summary>
+    public static string CvTarget(string category, Seniority? level, string? near) =>
+        string.Join(", ", new[] { category, level?.ToString().ToLowerInvariant(), near is null ? null : $"near {near}" }.Where(x => x is not null));
+
+    /// <summary>A check's result in a word, before its title.</summary>
+    public static string CvStatus(CvCheckStatus status) => status switch
+    {
+        CvCheckStatus.Pass => "✓",
+        CvCheckStatus.Fix => "Fix:",
+        _ => "Note:",
+    };
+
+    /// <summary>What a found section is, for the list of sections (round 3, CV1).</summary>
+    public static string CvSectionName(CvSectionKind kind) => kind switch
+    {
+        CvSectionKind.Top => "Top of the CV (name and contact)",
+        CvSectionKind.Profile => "Profile",
+        CvSectionKind.Experience => "Experience",
+        CvSectionKind.Skills => "Skills",
+        CvSectionKind.Education => "Education",
+        CvSectionKind.Projects => "Projects",
+        CvSectionKind.Certifications => "Certifications",
+        _ => "Other",
+    };
 
     public static string Poster(PosterType p) => p switch
     {

@@ -43,6 +43,12 @@ internal static class OptionsValidation
             "Each advert read is one call to Reed; 0 switches reading details off.");
         yield return Between("Reed:RefreshDetailsAfterDays", o.RefreshDetailsAfterDays, 1, 90, "days",
             "Live adverts' details are read again after this many days.");
+        yield return Between("Reed:UnreadSharePercent", o.UnreadSharePercent, 0, 100, "percent",
+            "The share of each run's details reads kept for adverts never read in full.");
+        yield return Between("Reed:MaxBackfillPerRun", o.MaxBackfillPerRun, 0, 5000, "adverts",
+            "Extra reads per poll while unread live adverts are waiting; 0 switches the backfill off.");
+        yield return Between("Reed:DetailsRetryPauseSeconds", o.DetailsRetryPauseSeconds, 0, 120, "seconds",
+            "The first wait after a failed details call.");
         yield return Between("Reed:RecheckQuietAfterHours", o.RecheckQuietAfterHours, 1, 24 * 14, "hours",
             "An advert missing from searches this long is checked for closure.");
         yield return Between("Reed:MaxPageChecksPerRun", o.MaxPageChecksPerRun, 0, 5000, "pages",
@@ -72,6 +78,10 @@ internal static class OptionsValidation
             "Each new explanation is a paid call; 0 switches them off.");
         yield return Between("Claude:HourlyLimit", o.HourlyLimit, 0, 1000, "explanations",
             "Each new explanation is a paid call; 0 switches them off.");
+        yield return Between("Claude:CvDailyLimit", o.CvDailyLimit, 0, 10000, "CV rewrites",
+            "Each CV rewrite is a paid call; 0 switches them off.");
+        yield return Between("Claude:CvHourlyLimit", o.CvHourlyLimit, 0, 10000, "CV rewrites",
+            "Each CV rewrite is a paid call; 0 switches them off.");
     }
 
     /// <summary>Null when the value is within the limits (and is a number at all), otherwise the message.</summary>

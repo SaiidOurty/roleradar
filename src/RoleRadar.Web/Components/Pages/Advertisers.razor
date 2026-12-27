@@ -61,7 +61,7 @@ else
                         <td>@a.Name</td>
                         <td>@UiFormat.Poster(a.Type)</td>
                         <td class="num">@a.Adverts</td>
-                        <td class="num">@a.Roles</td>
+                        <td class="num">@a.Roles@if (a.Jobs > 0 && a.Jobs < a.Roles) {<br /><span class="muted small" title="Copies of one job posted in other towns count once">@UiFormat.Count(a.Jobs, "job")</span>}</td>
                         <td class="num @(a.RepostRate >= 0.25 ? "warn-text" : "")">@UiFormat.Percent(a.RepostRate)</td>
                         <td class="num">@UiFormat.Percent(a.SharedRate)</td>
                         <td class="num @(a.HiddenSalaryShare >= 0.5 ? "warn-text" : "")">@UiFormat.Percent(a.HiddenSalaryShare)</td>

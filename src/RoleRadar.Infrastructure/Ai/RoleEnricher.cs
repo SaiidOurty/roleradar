@@ -20,6 +20,12 @@ public sealed class ClaudeOptions
 
     /// <summary>Most new role explanations in any rolling hour.</summary>
     public int HourlyLimit { get; set; } = 10;
+
+    /// <summary>Most optional CV bullet rewrites (round 3, CV6) per UTC day, across everyone; 0 switches them off.</summary>
+    public int CvDailyLimit { get; set; } = 100;
+
+    /// <summary>Most CV bullet rewrites in any rolling hour.</summary>
+    public int CvHourlyLimit { get; set; } = 20;
 }
 
 public enum EnrichmentStatus { Ok, Cached, NotConfigured, Limited, Refused, Failed }
