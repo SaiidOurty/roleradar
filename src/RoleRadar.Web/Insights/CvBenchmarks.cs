@@ -17,6 +17,23 @@ public sealed class CvBenchmarks(MarketSnapshotService snapshots, TimeProvider c
         return CvMarket.Benchmark(roles, query.Category, level, UiFormat.UkDate(clock.GetUtcNow()));
     }
 
+    /// <summary>
+    /// The live roles (the filters' category and area) that fit a CV best, by the role match (F6) on the skills found in
+    /// the CV and the level aimed for: at most <paramref name="take"/>, best first, only those scoring above zero.
+    /// </summary>
+    public async Task<IReadOnlyList<(RoleView Role, RoleMatch Match)>> BestFitAsync(RoleQuery query, MatchProfile profile, int take, CancellationToken ct = default)
+    {
+        if (profile.IsEmpty) return [];
+        var snapshot = await snapshots.GetAsync(ct);
+        return query.Apply(snapshot.LiveRoles, snapshot.PointOf)
+            .Select(r => (Role: r, Match: RoleMatching.Of(profile, r, snapshot.PointOf)))
+            .Where(x => x.Match is { Score: > 0 })
+            .OrderByDescending(x => x.Match!.Score).ThenByDescending(x => x.Role.Signal.Score)
+            .Take(take)
+            .Select(x => (x.Role, x.Match!))
+            .ToList();
+    }
+
     /// <summary>A level from a link or form ("junior", "mid", "senior", "lead"); null for any level, false when it isn't one.</summary>
     public static (Seniority? Level, bool Ok) ParseLevel(string? text) =>
         string.IsNullOrWhiteSpace(text) ? (null, true)
