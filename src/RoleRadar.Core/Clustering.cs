@@ -210,7 +210,7 @@ public static class DuplicateClusterer
         var vocabulary = new Dictionary<string, int>(StringComparer.Ordinal);
         var rawShingles = listings.Select(l => Text.Shingles(l.Description)).ToArray();
         var posters = listings.Select(l => Text.PosterKey(l.Company)).ToArray();
-        var titles = listings.Select(l => ToIds(Text.TitleTokens(l.Title), vocabulary)).ToArray();
+        var titles = listings.Select(l => ToIds(Text.TitleTokens(UkPlace.TitleWithoutPlace(l.Title, l.Location)), vocabulary)).ToArray();
         var shingles = rawShingles.Select(set => ToIds(set, vocabulary)).ToArray();
         var distinctive = WithoutAdvertiserBoilerplate(rawShingles, posters, options.BoilerplateMinAdverts)
             .Select(set => ToIds(set, vocabulary)).ToArray();
@@ -396,7 +396,7 @@ public static class DuplicateClusterer
     {
         static HashSet<string> Tokens(string location) =>
             Text.Canonicalise(location).Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Where(t => !LocationNoise.Contains(t)).ToHashSet();
+                .Where(t => !LocationNoise.Contains(t)).Select(UkPlace.CountyAsTown).ToHashSet();
         var la = Tokens(a.Location);
         var lb = Tokens(b.Location);
         if (la.Count == 0 || lb.Count == 0) return unknownMatches;
