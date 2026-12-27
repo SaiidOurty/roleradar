@@ -20,6 +20,12 @@ public sealed class CompaniesHouseOptions
     public int MaxChecksPerRun { get; set; } = 300;
 
     public int RecheckAfterDays { get; set; } = 30;
+
+    /// <summary>
+    /// An advertiser not found on the register is looked up again after this many days (round 3, PR 06): a new company
+    /// registers, or a better name rule (trading names, "Noir" is "Noir Consulting Limited") now finds it.
+    /// </summary>
+    public int RecheckUnmatchedAfterDays { get; set; } = 7;
 }
 
 /// <summary>Thin client for the Companies House public data API.</summary>
@@ -132,8 +138,11 @@ public sealed class CompanyCheckService(
                 Live: g.Any(l => l.LastSeenAt >= liveFrom), Adverts: g.Count()))
             .ToList();
         // A stored dissolved match is from before those were ruled out: check it again now.
-        var checkedAt = (await db.Companies.AsNoTracking().Select(c => new { c.PosterKey, c.CheckedAt, c.Status }).ToListAsync(ct))
-            .ToDictionary(c => c.PosterKey, c => CompanyChecks.IsClosedStatus(c.Status) ? DateTimeOffset.MinValue : c.CheckedAt);
+        // An unmatched name is due sooner (round 3, PR 06): a stored "due from" time per advertiser.
+        var unmatchedSooner = TimeSpan.FromDays(options.Value.RecheckAfterDays - options.Value.RecheckUnmatchedAfterDays);
+        var checkedAt = (await db.Companies.AsNoTracking().Select(c => new { c.PosterKey, c.CheckedAt, c.Status, c.Found }).ToListAsync(ct))
+            .ToDictionary(c => c.PosterKey, c => CompanyChecks.IsClosedStatus(c.Status) ? DateTimeOffset.MinValue
+                : c.Found ? c.CheckedAt : c.CheckedAt - unmatchedSooner);
 
         var allDue = advertisers
             .Where(a => !checkedAt.TryGetValue(a.Key, out var at) || at < recheckBefore)

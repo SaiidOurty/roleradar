@@ -60,8 +60,10 @@ public class CompanyMatchTests
     [Fact]
     public void A_dissolved_company_is_never_the_match()
     {
-        // The real "Noir" agency is "Noir Consulting Limited"; the only exact "Noir" on the register is dissolved.
-        Assert.Null(CompanyChecks.BestMatch("Noir", [C("NOIR LIMITED", "dissolved", 2005), C("NOIR CONSULTING LIMITED")]));
+        // The real "Noir" agency is "Noir Consulting Limited"; the only exact "Noir" on the register is dissolved. Round 3,
+        // PR 06: the dissolved one is still never picked, and the one active company the trading name shortens now is.
+        Assert.Equal("NOIR CONSULTING LIMITED", CompanyChecks.BestMatch("Noir", [C("NOIR LIMITED", "dissolved", 2005), C("NOIR CONSULTING LIMITED")])?.Name);
+        Assert.Null(CompanyChecks.BestMatch("Noir", [C("NOIR LIMITED", "dissolved", 2005)]));
         Assert.Empty(FlagsFor(Record("dissolved")));
     }
 

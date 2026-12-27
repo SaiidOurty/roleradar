@@ -52,6 +52,7 @@ public sealed class TimeoutTests : IDisposable
         {
             ["ConnectionStrings:RoleRadar"] = $"Data Source={_file}",
             ["Reed:ApiKey"] = "test-key",
+            ["Reed:DetailsRetryPauseSeconds"] = "0",
         }).Build(), runIngestionWorker: false);
         // Every typed client (Reed, Companies House, the visa register, postcodes) talks to a server that never answers.
         services.ConfigureAll<HttpClientFactoryOptions>(o =>
@@ -76,11 +77,13 @@ public sealed class TimeoutTests : IDisposable
             provider.GetRequiredService<IOptions<RoleRadarOptions>>(), provider.GetRequiredService<ILogger<IngestionWorker>>());
         await worker.StartAsync(CancellationToken.None);
         var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!logs.Contains("Reading advert details failed") && !worker.ExecuteTask!.IsCompleted && DateTime.UtcNow < deadline)
+        // Round 3, PR 01: a details call that times out is a failed call, not an error that ends the step: after four in a
+        // row the run stops, saying why, and the rest wait for the next poll.
+        while (!logs.Contains("stopped early: 4 failed calls in a row") && !worker.ExecuteTask!.IsCompleted && DateTime.UtcNow < deadline)
             await Task.Delay(50);
 
         Assert.False(worker.ExecuteTask!.IsCompleted, $"The worker stopped ({worker.ExecuteTask.Status})");
-        Assert.True(logs.Contains("Reading advert details failed"));
+        Assert.True(logs.Contains("stopped early: 4 failed calls in a row (last: no answer from Reed)"));
         await worker.StopAsync(CancellationToken.None);
         using (var scope = provider.CreateScope())
         {
