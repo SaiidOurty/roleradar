@@ -25,7 +25,8 @@ public sealed record InsightsReport(
     PayStatedSummary PayStated,
     IReadOnlyList<PayStatedRow> PayBySkill,
     IReadOnlyList<AdvertiserReport> MostOpen,
-    IReadOnlyList<AdvertiserReport> LeastOpen);
+    IReadOnlyList<AdvertiserReport> LeastOpen,
+    IReadOnlyList<SkillCount>? SkillAreaTotals = null);
 
 /// <summary>
 /// The insights figures, worked out once per snapshot and category and reused until the next snapshot (#140). They used
@@ -48,7 +49,8 @@ public sealed class InsightsReports(UkRegions regions)
     {
         var roles = snapshot.RolesIn(category).ToList();
         var live = snapshot.LiveRolesIn(category).ToList();
-        var skills = Categories.Find(category)?.Skills ?? Categories.AllSkills;
+        // All of tech counts the one skills list (round 3, PR 05): every skill once, no second name for the same thing.
+        var skills = Categories.Find(category)?.Skills ?? SkillNeeds.Vocabulary;
         var mostOpen = Insights.PayStatedByAdvertiser(live).Take(PayBoardSize).ToList();
         return new InsightsReport(
             Live: live,
@@ -71,6 +73,7 @@ public sealed class InsightsReports(UkRegions regions)
             PayBySkill: Insights.PayStatedBySkill(live, skills).Take(20).ToList(),
             MostOpen: mostOpen,
             // The least open, leaving out any already listed as most open when few advertisers qualify.
-            LeastOpen: Insights.PayHiddenByAdvertiser(live).Where(a => !mostOpen.Contains(a)).Take(PayBoardSize).ToList());
+            LeastOpen: Insights.PayHiddenByAdvertiser(live).Where(a => !mostOpen.Contains(a)).Take(PayBoardSize).ToList(),
+            SkillAreaTotals: category is null ? Insights.SkillAreaTotals(live) : null);
     }
 }

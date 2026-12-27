@@ -1,0 +1,340 @@
+@page "/cv"
+@rendermode InteractiveServer
+@inject CvReader Reader
+@inject TimeProvider Clock
+@inject CvBenchmarks Benchmarks
+@inject RoleRadar.Infrastructure.Places.VisitorLocationService Places
+@inject CvStore Store
+@inject FileDownload Download
+@inject NavigationManager Nav
+@inject CvBulletRewriter Rewriter
+
+<PageMeta Page="SitePages.Cv" />
+
+<PageHero Title="Check your CV" Pose="PingPose.Read" Tint="mint"
+          Lead="See your CV the way a recruiter's applicant tracking system reads it: the text in the order it comes out, the sections it finds, and anything likely to be read wrongly." />
+
+<div class="wrap section--tight">
+    <section class="card card--big">
+        <p class="small">
+            <strong>Your file stays on your device.</strong> Your browser reads the text out of it and sends only that text to
+            Role Radar, which checks it while you wait. It isn't stored or logged, and you don't need an account.
+        </p>
+        <div class="field">
+            <label for="cv-file">Your CV (PDF or Word .docx, up to 5 MB)</label>
+            <input id="cv-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" @ref="_file" />
+        </div>
+        <fieldset class="cv-target">
+            <legend>The jobs you're aiming for (optional: compares your skills with what their adverts ask for)</legend>
+            <div class="field">
+                <label for="cv-category">Category</label>
+                <select id="cv-category" @bind="_category">
+                    <option value="">Choose one</option>
+                    @foreach (var c in Categories.All) { <option value="@c.Key">@c.Name</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label for="cv-level">Level</label>
+                <select id="cv-level" @bind="_level">
+                    <option value="">Any level</option>
+                    @foreach (var l in Levels) { <option value="@l.ToString().ToLowerInvariant()">@l</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label for="cv-near">Near (town or postcode district, optional)</label>
+                <input id="cv-near" @bind="_near" maxlength="60" autocomplete="off" />
+            </div>
+        </fieldset>
+        @if (_lastTime is { LastLetter: { } last } saved)
+        {
+            <p class="small muted">Last time you checked: <strong>@last</strong>@(saved.LastScore is { } ls ? $" ({ls} out of 100)" : "")@(saved.CheckedOn is { } on ? $" on {on:d MMM yyyy}" : ""). Only your target and grade are kept in this browser, never your CV. <button class="link-button" @onclick="ForgetAsync">Forget them</button></p>
+        }
+        <button class="btn" @onclick="ReadFileAsync" disabled="@_busy">@(_busy ? "Reading…" : "Read my CV")</button>
+        <details class="cv-paste">
+            <summary>Or paste the text</summary>
+            <div class="field">
+                <label for="cv-text">CV text</label>
+                <textarea id="cv-text" rows="10" maxlength="@MaxPaste" @bind="_pasted" @bind:event="oninput"></textarea>
+            </div>
+            <button class="btn btn--ghost" @onclick="ReadPastedAsync" disabled="@string.IsNullOrWhiteSpace(_pasted)">Check this text</button>
+        </details>
+        @if (_error is not null)
+        {
+            <p class="warn-text" role="alert">@_error</p>
+        }
+    </section>
+
+    @if (_reading is { } r)
+    {
+        @if (_grade is { } g)
+        {
+            <section class="card card--big cv-grade" aria-live="polite">
+                <h2><span class="cv-letter cv-letter--@g.Letter">@g.Letter</span> @g.Score out of 100</h2>
+                <ul class="cv-parts">
+                    @foreach (var p in g.Parts)
+                    {
+                        <li><strong>@UiFormat.CvPartName(p.Part)</strong> @(p.Score is { } ps ? $"{p.Letter} ({ps})" : p.Part == CvPart.MarketMatch ? (_benchmark is { Enough: false } ? $"not graded: too few roles read for skills ({_benchmark.RolesRead} of {CvMarket.MinRoles} needed)" : "not graded: choose the jobs you're aiming for") : "not graded")</li>
+                    }
+                </ul>
+                <p class="muted small">Grades come from the checks below, each with its reason and source. A part that can't be graded doesn't count either way. No AI scores your CV.</p>
+                @if (g.TopFixes.Count > 0)
+                {
+                    <h3>Top @UiFormat.Count(g.TopFixes.Count, "fix", "fixes")</h3>
+                    <ol>
+                        @foreach (var f in g.TopFixes) { <li><strong>@f.Title.</strong> @f.Found</li> }
+                    </ol>
+                }
+                <button class="btn btn--ghost" @onclick="DownloadAsync">Download the report (Markdown)</button>
+            </section>
+        }
+        <section class="card @(r.Warnings.Count == 0 ? "card--mint" : "card--peach")" aria-live="polite">
+            <h2>@(r.Warnings.Count == 0 ? "It reads cleanly" : $"{UiFormat.Count(r.Warnings.Count, "thing")} a parser may get wrong")</h2>
+            <p class="muted small">@UiFormat.Count(r.Pages, "page") · @UiFormat.Count(r.Words, "word") read · @UiFormat.Count(r.Sections.Count(s => s.Kind != CvSectionKind.Top), "section") found</p>
+            @if (r.Warnings.Count > 0)
+            {
+                <ul class="flags">
+                    @foreach (var w in r.Warnings) { <li class="warn">@UiFormat.CvWarningText(w)</li> }
+                </ul>
+            }
+            @if (r.Kind == CvFileKind.Pdf && r.Pages > CvReader.MaxPages)
+            {
+                <p class="small">Only the first @CvReader.MaxPages pages were read. A UK CV is usually two pages.</p>
+            }
+        </section>
+
+        <section class="card">
+            <h2>Checks</h2>
+            <p class="muted small">Each check says what it found in your CV, why it matters, and where the rule comes from.</p>
+            @foreach (var part in _checks.GroupBy(c => c.Part).OrderBy(g => g.Key))
+            {
+                <h3>@UiFormat.CvPartName(part.Key)</h3>
+                <ul class="cv-checks">
+                    @foreach (var c in part)
+                    {
+                        <li class="cv-check cv-check--@c.Status.ToString().ToLowerInvariant()">
+                            <strong>@UiFormat.CvStatus(c.Status) @c.Title.</strong> @c.Found
+                            <span class="muted small">@c.Why <a href="@c.Source.Url" rel="noopener" target="_blank">@c.Source.Name</a></span>
+                            @if (c.Status == CvCheckStatus.Fix && CvRewrite.For(c.Code) is { Count: > 0 } examples)
+                            {
+                                <details class="cv-examples">
+                                    <summary>Examples (made up, not from your CV)</summary>
+                                    @foreach (var e in examples)
+                                    {
+                                        <p><span class="muted">Before:</span> @e.Before<br /><span class="muted">After:</span> @e.After</p>
+                                    }
+                                </details>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @if (_market is { } m)
+        {
+            <section class="card">
+                <h2>Skills the market asks for</h2>
+                <p class="muted small">The @m.Benchmark.Skills.Count essential skills most often asked for in @UiFormat.Count(m.Benchmark.RolesRead, "live role") read for skills (@_targetName), @m.Benchmark.AsOf.ToString("d MMM yyyy"). Only skills you already have count: we'll never suggest adding one you don't.</p>
+                <ul class="cv-checks">
+                    @foreach (var s in m.Skills)
+                    {
+                        <li class="cv-check cv-check--@(s.Use == CvSkillUse.Missing ? "note" : s.Use == CvSkillUse.Listed ? "fix" : "pass")">
+                            <strong>@s.Skill.Skill</strong> <span class="muted small">asked for in @UiFormat.Count(s.Skill.Roles, "role") (@s.Skill.Share.ToString("P0"))</span> · @UiFormat.CvSkillUse(s.Use)
+                        </li>
+                    }
+                </ul>
+                @if (m.Missing.Any())
+                {
+                    <p class="small"><strong>If you've used these, say where:</strong> @string.Join(", ", m.Missing.Select(x => x.Skill)). Put each in a job bullet about what you did with it.</p>
+                }
+            </section>
+        }
+        else if (_benchmark is { Enough: false } b)
+        {
+            <section class="card">
+                <h2>Skills the market asks for</h2>
+                <p class="small">Not shown: only @UiFormat.Count(b.RolesRead, "live role") for @_targetName @(b.RolesRead == 1 ? "has" : "have") been read for skills, and at least @CvMarket.MinRoles are needed to say what the market asks for. Try a wider area or any level.</p>
+            </section>
+        }
+        @if (_fits.Count > 0)
+        {
+            <section class="card">
+                <h2>Roles that fit this CV best</h2>
+                <p class="muted small">Live roles@(_targetName is null ? "" : $" for {_targetName}"), matched on the skills found in your CV@(_level.Length > 0 ? " and the level you chose" : ""), the same way <a href="/profile">your profile</a> matches roles.</p>
+                <ul class="cv-fits">
+                    @foreach (var (role, match) in _fits)
+                    {
+                        <li><a href="/roles/@role.Cluster.Key">@role.Cluster.Title</a> <span class="chip">@match.Score% match</span> <span class="muted small">@string.Join(" · ", match.Reasons.Select(x => x.Text))</span></li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (Rewriter.IsConfigured && _redacted.Count > 0)
+        {
+            <section class="card">
+                <h2>Optional: AI suggestions for your bullets</h2>
+                <p class="small">If you agree, these @UiFormat.Count(Math.Min(_redacted.Count, CvBulletRewriter.MaxBullets), "bullet") are sent to Anthropic's Claude to suggest clearer wording. Your name, contact details, links, dates and employers are taken out first. Check below that nothing else personal is left. Nothing is stored, and <strong>AI plays no part in your grade.</strong> Suggestions only reword what you wrote. Where a number would help, they say <strong>[add figure]</strong> for you to fill in.</p>
+                <ol class="cv-lines">
+                    @foreach (var b in _redacted.Take(CvBulletRewriter.MaxBullets)) { <li>@b</li> }
+                </ol>
+                <label class="check"><input type="checkbox" @bind="_consent" /> I agree to send the text above to Anthropic for suggestions</label>
+                <p><button class="btn btn--ghost" @onclick="RewriteAsync" disabled="@(!_consent || _rewriting)">@(_rewriting ? "Asking…" : "Suggest rewrites")</button></p>
+                @if (_rewrite is { } rw)
+                {
+                    @if (rw.Message is not null) { <p class="warn-text" role="alert">@rw.Message</p> }
+                    <ul class="cv-checks">
+                        @foreach (var x in rw.Bullets)
+                        {
+                            <li class="cv-check cv-check--@(x.After is null ? "note" : "pass")"><span class="muted">Yours:</span> @x.Sent<br />
+                                @if (x.After is not null) { <span class="muted">Suggested:</span> @x.After }
+                                else { <span class="muted">Not shown: @x.Problem</span> }
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+        @if (_targetError is not null)
+        {
+            <p class="warn-text" role="alert">@_targetError</p>
+        }
+
+        <section class="card">
+            <h2>What a parser sees</h2>
+            <p class="muted small">The text in the order it comes out, under the heading it falls under. Headings Ping recognises: Profile, Experience, Skills, Education, Projects, Certifications and similar wording.</p>
+            @foreach (var section in r.Sections)
+            {
+                <div class="cv-section">
+                    <h3>
+                        @(section.Heading.Length > 0 ? section.Heading : UiFormat.CvSectionName(section.Kind))
+                        @if (section.Heading.Length > 0 && !section.Heading.Equals(UiFormat.CvSectionName(section.Kind), StringComparison.OrdinalIgnoreCase))
+                        {
+                            <span class="chip chip--quiet">Read as @UiFormat.CvSectionName(section.Kind)</span>
+                        }
+                    </h3>
+                    <ol class="cv-lines">
+                        @foreach (var line in section.Lines) { <li>@line</li> }
+                    </ol>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private const int MaxPaste = 30_000;
+    private ElementReference _file;
+    private string _pasted = "";
+    private bool _busy;
+    private string? _error;
+    private CvReading? _reading;
+    private IReadOnlyList<CvCheck> _checks = [];
+    private string _category = "", _level = "", _near = "";
+    private string? _targetName, _targetError;
+    private CvBenchmark? _benchmark;
+    private CvMarketMatch? _market;
+    private VisitorLocation? _nearFound;
+
+    private const int FitsShown = 5;
+    private IReadOnlyList<(RoleView Role, RoleMatch Match)> _fits = [];
+    private CvGrade? _grade;
+    private IReadOnlyList<string> _redacted = [];
+    private bool _consent, _rewriting;
+    private CvRewriteResult? _rewrite;
+
+    private async Task RewriteAsync()
+    {
+        if (!_consent || _redacted.Count == 0) return;
+        _rewriting = true;
+        try { _rewrite = await Rewriter.RewriteAsync(_redacted); }
+        finally { _rewriting = false; }
+    }
+    private CvSaved? _lastTime;   // as it was when the page opened, not the result being shown
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || await Store.LoadAsync() is not { } saved) return;
+        _lastTime = saved;
+        _category = Categories.Find(saved.Category)?.Key ?? "";
+        _level = CvBenchmarks.ParseLevel(saved.Level) is ({ } l, true) ? l.ToString().ToLowerInvariant() : "";
+        _near = saved.Near ?? "";
+        StateHasChanged();
+    }
+
+    private async Task ForgetAsync()
+    {
+        await Store.ForgetAsync();
+        _lastTime = null;
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_grade is null) return;
+        var md = CvReport.Markdown(_grade, _checks, _market, _targetName, UiFormat.UkDate(Clock.GetUtcNow()), Nav.BaseUri.TrimEnd('/'));
+        await Download.SaveAsync("cv-check.md", md, "text/markdown;charset=utf-8");
+    }
+
+    private static readonly Seniority[] Levels = [Seniority.Junior, Seniority.Mid, Seniority.Senior, Seniority.Lead];
+
+    private async Task ShowAsync(CvReading? reading)
+    {
+        _reading = reading;
+        _benchmark = null;
+        _market = null;
+        _targetError = null;
+        _targetName = null;
+        _nearFound = null;
+        var today = UiFormat.UkDate(Clock.GetUtcNow());
+        if (reading is not null && Categories.Find(_category) is { } category)
+        {
+            var (level, _) = CvBenchmarks.ParseLevel(_level);
+            VisitorLocation? near = null;
+            if (!string.IsNullOrWhiteSpace(_near))
+            {
+                var lookup = await Places.ResolveAsync(_near);
+                near = lookup.Location;
+                if (near is null) _targetError = $"{lookup.Message} The market match covers the whole UK instead.";
+            }
+            _nearFound = near;
+            _benchmark = await Benchmarks.ForAsync(new RoleQuery(Category: category.Key, Near: near), level);
+            _targetName = UiFormat.CvTarget(category.Name, level, near?.Label);
+            _market = CvMarket.Match(reading, _benchmark, today);
+        }
+        _checks = reading is null ? [] : [.. CvConventions.Check(reading, today), .. _market is null ? [] : new[] { _market.Check }, .. CvEvidence.Check(reading, today)];
+        _grade = reading is null ? null : CvGrading.Of(_checks, _market);
+        _redacted = reading is null ? [] : CvRedaction.Bullets(reading, today);
+        _rewrite = null;
+        _consent = false;
+        _fits = [];
+        if (reading is null || _grade is null) return;
+        var (chosenLevel, _) = CvBenchmarks.ParseLevel(_level);
+        var skills = SkillNeeds.Named(string.Join('\n', reading.Lines)).Take(MatchProfile.MaxSkills).ToList();
+        var categoryKey = Categories.Find(_category)?.Key;
+        _fits = await Benchmarks.BestFitAsync(new RoleQuery(Category: categoryKey, Near: _nearFound), new MatchProfile(Skills: skills, Level: chosenLevel), FitsShown);
+        await Store.SaveAsync(new CvSaved(categoryKey, chosenLevel?.ToString().ToLowerInvariant(), _nearFound?.Label, _grade.Letter, _grade.Score, today));
+    }
+
+    private async Task ReadFileAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var (file, error) = await Reader.ReadAsync(_file);
+            _error = error;
+            await ShowAsync(file is null ? null : CvText.Read(file));
+        }
+        catch (Exception e) when (e is JSException or InvalidOperationException or IOException or System.Text.Json.JsonException)
+        {
+            _error = "That file couldn't be read here. Try saving it again as a PDF, or paste the text.";
+            await ShowAsync(null);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ReadPastedAsync()
+    {
+        _error = null;
+        await ShowAsync(CvText.Read(CvFile.Pasted(_pasted.Length > MaxPaste ? _pasted[..MaxPaste] : _pasted)));
+    }
+}

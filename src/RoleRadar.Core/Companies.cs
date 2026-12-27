@@ -67,12 +67,30 @@ public static class CompanyChecks
         var exact = Text.Canonicalise(advertiser);
         // A dissolved company can't be the one placing live adverts: an advertiser whose only same-name entry is
         // dissolved trades through a company with another registered name ("Noir" is "Noir Consulting Limited").
-        return candidates
-            .Where(c => Text.PosterKey(c.Name) == key && !IsClosedStatus(c.Status))
+        var open = candidates.Where(c => !IsClosedStatus(c.Status)).ToList();
+        var same = open.Where(c => Text.PosterKey(c.Name) == key)
             .OrderByDescending(c => c.Status == "active")
             .ThenByDescending(c => Text.Canonicalise(c.Name) == exact)
             .ThenBy(c => c.IncorporatedOn ?? DateOnly.MaxValue)
             .FirstOrDefault();
+        if (same is not null) return same;
+        // Round 3, PR 06: a trading name is often the registered name less one trade word ("Noir" trades as "Noir
+        // Consulting Limited"). Taken only when exactly one active company fits, never guessed between several.
+        var trading = open.Where(c => c.Status == "active" && TradingNameOf(c.Name) == key).ToList();
+        return trading.Count == 1 ? trading[0] : null;
+    }
+
+    /// <summary>Trade words a registered name may carry that its trading name drops.</summary>
+    private static readonly string[] TradeWords =
+        [" consulting", " consultancy", " consultants", " recruitment", " resourcing", " solutions", " technology", " technologies",
+         " group", " uk", " partners", " associates", " search", " people", " talent", " digital", " international", " services", " global"];
+
+    /// <summary>A registered name's key less one trailing trade word ("noir consulting" is "noir"); null when it has none.</summary>
+    public static string? TradingNameOf(string registered)
+    {
+        var key = Text.PosterKey(registered);
+        var word = TradeWords.FirstOrDefault(w => key.EndsWith(w, StringComparison.Ordinal) && key.Length > w.Length);
+        return word is null ? null : key[..^word.Length].TrimEnd();
     }
 
     /// <summary>

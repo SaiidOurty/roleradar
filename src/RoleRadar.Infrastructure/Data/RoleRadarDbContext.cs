@@ -59,6 +59,7 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
     public DbSet<JobListing> Listings => Set<JobListing>();
     public DbSet<RoleInsight> RoleInsights => Set<RoleInsight>();
     public DbSet<IngestionRun> IngestionRuns => Set<IngestionRun>();
+    public DbSet<StepRun> StepRuns => Set<StepRun>();
     public DbSet<MarketDay> MarketDays => Set<MarketDay>();
     public DbSet<CompanyRecord> Companies => Set<CompanyRecord>();
     public DbSet<VisaSponsor> VisaSponsors => Set<VisaSponsor>();
@@ -180,6 +181,13 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
         {
             e.ToTable("ingestion_runs");
             e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(16);
+        });
+        b.Entity<StepRun>(e =>
+        {
+            e.ToTable("step_runs");
+            e.Property(x => x.Step).HasMaxLength(16);
+            e.Property(x => x.Stopped).HasMaxLength(StepRun.StoppedMaxLength);
+            e.HasIndex(x => new { x.Step, x.Id });
         });
         b.Entity<DataProtectionKey>(e => e.ToTable("data_protection_keys"));
     }

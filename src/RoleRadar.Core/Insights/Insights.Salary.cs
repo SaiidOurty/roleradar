@@ -78,10 +78,13 @@ public static partial class Insights
         Buckets(roles, r => r.Cluster.Arrangement.Mode == WorkMode.Unknown ? null : r.Cluster.Arrangement.ModeText.Split(',')[0])
             .OrderBy(b => b.Label switch { "Remote" => 0, "Hybrid" => 1, _ => 2 }).ToList();
 
-    /// <summary>One row per category with live roles, biggest first.</summary>
+    /// <summary>
+    /// One row per category with live roles, biggest first. One advertiser's copies of a job in other towns count once
+    /// (<see cref="AdvertCopies"/>, round 3, PR 03): Noir's 76 ".NET Developer" adverts were half the .NET count.
+    /// </summary>
     public static IReadOnlyList<CategorySummary> ByCategory(IReadOnlyList<RoleView> roles) =>
         Categories.All
-            .Select(c => (Category: c, Roles: roles.Where(r => r.Cluster.Category == c.Key).ToList()))
+            .Select(c => (Category: c, Roles: AdvertCopies.Collapse(roles.Where(r => r.Cluster.Category == c.Key).ToList()).Select(e => e.Lead).ToList()))
             .Where(x => x.Roles.Count > 0)
             .Select(x => new CategorySummary(x.Category, x.Roles.Count,
                 Share(x.Roles, r => r.Cluster.DisclosedSalary is null),

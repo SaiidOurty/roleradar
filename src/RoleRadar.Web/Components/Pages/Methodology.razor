@@ -31,6 +31,32 @@
         <li>Pay estimates are estimates, shown as such, and official benchmarks lag the market by months.</li>
     </ul>
 
+    <h2 id="cv">How the CV check works</h2>
+    <p>
+        <a href="/cv">Check your CV</a> applies fixed rules, listed below with where each comes from. There's no AI in the
+        grade. Each part is graded on the share of its checks that pass, and notes aren't graded. The overall grade weighs the
+        parts that could be graded: @string.Join(", ", CvGrading.Weights.OrderBy(w => w.Key).Select(w => $"{CvReport.Name(w.Key)} {w.Value}")).
+        Letters: @string.Join(", ", CvGrading.Letters.Select(l => $"{l.Letter} from {l.From}")), otherwise E.
+    </p>
+    @foreach (var part in CvRules.All.GroupBy(r => r.Part).OrderBy(g => g.Key))
+    {
+        <h3>@CvReport.Name(part.Key) (@CvGrading.Weights[part.Key])</h3>
+        <ul>
+            @foreach (var rule in part)
+            {
+                <li><strong>@rule.Title.</strong> @rule.Rule Source: <a href="@rule.Source.Url" rel="noopener">@rule.Source.Name</a>.</li>
+            }
+        </ul>
+    }
+    <p>
+        <strong>What it can't tell you yet.</strong> The weights and thresholds are Role Radar's judgement. They haven't
+        yet been compared with recruiters' own grades. The plan is to have UK tech recruiters grade sample CVs blind and measure
+        agreement (Cohen's kappa); the script for that is in the code (<code>tools/cv-calibration</code>), and rules that
+        disagree will change. On your <a href="/applied">applied list</a>, roles you applied to within
+        @Applications.CvCheckCountsForDays days of a CV check can record whether you got an interview. That answer stays in your
+        browser and your export, and Role Radar doesn't collect it.
+    </p>
+
     <h2>How articles are written</h2>
     <ul>
         <li>Every article starts from Role Radar's own data or a primary source: GOV.UK, HMRC, the ONS, legislation or the organisation concerned.</li>

@@ -66,7 +66,9 @@ public static class AppliedListFile
                 a.FollowUpOn,
                 a.Status,
                 a.History is { Count: > 0 } h ? h.Where(s => s is not null).OrderBy(s => s.At).TakeLast(Applications.MaxHistory).ToList() : null,
-                Applications.CleanNote(a.Notes)))
+                Applications.CleanNote(a.Notes),
+                Applications.CleanGrade(a.CvGrade),
+                Applications.CleanGrade(a.CvGrade) is null ? null : a.GotInterview))
             .ToList();
         var searches = (body.Searches ?? [])
             .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Id) && SavedSearches.CleanName(s.Name) is not null && !string.IsNullOrWhiteSpace(s.Query))

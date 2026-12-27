@@ -22,6 +22,12 @@
 </section>
 
 <section class="card">
+    <h2><code>GET /api/cv-benchmark</code></h2>
+    <p>What the market asks for, to check a CV against (it never takes CV text): the 10 skills most often called essential in live roles, with how many roles ask for each. Takes <code>category</code>, <code>level</code> (<code>junior</code>, <code>mid</code>, <code>senior</code> or <code>lead</code>), and <code>near</code> with <code>radius</code> as <code>/api/roles</code> reads them. <code>rolesRead</code> counts the roles whose adverts have been read for skills; below 30, <code>enough</code> is false and <code>skills</code> is empty.</p>
+    <p><a href="/api/cv-benchmark?category=dotnet&amp;level=senior" data-enhance-nav="false">Try it: senior .NET</a></p>
+</section>
+
+<section class="card">
     <h2><code>GET /api/stats</code></h2>
     <p>Market numbers for the adverts tracked in the history window: all of UK tech, or one category with <code>?category=</code>.</p>
     <pre><code>@StatsExample</code></pre>
@@ -42,6 +48,8 @@
                 <tr><td><code>mode</code></td><td><code>remote</code>, <code>hybrid</code> or <code>office</code></td><td>Only roles whose adverts state this working pattern.</td></tr>
                 <tr><td><code>contract</code></td><td>true or false</td><td>Only contract roles, or only permanent, temporary and unstated ones. An IR35 status, a day rate or the title decide first, then Reed's own job type; hourly pay alone doesn't make a contract.</td></tr>
                 <tr><td><code>training</code></td><td>false</td><td>Leave out paid-training schemes: trainee adverts that usually sell a course (<code>trainingScheme</code> is true).</td></tr>
+                <tr><td><code>hideClearance</code></td><td>1</td><td>Leave out roles whose adverts ask for SC or DV security clearance or police vetting (a BPSS check alone isn't left out). The older <code>clearance=false</code> still works.</td></tr>
+                <tr><td><code>hideUkNationalsOnly</code></td><td>1</td><td>Leave out roles whose adverts say they can only consider sole UK nationals.</td></tr>
                 <tr><td><code>ir35</code></td><td><code>outside</code> or <code>inside</code></td><td>Only contracts whose adverts state this IR35 status.</td></tr>
                 <tr><td><code>skills</code></td><td>skill names separated by <code>|</code></td><td>The skills you have, e.g. <code>skills=C%23|SQL</code>: roles whose adverts call another skill essential are left out. Names are as the <code>skills</code> field lists them. Roles not read for skills yet are kept.</td></tr>
             </tbody>
