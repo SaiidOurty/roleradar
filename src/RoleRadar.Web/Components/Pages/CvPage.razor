@@ -53,7 +53,7 @@
         <section class="card">
             <h2>Checks</h2>
             <p class="muted small">Each check says what it found in your CV, why it matters, and where the rule comes from.</p>
-            @foreach (var part in _checks.GroupBy(c => c.Part))
+            @foreach (var part in _checks.GroupBy(c => c.Part).OrderBy(g => g.Key))
             {
                 <h3>@UiFormat.CvPartName(part.Key)</h3>
                 <ul class="cv-checks">
@@ -62,6 +62,16 @@
                         <li class="cv-check cv-check--@c.Status.ToString().ToLowerInvariant()">
                             <strong>@UiFormat.CvStatus(c.Status) @c.Title.</strong> @c.Found
                             <span class="muted small">@c.Why <a href="@c.Source.Url" rel="noopener" target="_blank">@c.Source.Name</a></span>
+                            @if (c.Status == CvCheckStatus.Fix && CvRewrite.For(c.Code) is { Count: > 0 } examples)
+                            {
+                                <details class="cv-examples">
+                                    <summary>Examples (made up, not from your CV)</summary>
+                                    @foreach (var e in examples)
+                                    {
+                                        <p><span class="muted">Before:</span> @e.Before<br /><span class="muted">After:</span> @e.After</p>
+                                    }
+                                </details>
+                            }
                         </li>
                     }
                 </ul>
@@ -102,7 +112,8 @@
     private void Show(CvReading? reading)
     {
         _reading = reading;
-        _checks = reading is null ? [] : CvConventions.Check(reading, UiFormat.UkDate(Clock.GetUtcNow()));
+        var today = UiFormat.UkDate(Clock.GetUtcNow());
+        _checks = reading is null ? [] : [.. CvConventions.Check(reading, today), .. CvEvidence.Check(reading, today)];
     }
 
     private async Task ReadFileAsync()
