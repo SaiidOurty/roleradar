@@ -22,6 +22,7 @@ builder.Services.AddRoleRadarHealthChecks(startedAt: TimeProvider.System.GetUtcN
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.SavedSearchStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.ProfileStore>();
+builder.Services.AddScoped<RoleRadar.Web.Components.Shared.CvReader>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.FileDownload>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.ClipboardCopy>();
 builder.Services.AddRoleRadarMapTiles();   // the map file service and its per-visitor limit (#88)

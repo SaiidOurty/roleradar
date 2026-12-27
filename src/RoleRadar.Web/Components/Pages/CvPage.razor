@@ -1,0 +1,105 @@
+@page "/cv"
+@rendermode InteractiveServer
+@inject CvReader Reader
+
+<PageMeta Page="SitePages.Cv" />
+
+<PageHero Title="Check your CV" Pose="PingPose.Read" Tint="mint"
+          Lead="See your CV the way a recruiter's applicant tracking system reads it: the text in the order it comes out, the sections it finds, and anything likely to be read wrongly." />
+
+<div class="wrap section--tight">
+    <section class="card card--big">
+        <p class="small">
+            <strong>Your file stays on your device.</strong> Your browser reads the text out of it and sends only that text to
+            Role Radar, which checks it while you wait. It isn't stored or logged, and you don't need an account.
+        </p>
+        <div class="field">
+            <label for="cv-file">Your CV (PDF or Word .docx, up to 5 MB)</label>
+            <input id="cv-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" @ref="_file" />
+        </div>
+        <button class="btn" @onclick="ReadFileAsync" disabled="@_busy">@(_busy ? "Reading…" : "Read my CV")</button>
+        <details class="cv-paste">
+            <summary>Or paste the text</summary>
+            <div class="field">
+                <label for="cv-text">CV text</label>
+                <textarea id="cv-text" rows="10" maxlength="@MaxPaste" @bind="_pasted"></textarea>
+            </div>
+            <button class="btn btn--ghost" @onclick="ReadPasted" disabled="@string.IsNullOrWhiteSpace(_pasted)">Check this text</button>
+        </details>
+        @if (_error is not null)
+        {
+            <p class="warn-text" role="alert">@_error</p>
+        }
+    </section>
+
+    @if (_reading is { } r)
+    {
+        <section class="card @(r.Warnings.Count == 0 ? "card--mint" : "card--peach")" aria-live="polite">
+            <h2>@(r.Warnings.Count == 0 ? "It reads cleanly" : $"{UiFormat.Count(r.Warnings.Count, "thing")} a parser may get wrong")</h2>
+            <p class="muted small">@UiFormat.Count(r.Pages, "page") · @UiFormat.Count(r.Words, "word") read · @UiFormat.Count(r.Sections.Count(s => s.Kind != CvSectionKind.Top), "section") found</p>
+            @if (r.Warnings.Count > 0)
+            {
+                <ul class="flags">
+                    @foreach (var w in r.Warnings) { <li class="warn">@UiFormat.CvWarningText(w)</li> }
+                </ul>
+            }
+            @if (r.Kind == CvFileKind.Pdf && r.Pages > CvReader.MaxPages)
+            {
+                <p class="small">Only the first @CvReader.MaxPages pages were read. A UK CV is usually two pages.</p>
+            }
+        </section>
+
+        <section class="card">
+            <h2>What a parser sees</h2>
+            <p class="muted small">The text in the order it comes out, under the heading it falls under. Headings Ping recognises: Profile, Experience, Skills, Education, Projects, Certifications and similar wording.</p>
+            @foreach (var section in r.Sections)
+            {
+                <div class="cv-section">
+                    <h3>
+                        @(section.Heading.Length > 0 ? section.Heading : UiFormat.CvSectionName(section.Kind))
+                        @if (section.Heading.Length > 0 && !section.Heading.Equals(UiFormat.CvSectionName(section.Kind), StringComparison.OrdinalIgnoreCase))
+                        {
+                            <span class="chip chip--quiet">Read as @UiFormat.CvSectionName(section.Kind)</span>
+                        }
+                    </h3>
+                    <ol class="cv-lines">
+                        @foreach (var line in section.Lines) { <li>@line</li> }
+                    </ol>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private const int MaxPaste = 30_000;
+    private ElementReference _file;
+    private string _pasted = "";
+    private bool _busy;
+    private string? _error;
+    private CvReading? _reading;
+
+    private async Task ReadFileAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var (file, error) = await Reader.ReadAsync(_file);
+            _error = error;
+            _reading = file is null ? null : CvText.Read(file);
+        }
+        catch (Exception e) when (e is JSException or InvalidOperationException or IOException or System.Text.Json.JsonException)
+        {
+            _error = "That file couldn't be read here. Try saving it again as a PDF, or paste the text.";
+            _reading = null;
+        }
+        finally { _busy = false; }
+    }
+
+    private void ReadPasted()
+    {
+        _error = null;
+        _reading = CvText.Read(CvFile.Pasted(_pasted.Length > MaxPaste ? _pasted[..MaxPaste] : _pasted));
+    }
+}

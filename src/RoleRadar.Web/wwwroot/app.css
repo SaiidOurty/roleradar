@@ -648,3 +648,10 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .match-reason--partly .match-state { background: var(--butter); color: var(--mixed); }
 .match-reason--missed .match-state { background: var(--peach); color: var(--bad); }
 .match-reason--notstated .match-state { background: var(--lilac); color: var(--ink); }
+
+/* /cv, what a parser sees (round 3, CV1) */
+.cv-paste { margin-top: var(--space-s); }
+.cv-section + .cv-section { margin-top: var(--space-m); }
+.cv-section h3 { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.cv-lines { margin: .4rem 0 0; padding-left: 2.4rem; font-size: .95rem; line-height: 1.5; overflow-wrap: anywhere; }
+.cv-lines li::marker { color: var(--muted, #6b7280); font-size: .8em; }
