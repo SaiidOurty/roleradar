@@ -25,6 +25,14 @@
                 @if (Match is { } match)
                 {
                     <span class="chip chip--match" title="@UiFormat.MatchTitle(match)">Match @match.Score<span class="visually-hidden"> out of 100: how well it suits you</span></span>
+                    @if (match.MissesMustHave)
+                    {
+                        <span class="chip chip--need" title="@UiFormat.MustHavesMissed(match)">Misses a must-have</span>
+                    }
+                    else if (match.OutsideArea)
+                    {
+                        <span class="chip" title="Beyond the distance in your profile">Outside your area</span>
+                    }
                 }
                 @if (Role.TrainingScheme)
                 {

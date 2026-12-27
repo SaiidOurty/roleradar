@@ -53,6 +53,8 @@ public static class DependencyInjection
         {
             c.Timeout = TimeSpan.FromSeconds(15);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; RoleRadar/1.0; +https://roleradar.uk)");
+            // The ordinary Accept a browser sends for a page; nothing else is dressed up.
+            c.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml");
         });
         services.AddHttpClient<CompaniesHouseClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddHttpClient<VisaSponsorClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
@@ -80,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<VisitorLocationService>();
         services.AddScoped<VisitorKey>();   // the web app replaces it with the client's address for requests
         services.AddScoped<RoleEnricher>();
+        services.AddSingleton<CvBulletRewriter>();
         services.AddScoped<SiteStatusService>();
         services.AddSingleton<SiteHealthService>();   // holds the reads in flight, shared by every request
         services.AddSingleton<IContactMailer, SmtpContactMailer>();   // the contact form (#188); settings read per message

@@ -3,6 +3,7 @@ namespace RoleRadar.Core;
 /// <summary>How one advertiser behaves across all the roles it has advertised.</summary>
 /// <param name="Kind">Agency, direct employer, job board or training provider (<see cref="AdvertiserTypes"/>, round 3, PR 06).</param>
 /// <param name="HighVolume">Over ten adverts per role in the last 120 days (<see cref="AdvertiserTypes.IsHighVolume"/>).</param>
+/// <param name="Jobs">Its roles once copies of one job in other towns are counted once (<see cref="AdvertCopies"/>, round 3, PR 03).</param>
 public sealed record AdvertiserReport(
     string Key,
     string Name,
@@ -14,7 +15,8 @@ public sealed record AdvertiserReport(
     double HiddenSalaryShare,
     int AverageScore,
     AdvertiserKind Kind = AdvertiserKind.Unknown,
-    bool HighVolume = false)
+    bool HighVolume = false,
+    int Jobs = 0)
 {
     public double RepostRate => Roles == 0 ? 0 : (double)RepostedRoles / Roles;
 
@@ -62,7 +64,8 @@ public static partial class Insights
                     (double)adverts.Count(l => !l.HasDisclosedSalary) / adverts.Count,
                     (int)Math.Round(itsRoles.Average(r => r.Signal.Score)),
                     kind,
-                    highVolume);
+                    highVolume,
+                    AdvertCopies.Collapse(itsRoles).Count);
             })
             .Where(a => a.Adverts >= minAdverts)
             .OrderByDescending(a => a.Adverts).ThenBy(a => a.Name)
