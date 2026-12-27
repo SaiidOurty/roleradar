@@ -80,14 +80,15 @@ public class MatchProfileTests
     }
 
     [Fact]
-    public void The_form_offers_the_skills_most_roles_list_first()
+    public void The_form_offers_every_skill_once_by_area_with_csharp_under_dotnet()
     {
-        RoleView With(params string[] stack) => TestData.Role(TestData.Listing()) with { Stack = stack };
+        // Round 3, PR 05: the profile page had no C#, .NET, JavaScript, Git, HTML/CSS or Java.
+        var offered = SkillAreas.All.SelectMany(a => a.Skills).ToList();
 
-        var offered = MatchProfile.SkillsToOffer([With("Azure", "C#"), With("c#", "SQL"), With("C#", "Azure"), With("C#")], 2);
-
-        Assert.Equal(2, offered.Count);
-        Assert.Equal("C#", offered[0], ignoreCase: true);
-        Assert.Equal("Azure", offered[1]);
+        Assert.Empty(SkillAreas.Unknown());
+        Assert.Equal(offered.Count, offered.Distinct().Count());
+        Assert.Equal(SkillNeeds.Vocabulary.Count, offered.Count);
+        Assert.Contains("C#", SkillAreas.All.Single(a => a.Name == ".NET").Skills);
+        Assert.All(["JavaScript", "Git", "HTML / CSS", "Java"], s => Assert.Contains(s, offered));
     }
 }

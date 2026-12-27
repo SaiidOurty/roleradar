@@ -59,6 +59,23 @@ else
                                 {
                                     @row.Applied.Title
                                 }
+                                @if (row.Applied.CvGrade is { } grade && row.Stage != ApplicationStatus.Interested)
+                                {
+                                    <p class="small cv-interview">
+                                        You checked your CV (grade @grade) before applying.
+                                        @if (row.Applied.GotInterview is { } got)
+                                        {
+                                            <span>Interview: <strong>@(got ? "yes" : "no")</strong>.</span>
+                                            <button type="button" class="link-button" @onclick="() => InterviewAsync(row.Applied, null)">Change</button>
+                                        }
+                                        else
+                                        {
+                                            <span>Did you get an interview? (optional, kept only in this browser and your export)</span>
+                                            <button type="button" class="btn btn--small btn--ghost" @onclick="() => InterviewAsync(row.Applied, true)">Yes</button>
+                                            <button type="button" class="btn btn--small btn--ghost" @onclick="() => InterviewAsync(row.Applied, false)">No</button>
+                                        }
+                                    </p>
+                                }
                                 <details class="tracker-more">
                                     <summary>History and notes@(row.Applied.Notes is not null ? " (1 note)" : "")</summary>
                                     <ol class="tracker-history">
@@ -81,7 +98,17 @@ else
                                     }
                                 </select>
                             </td>
-                            <td>@(row.Stage == ApplicationStatus.Interested ? "Not yet" : row.Applied.AppliedAt.ToString("d MMM yyyy"))</td>
+                            <td>
+                                @if (row.Stage == ApplicationStatus.Interested)
+                                {
+                                    <text>Not yet</text>
+                                }
+                                else
+                                {
+                                    <input type="date" value="@UiFormat.UkDate(row.Applied.AppliedAt).ToString("yyyy-MM-dd")" max="@UiFormat.UkDate(_now).ToString("yyyy-MM-dd")"
+                                           aria-label="@($"Applied on, for {row.Title}")" @onchange="e => AppliedOnAsync(row, e)" />
+                                }
+                            </td>
                             <td>@row.Via</td>
                             <td><span class="@StatusClass(row.Status)">@row.StatusText(_now)</span></td>
                             <td><span class="@(row.FollowUpDue(_now) ? "chip chip--warn" : "muted")">@row.FollowUpText(_now)</span></td>
@@ -153,9 +180,22 @@ else
         await BuildRowsAsync();
     }
 
+    private async Task AppliedOnAsync(AppliedRow row, ChangeEventArgs e)
+    {
+        if (!DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var on)) return;
+        await Applied.AppliedOnAsync(row.Applied, on, row.Role?.Cluster, UiFormat.UkDate(Clock.GetUtcNow()));
+        await BuildRowsAsync();
+    }
+
     private async Task NoteAsync(AppliedRole applied, ChangeEventArgs e)
     {
         await Applied.NoteAsync(applied, e.Value?.ToString());
+        await BuildRowsAsync();
+    }
+
+    private async Task InterviewAsync(AppliedRole applied, bool? got)
+    {
+        await Applied.InterviewAsync(applied, got);
         await BuildRowsAsync();
     }
 

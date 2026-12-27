@@ -33,7 +33,7 @@ public static class ApiEndpoints
                 if (error is not null) return error;
                 var snapshot = await s.GetAsync(ct);
                 var roles = query!.Apply(snapshot.LiveRoles, snapshot.PointOf);
-                if (query.Near is not null) roles = query.NearestFirst(roles, snapshot.PointOf);
+                roles = query.Near is not null ? query.NearestFirst(roles, snapshot.PointOf) : query.PhraseFirst(roles);
                 return Results.Ok(roles.Select(r => RoleSummary.From(r, DistanceDto.From(query.DistanceTo(r, snapshot.PointOf), query.Near), RoleSummary.ListLocations)).ToList());
             })
             .WithSummary("Live roles, best signal first, each listing at most 5 of its places (locationCount says how many it has; /api/roles/{id} lists them all). Filter by category, minimum score (0-100), a title search (q), sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false, ir35=outside|inside, verdict=likelyreal|mixedsignals|treatwithcaution and skills=<the skills you have, separated by |> (roles needing another essential skill are left out). " +
@@ -48,6 +48,16 @@ public static class ApiEndpoints
         api.MapGet("/history", async (MarketHistoryService h, int? days, string? category, CancellationToken ct) =>
                 UnknownCategory(category) ? BadCategory() : Results.Ok((await h.GetAsync(days ?? 90, Categories.Find(category)?.Key, ct)).Select(MarketDayDto.From).ToList()))
             .WithSummary("The market day by day (default last 90 days, at most 366), for all of UK tech or one category: live roles, new roles, shares, median pay and skill counts. Backfilled days were rebuilt from stored adverts. medianSalary is null when fewer than 10 roles state a plausible annual salary. salaryRoles/salaryP25/salaryP75 and dayRateRoles/dayRateP25/dayRateMedian/dayRateP75 give annual pay and day rates apart: the counts are null on days recorded before they were measured and on backfilled days (rebuilt from surviving adverts), the figures null below 10 roles.");
+
+        api.MapGet("/cv-benchmark", async (CvBenchmarks benchmarks, VisitorLocationService places, string? category, string? level, string? near, int? radius, CancellationToken ct) =>
+            {
+                var (seniority, ok) = CvBenchmarks.ParseLevel(level);
+                if (!ok) return Results.Problem("Unknown level. Use junior, mid, senior or lead, or leave it out for every level.", statusCode: 400);
+                var (query, error) = await new RoleFilter { Category = category, Near = near, Radius = radius }.ParseAsync(places, ct);
+                if (error is not null) return error;
+                return Results.Ok(CvBenchmarkDto.From(await benchmarks.ForAsync(query!, seniority, ct)));
+            })
+            .WithSummary("What the market asks for, for checking a CV against: the 10 skills most often called essential in live roles of a category, level=junior|mid|senior|lead and area (near and radius, as /api/roles reads them), with how many roles ask for each and the share of roles read. rolesRead counts the live roles whose adverts have been read for skills; below 30, enough is false and skills is empty. Never takes CV text.");
 
         // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
         app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, VisitorLocationService places, TimeProvider clock, IOptions<RoleRadarOptions> options,

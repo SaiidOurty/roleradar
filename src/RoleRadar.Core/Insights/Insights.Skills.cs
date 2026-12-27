@@ -24,6 +24,23 @@ public static partial class Insights
     }
 
     /// <summary>
+    /// Roles mentioning any skill of each area (round 3, PR 05): "any .NET skill" beside the one row per skill, so C# and
+    /// Blazor aren't added up twice. Biggest first; areas no role mentions are left out.
+    /// </summary>
+    public static IReadOnlyList<SkillCount> SkillAreaTotals(IReadOnlyList<RoleView> roles)
+    {
+        if (roles.Count == 0) return [];
+        var byName = SkillNeeds.Vocabulary.ToDictionary(s => s.Name, StringComparer.Ordinal);
+        return SkillAreas.Totalled
+            .Select(a => (a.Name, Skills: a.Skills.Select(n => byName[n]).ToList()))
+            .Select(a => (a.Name, Roles: roles.Count(r => a.Skills.Any(s => s.IsMentionedBy(r.Cluster)))))
+            .Where(a => a.Roles > 0)
+            .OrderByDescending(a => a.Roles).ThenBy(a => a.Name)
+            .Select(a => new SkillCount(a.Name, a.Roles, (double)a.Roles / roles.Count))
+            .ToList();
+    }
+
+    /// <summary>
     /// The skills one role's adverts mention, most-mentioned first and then in the category's own order,
     /// so "Senior Software Engineer" can be shown as "C# · Azure · SQL Server".
     /// </summary>

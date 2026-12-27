@@ -75,6 +75,9 @@ public static partial class HardRequirements
     /// <summary>Whether the role needs security clearance or police vetting (not just a BPSS check).</summary>
     public static bool NeedsClearance(RoleCluster role) => role.Requirements.Any(Clearance.Contains);
 
+    /// <summary>Whether the role is open to sole UK nationals only.</summary>
+    public static bool UkNationalsOnly(RoleCluster role) => role.Requirements.Contains(HardRequirement.UkNationalOnly);
+
     /// <summary>The badge: "SC clearance", "Sole UK nationals only".</summary>
     public static string Label(HardRequirement requirement) => requirement switch
     {
