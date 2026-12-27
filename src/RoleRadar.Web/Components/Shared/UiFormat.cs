@@ -139,7 +139,16 @@ public static class UiFormat
 
     /// <summary>A match chip's tooltip: what the figure is, then each part's reason.</summary>
     public static string MatchTitle(RoleMatch match) =>
-        "How well it suits what you're looking for (not the signal score): " + string.Join("; ", match.Reasons.Select(r => r.Text)) + ".";
+        (match.MissesMustHave ? MustHavesMissed(match) + ". " : "")
+        + "How well it suits what you're looking for (not the signal score): " + string.Join("; ", match.Reasons.Select(r => r.Text)) + ".";
+
+    /// <summary>"Doesn't meet your must-haves: distance, pay" (round 3, PR 04).</summary>
+    public static string MustHavesMissed(RoleMatch match) =>
+        "Doesn't meet your must-haves: " + string.Join(", ", (match.MustHavesMissed ?? []).Select(p => p switch
+        {
+            MatchPart.WorkPattern => "working pattern",
+            _ => p.ToString().ToLowerInvariant(),
+        }));
 
     public static string Places(RoleView role) =>
         RoleQuery.IsRemote(role) ? RemoteUk
