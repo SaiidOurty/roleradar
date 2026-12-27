@@ -262,13 +262,7 @@ public static class UiFormat
     };
 
     /// <summary>A CV part's name and weight (round 3, CV2).</summary>
-    public static string CvPartName(CvPart part) => part switch
-    {
-        CvPart.Readable => "Readable (20)",
-        CvPart.MarketMatch => "Market match (35)",
-        CvPart.Evidence => "Evidence (25)",
-        _ => "UK conventions (20)",
-    };
+    public static string CvPartName(CvPart part) => $"{CvReport.Name(part)} ({CvGrading.Weights[part]})";
 
     /// <summary>Where a CV shows a market skill (round 3, CV4).</summary>
     public static string CvSkillUse(CvSkillUse use) => use switch
