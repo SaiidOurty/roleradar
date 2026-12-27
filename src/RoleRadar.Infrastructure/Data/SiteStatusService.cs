@@ -12,6 +12,8 @@ namespace RoleRadar.Infrastructure.Data;
 /// <param name="RecentRuns">The latest fetches, newest first.</param>
 /// <param name="ReadInFull">Live Reed adverts whose full text has been read, of all live Reed adverts (round 3, PR 01).</param>
 /// <param name="LastDetailsRun">The latest run reading advert details, if any.</param>
+/// <param name="PagesToday">Advert pages checked since midnight (UTC), adverts they closed, and answers that said nothing (round 3, PR 02).</param>
+/// <param name="LastPagesRun">The latest run checking advert pages, if any.</param>
 public sealed record SiteStatus(
     int Listings,
     int CachedInsights,
@@ -21,7 +23,9 @@ public sealed record SiteStatus(
     IReadOnlyList<(DateOnly Day, bool Backfilled)> History,
     IReadOnlyList<IngestionRun> RecentRuns,
     (int Read, int Live) ReadInFull = default,
-    StepRun? LastDetailsRun = null)
+    StepRun? LastDetailsRun = null,
+    (int Checked, int Closed, int Blocked) PagesToday = default,
+    StepRun? LastPagesRun = null)
 {
     /// <summary>The share of live adverts read in full, rounded; null when there are none.</summary>
     public int? ReadInFullPercent => ReadInFull.Live == 0 ? null : (int)Math.Round(100.0 * ReadInFull.Read / ReadInFull.Live);
@@ -51,7 +55,15 @@ public sealed class SiteStatusService(RoleRadarDbContext db, IOptions<RoleRadarO
         var liveFrom = clock.GetUtcNow().AddDays(-radar.Value.LiveWindowDays);
         var live = db.Listings.Where(l => l.Source == JobSource.Reed && l.LastSeenAt >= liveFrom && l.ClosedAt == null);
         var readInFull = (await live.CountAsync(l => l.SkillNeeds != null, ct), await live.CountAsync(ct));
-        var lastDetails = await db.StepRuns.AsNoTracking().Where(r => r.Step == StepRun.Details).OrderByDescending(r => r.Id).FirstOrDefaultAsync(ct);
-        return new SiteStatus(listings, insights, checkedCount, found, sponsorRead, history, runs, readInFull, lastDetails);
+        var lastDetails = await LastRunAsync(StepRun.Details, ct);
+        var today = new DateTimeOffset(clock.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
+        var pageRuns = await db.StepRuns.AsNoTracking().Where(r => r.Step == StepRun.Pages && r.StartedAt >= today)
+            .Select(r => new { r.Done, r.Closed, r.Failed }).ToListAsync(ct);
+        var pagesToday = (pageRuns.Sum(r => r.Done), pageRuns.Sum(r => r.Closed), pageRuns.Sum(r => r.Failed));
+        return new SiteStatus(listings, insights, checkedCount, found, sponsorRead, history, runs, readInFull, lastDetails,
+            pagesToday, await LastRunAsync(StepRun.Pages, ct));
     }
+
+    private Task<StepRun?> LastRunAsync(string step, CancellationToken ct) =>
+        db.StepRuns.AsNoTracking().Where(r => r.Step == step).OrderByDescending(r => r.Id).FirstOrDefaultAsync(ct);
 }

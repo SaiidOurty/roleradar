@@ -40,6 +40,25 @@ public sealed class SiteStatusReadTests : IDisposable
     }
 
     [Fact]
+    public async Task Adds_up_todays_page_checks_and_shows_the_last_run()
+    {
+        // Round 3, PR 02: "Pages checked today: X, closed: Y, blocked: Z".
+        var today = new DateTimeOffset(Now.UtcDateTime.Date, TimeSpan.Zero);
+        _db.Context.StepRuns.AddRange(
+            new StepRun { Step = StepRun.Pages, StartedAt = today.AddHours(-2), FinishedAt = today.AddHours(-2), Due = 700, Done = 690, Closed = 50 },   // yesterday
+            new StepRun { Step = StepRun.Pages, StartedAt = today.AddMinutes(1), FinishedAt = today.AddMinutes(20), Due = 700, Done = 650, Closed = 74, Failed = 2 },
+            new StepRun { Step = StepRun.Pages, StartedAt = today.AddMinutes(30), FinishedAt = today.AddMinutes(31), Due = 50, Done = 10, Closed = 1, Failed = 3, Stopped = "blocked" },
+            new StepRun { Step = StepRun.Details, StartedAt = today.AddMinutes(40), FinishedAt = today.AddMinutes(41), Due = 9, Done = 9 });
+        await _db.Context.SaveChangesAsync();
+
+        var status = await new SiteStatusService(_db.NewContext(), Options.Create(new RoleRadarOptions()), new FixedClock(Now),
+            NullLogger<SiteStatusService>.Instance).GetAsync();
+
+        Assert.Equal((660, 75, 5), status.PagesToday);
+        Assert.Equal("blocked", status.LastPagesRun!.Stopped);
+    }
+
+    [Fact]
     public async Task With_no_live_adverts_there_is_no_percentage()
     {
         var status = await new SiteStatusService(_db.NewContext(), Options.Create(new RoleRadarOptions()), new FixedClock(Now),
