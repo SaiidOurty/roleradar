@@ -21,7 +21,8 @@ async function readPdf(data) {
     const task = pdfjs.getDocument({ data, isEvalSupported: false, disableFontFace: true });
     const doc = await task.promise;
     const items = [];
-    let width = 0, height = 0;
+    let width = 0, height = 0, firstPageImages = null;
+    const imageOps = new Set([pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintInlineImageXObject, pdfjs.OPS.paintImageMaskXObject]);
     const pages = Math.min(doc.numPages, MaxPages);
     for (let n = 1; n <= pages; n++) {
         const page = await doc.getPage(n);
@@ -29,7 +30,11 @@ async function readPdf(data) {
         width = Math.max(width, view.width);
         height = Math.max(height, view.height);
         // Fonts are known only after the page's drawing steps are read: their names say whether text is bold.
-        try { await page.getOperatorList(); } catch { /* bold is only a fallback for headings */ }
+        // They also say how many pictures page 1 has: a photo (CV2).
+        try {
+            const ops = await page.getOperatorList();
+            if (n === 1) firstPageImages = ops.fnArray.filter(op => imageOps.has(op)).length;
+        } catch { /* bold is only a fallback for headings, and the picture count is left unknown */ }
         const content = await page.getTextContent();
         for (const it of content.items) {
             if (!it.str || !it.str.trim()) continue;
@@ -42,7 +47,7 @@ async function readPdf(data) {
     }
     const total = doc.numPages;
     await task.destroy();
-    return { kind: "Pdf", pages: total, pageWidth: width, pageHeight: height, items };
+    return { kind: "Pdf", pages: total, pageWidth: width, pageHeight: height, items, firstPageImages };
 }
 
 async function readDocx(data) {
@@ -50,6 +55,7 @@ async function readDocx(data) {
     const { value: html } = await mammoth.convertToHtml({ arrayBuffer: data });
     const body = new DOMParser().parseFromString(html, "text/html").body;
     const items = [];
+    const firstPageImages = body.querySelectorAll("img").length;   // a DOCX has no pages here: every picture counts
     body.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li").forEach((el, i) => {
         if (el.querySelector("p,li")) return;   // a list item holding paragraphs: the paragraphs are read instead
         const text = el.textContent.trim();
@@ -58,7 +64,7 @@ async function readDocx(data) {
         const bold = /^H\d$/.test(el.tagName) || (strong.length > 0 && strong === text);
         items.push({ text: el.tagName === "LI" ? `• ${text}` : text, x: 0, y: i * 14, width: 0, height: 12, page: 1, bold });
     });
-    return { kind: "Docx", pages: 1, pageWidth: 0, pageHeight: 0, items };
+    return { kind: "Docx", pages: 1, pageWidth: 0, pageHeight: 0, items, firstPageImages };
 }
 
 // The chosen file's text runs as JSON bytes, which Blazor reads as a stream; or an error message as text.

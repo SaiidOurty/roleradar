@@ -77,7 +77,7 @@ public static partial class CvText
         if (!imageOnly && HasHeaderOrFooter(file, lines)) warnings.Add(CvWarning.HeaderOrFooter);
         var text = string.Join('\n', lines.Select(l => l.Text));
         if (!imageOnly && !Email().IsMatch(text) && !Phone().IsMatch(text)) warnings.Add(CvWarning.NoContactInText);
-        return new CvReading(file.Kind, file.Pages, lines.Select(l => l.Text).ToList(), Sections(lines), warnings);
+        return new CvReading(file.Kind, file.Pages, lines.Select(l => l.Text).ToList(), Sections(lines), warnings, file.FirstPageImages);
     }
 
     /// <summary>The section a line names, when it's a heading: a known heading, or failing that a short bold line with no digits.</summary>

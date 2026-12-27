@@ -5,7 +5,7 @@ namespace RoleRadar.Core;
 /// warnings about anything likely to be read wrongly.
 /// </summary>
 public sealed record CvReading(CvFileKind Kind, int Pages, IReadOnlyList<string> Lines, IReadOnlyList<CvSection> Sections,
-    IReadOnlyList<CvWarning> Warnings)
+    IReadOnlyList<CvWarning> Warnings, int? FirstPageImages = null)
 {
     /// <summary>The words read, for a word count.</summary>
     public int Words => Lines.Sum(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);

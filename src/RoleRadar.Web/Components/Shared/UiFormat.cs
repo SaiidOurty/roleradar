@@ -261,6 +261,23 @@ public static class UiFormat
         _ => warning.ToString(),
     };
 
+    /// <summary>A CV part's name and weight (round 3, CV2).</summary>
+    public static string CvPartName(CvPart part) => part switch
+    {
+        CvPart.Readable => "Readable (20)",
+        CvPart.MarketMatch => "Market match (35)",
+        CvPart.Evidence => "Evidence (25)",
+        _ => "UK conventions (20)",
+    };
+
+    /// <summary>A check's result in a word, before its title.</summary>
+    public static string CvStatus(CvCheckStatus status) => status switch
+    {
+        CvCheckStatus.Pass => "✓",
+        CvCheckStatus.Fix => "Fix:",
+        _ => "Note:",
+    };
+
     /// <summary>What a found section is, for the list of sections (round 3, CV1).</summary>
     public static string CvSectionName(CvSectionKind kind) => kind switch
     {
