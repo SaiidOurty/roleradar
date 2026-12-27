@@ -33,7 +33,7 @@ public static class ApiEndpoints
                 if (error is not null) return error;
                 var snapshot = await s.GetAsync(ct);
                 var roles = query!.Apply(snapshot.LiveRoles, snapshot.PointOf);
-                if (query.Near is not null) roles = query.NearestFirst(roles, snapshot.PointOf);
+                roles = query.Near is not null ? query.NearestFirst(roles, snapshot.PointOf) : query.PhraseFirst(roles);
                 return Results.Ok(roles.Select(r => RoleSummary.From(r, DistanceDto.From(query.DistanceTo(r, snapshot.PointOf), query.Near), RoleSummary.ListLocations)).ToList());
             })
             .WithSummary("Live roles, best signal first, each listing at most 5 of its places (locationCount says how many it has; /api/roles/{id} lists them all). Filter by category, minimum score (0-100), a title search (q), sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false, ir35=outside|inside, verdict=likelyreal|mixedsignals|treatwithcaution and skills=<the skills you have, separated by |> (roles needing another essential skill are left out). " +
