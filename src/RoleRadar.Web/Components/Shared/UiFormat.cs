@@ -270,6 +270,19 @@ public static class UiFormat
         _ => "UK conventions (20)",
     };
 
+    /// <summary>Where a CV shows a market skill (round 3, CV4).</summary>
+    public static string CvSkillUse(CvSkillUse use) => use switch
+    {
+        Core.CvSkillUse.LatestJob => "shown in your latest job",
+        Core.CvSkillUse.EarlierJob => "shown in an earlier job",
+        Core.CvSkillUse.Listed => "only listed: show it in a job bullet",
+        _ => "not in your CV",
+    };
+
+    /// <summary>A CV target in words: ".NET, senior, near Leeds".</summary>
+    public static string CvTarget(string category, Seniority? level, string? near) =>
+        string.Join(", ", new[] { category, level?.ToString().ToLowerInvariant(), near is null ? null : $"near {near}" }.Where(x => x is not null));
+
     /// <summary>A check's result in a word, before its title.</summary>
     public static string CvStatus(CvCheckStatus status) => status switch
     {
