@@ -269,6 +269,15 @@ public static class UiFormat
         : distance is not null ? $"{distance.Text} · {distance.Place}"
         : $"{Places(role)} · location not precise";
 
+    /// <summary>Why a tracked role is close to a pasted advert, in words (round 3, PR 10).</summary>
+    public static string Likeness(LikenessKind kind) => kind switch
+    {
+        LikenessKind.SameAdvertiserAndTitle => "Same advertiser and title",
+        LikenessKind.SimilarText => "Similar text",
+        LikenessKind.SimilarTitleSameArea => "Similar title in the same area",
+        _ => "Similar title, elsewhere",
+    };
+
     /// <summary>An advertiser's kind in words (round 3, PR 06).</summary>
     public static string Advertiser(AdvertiserKind kind) => kind switch
     {
