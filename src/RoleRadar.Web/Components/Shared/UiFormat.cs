@@ -251,6 +251,53 @@ public static class UiFormat
         : distance is not null ? $"{distance.Text} · {distance.Place}"
         : $"{Places(role)} · location not precise";
 
+    /// <summary>A CV warning in plain words, with what to do (round 3, CV1).</summary>
+    public static string CvWarningText(CvWarning warning) => warning switch
+    {
+        CvWarning.Columns => "Text sits side by side on many lines: columns, a sidebar or a table. Many applicant tracking systems read straight across, mixing the two sides, as the text below shows. One column with clear headings reads cleanly.",
+        CvWarning.ImageOnly => "There's almost no text in this PDF: it looks like a scan or a picture of a CV, which a parser can't read at all. Save it from Word or Google Docs as a PDF instead.",
+        CvWarning.HeaderOrFooter => "The same text appears at the top or bottom of each page: a header or footer. Many parsers skip them, so keep your name and contact details in the main text.",
+        CvWarning.NoContactInText => "No email address or phone number was found in the text. If they're in a header, footer, text box or picture, move them into the main text.",
+        _ => warning.ToString(),
+    };
+
+    /// <summary>A CV part's name and weight (round 3, CV2).</summary>
+    public static string CvPartName(CvPart part) => $"{CvReport.Name(part)} ({CvGrading.Weights[part]})";
+
+    /// <summary>Where a CV shows a market skill (round 3, CV4).</summary>
+    public static string CvSkillUse(CvSkillUse use) => use switch
+    {
+        Core.CvSkillUse.LatestJob => "shown in your latest job",
+        Core.CvSkillUse.EarlierJob => "shown in an earlier job",
+        Core.CvSkillUse.Listed => "only listed: show it in a job bullet",
+        _ => "not in your CV",
+    };
+
+    /// <summary>A CV target in words: ".NET, senior, near Leeds".</summary>
+    public static string CvTarget(string category, Seniority? level, string? near) =>
+        string.Join(", ", new[] { category, level?.ToString().ToLowerInvariant(), near is null ? null : $"near {near}" }.Where(x => x is not null));
+
+    /// <summary>A check's result in a word, before its title.</summary>
+    public static string CvStatus(CvCheckStatus status) => status switch
+    {
+        CvCheckStatus.Pass => "✓",
+        CvCheckStatus.Fix => "Fix:",
+        _ => "Note:",
+    };
+
+    /// <summary>What a found section is, for the list of sections (round 3, CV1).</summary>
+    public static string CvSectionName(CvSectionKind kind) => kind switch
+    {
+        CvSectionKind.Top => "Top of the CV (name and contact)",
+        CvSectionKind.Profile => "Profile",
+        CvSectionKind.Experience => "Experience",
+        CvSectionKind.Skills => "Skills",
+        CvSectionKind.Education => "Education",
+        CvSectionKind.Projects => "Projects",
+        CvSectionKind.Certifications => "Certifications",
+        _ => "Other",
+    };
+
     public static string Poster(PosterType p) => p switch
     {
         PosterType.Agency => "Agency",

@@ -1,4 +1,5 @@
 @inject AppliedStore Applied
+@inject CvStore Cv
 @inject MarketSnapshotService Snapshots
 @inject TimeProvider Clock
 @inject SiteAnalytics Analytics
@@ -158,7 +159,8 @@
 
     private async Task AddAsync()
     {
-        await Applied.AddAsync(Role, _via, Clock.GetUtcNow());
+        var cv = await Cv.LoadAsync();
+        await Applied.AddAsync(Role, _via, Clock.GetUtcNow(), Applications.CvGradeFor(cv?.LastLetter, cv?.CheckedOn, Today));
         _match = Applied.Match(Role);
     }
 
