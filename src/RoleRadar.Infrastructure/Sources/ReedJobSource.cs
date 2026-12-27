@@ -19,6 +19,25 @@ public sealed class ReedOptions
     public int RefreshDetailsAfterDays { get; set; } = 7;
 
     /// <summary>
+    /// Share of <see cref="MaxDetailsPerRun"/> kept for live adverts never read in full, so re-reads of week-old or quiet
+    /// adverts can't starve them (round 3, PR 01). Re-reads still get the slots unread adverts don't need.
+    /// </summary>
+    public int UnreadSharePercent { get; set; } = 70;
+
+    /// <summary>
+    /// Extra reads per poll for unread live adverts while there's a backlog: works through it in a few polls at the
+    /// usual pace (one call every quarter second) instead of starving at <see cref="MaxDetailsPerRun"/>. 0 switches it off.
+    /// </summary>
+    public int MaxBackfillPerRun { get; set; } = 1200;
+
+    /// <summary>
+    /// After a failed details call (a rate limit, say), wait this long and try the same advert again, doubling each time,
+    /// or as long as Reed's Retry-After asks (up to two minutes). Four failures in a row end the run; the rest wait for
+    /// the next poll.
+    /// </summary>
+    public int DetailsRetryPauseSeconds { get; set; } = 15;
+
+    /// <summary>
     /// An advert missing from Reed's searches for this many hours has "gone quiet": its details are read again, ahead of
     /// the weekly refresh, to see whether Reed has closed it (#165). Searches run every few hours, so a day is well past
     /// one missed run.
@@ -85,19 +104,31 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
 
     /// <summary>
     /// One advert's details (https://www.reed.co.uk/api/1.0/jobs/{id}). Returns the board's answer, an empty result
-    /// for a job it no longer has, or null when the call failed (logged) and should be tried again later.
+    /// for a job it no longer has, or a failed result (logged) when the call should be tried again later: a refusal, a rate
+    /// limit (with the wait Reed asked for, if any), a timeout or a dropped connection. It never throws for those, so one
+    /// bad call can't end a run and lose its unsaved reads (round 3, PR 01).
     /// </summary>
-    public async Task<DetailsResult?> DetailsAsync(string jobId, CancellationToken ct)
+    public async Task<DetailsResult> DetailsAsync(string jobId, CancellationToken ct)
     {
-        if (!IsConfigured) return null;
+        if (!IsConfigured) return DetailsResult.Failure("Reed isn't configured");
         await Task.Delay(PauseBetweenCalls, ct);
         using var request = Request($"https://www.reed.co.uk/api/1.0/jobs/{Uri.EscapeDataString(jobId)}");
-        using var response = await http.SendAsync(request, ct);
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            log.LogWarning("Reed details for job {JobId} failed: {Error}", jobId, ex.GetType().Name);
+            return DetailsResult.Failure("no answer from Reed");
+        }
+        using var _ = response;
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new(null, []);
         if (!response.IsSuccessStatusCode)
         {
             log.LogWarning("Reed returned {Status} for the details of job {JobId}", (int)response.StatusCode, jobId);
-            return null;
+            return DetailsResult.Failure($"Reed answered {(int)response.StatusCode}", response.Headers.RetryAfter?.Delta);
         }
         using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         var root = doc.RootElement;
@@ -105,8 +136,14 @@ public sealed class ReedJobSource(HttpClient http, IOptions<ReedOptions> options
         return new(ParseDetails(root), fields);
     }
 
-    /// <summary>A details answer, with the field names it carried so the log can show what Reed actually returns.</summary>
-    public sealed record DetailsResult(AdvertDetails? Details, IReadOnlyList<string> Fields);
+    /// <summary>
+    /// A details answer, with the field names it carried so the log can show what Reed actually returns. A failed call has
+    /// <see cref="Failed"/> set, a reason in plain words, and the wait Reed asked for when it said.
+    /// </summary>
+    public sealed record DetailsResult(AdvertDetails? Details, IReadOnlyList<string> Fields, string? Failed = null, TimeSpan? RetryAfter = null)
+    {
+        public static DetailsResult Failure(string reason, TimeSpan? retryAfter = null) => new(null, [], reason, retryAfter);
+    }
 
     /// <summary>Reed answers an unknown id with a blank job, so no title and no text means nothing to record.</summary>
     public static AdvertDetails? ParseDetails(JsonElement j)

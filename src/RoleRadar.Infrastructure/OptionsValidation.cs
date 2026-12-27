@@ -43,6 +43,12 @@ internal static class OptionsValidation
             "Each advert read is one call to Reed; 0 switches reading details off.");
         yield return Between("Reed:RefreshDetailsAfterDays", o.RefreshDetailsAfterDays, 1, 90, "days",
             "Live adverts' details are read again after this many days.");
+        yield return Between("Reed:UnreadSharePercent", o.UnreadSharePercent, 0, 100, "percent",
+            "The share of each run's details reads kept for adverts never read in full.");
+        yield return Between("Reed:MaxBackfillPerRun", o.MaxBackfillPerRun, 0, 5000, "adverts",
+            "Extra reads per poll while unread live adverts are waiting; 0 switches the backfill off.");
+        yield return Between("Reed:DetailsRetryPauseSeconds", o.DetailsRetryPauseSeconds, 0, 120, "seconds",
+            "The first wait after a failed details call.");
         yield return Between("Reed:RecheckQuietAfterHours", o.RecheckQuietAfterHours, 1, 24 * 14, "hours",
             "An advert missing from searches this long is checked for closure.");
         yield return Between("Reed:MaxPageChecksPerRun", o.MaxPageChecksPerRun, 0, 5000, "pages",
