@@ -95,6 +95,7 @@ Before writing any of these, use the one that exists:
 | Evidence checks on CV job bullets, and their made-up before/after examples | `CvEvidence` and `CvRewrite.Library` in Core/CvReview (rules only, never AI) |
 | The CV market match (benchmark skills for a target, a CV scored against them) | `CvMarket` in Core/CvReview; the Web side is `CvBenchmarks` (shared by /cv and /api/cv-benchmark, never sees a CV) |
 | CV grades, top fixes and the downloadable report | `CvGrading` (weights, letters) and `CvReport` in Core/CvReview; roles that fit via `CvBenchmarks.BestFitAsync` (the F6 `RoleMatching`); target and last grade only in `CvStore` (localStorage) |
+| The optional AI rewrite of CV bullets | `CvBulletRewriter` in Infrastructure/Ai (consent first, off without a key, limits held in memory, nothing stored); personal details out with `CvRedaction`, new facts dropped by `CvRewriteGuard` (Core/CvReview) |
 | Cutting free text to a length (never splits a character) | `SourceText.Fit`; adverts are fitted to their columns in `ListingStore` |
 | Whether the site is working (database reachable, new data arriving), beyond being alive | The freshness rule is `DataFreshness` (Core). `SiteHealthService` (Infrastructure) reads the runs and tests the connection. The checks in `Web/Health` only turn the result into a health status and words, served on `/health/details`; `/health` stays liveness-only (see README) |
 | One name for a place ("London, UK" and "Islington" are London); whether a name is a county, region or country | `UkPlace.Name`, `UkPlace.IsBroadArea` |

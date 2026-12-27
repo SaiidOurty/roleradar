@@ -72,6 +72,10 @@ internal static class OptionsValidation
             "Each new explanation is a paid call; 0 switches them off.");
         yield return Between("Claude:HourlyLimit", o.HourlyLimit, 0, 1000, "explanations",
             "Each new explanation is a paid call; 0 switches them off.");
+        yield return Between("Claude:CvDailyLimit", o.CvDailyLimit, 0, 10000, "CV rewrites",
+            "Each CV rewrite is a paid call; 0 switches them off.");
+        yield return Between("Claude:CvHourlyLimit", o.CvHourlyLimit, 0, 10000, "CV rewrites",
+            "Each CV rewrite is a paid call; 0 switches them off.");
     }
 
     /// <summary>Null when the value is within the limits (and is a number at all), otherwise the message.</summary>

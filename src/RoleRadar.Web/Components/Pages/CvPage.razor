@@ -7,6 +7,7 @@
 @inject CvStore Store
 @inject FileDownload Download
 @inject NavigationManager Nav
+@inject CvBulletRewriter Rewriter
 
 <PageMeta Page="SitePages.Cv" />
 
@@ -168,6 +169,31 @@
                 </ul>
             </section>
         }
+        @if (Rewriter.IsConfigured && _redacted.Count > 0)
+        {
+            <section class="card">
+                <h2>Optional: AI suggestions for your bullets</h2>
+                <p class="small">If you agree, these @UiFormat.Count(Math.Min(_redacted.Count, CvBulletRewriter.MaxBullets), "bullet") are sent to Anthropic's Claude to suggest clearer wording. Your name, contact details, links, dates and employers are taken out first. Check below that nothing else personal is left. Nothing is stored, and <strong>AI plays no part in your grade.</strong> Suggestions only reword what you wrote. Where a number would help, they say <strong>[add figure]</strong> for you to fill in.</p>
+                <ol class="cv-lines">
+                    @foreach (var b in _redacted.Take(CvBulletRewriter.MaxBullets)) { <li>@b</li> }
+                </ol>
+                <label class="check"><input type="checkbox" @bind="_consent" /> I agree to send the text above to Anthropic for suggestions</label>
+                <p><button class="btn btn--ghost" @onclick="RewriteAsync" disabled="@(!_consent || _rewriting)">@(_rewriting ? "Asking…" : "Suggest rewrites")</button></p>
+                @if (_rewrite is { } rw)
+                {
+                    @if (rw.Message is not null) { <p class="warn-text" role="alert">@rw.Message</p> }
+                    <ul class="cv-checks">
+                        @foreach (var x in rw.Bullets)
+                        {
+                            <li class="cv-check cv-check--@(x.After is null ? "note" : "pass")"><span class="muted">Yours:</span> @x.Sent<br />
+                                @if (x.After is not null) { <span class="muted">Suggested:</span> @x.After }
+                                else { <span class="muted">Not shown: @x.Problem</span> }
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
         @if (_targetError is not null)
         {
             <p class="warn-text" role="alert">@_targetError</p>
@@ -212,6 +238,17 @@
     private const int FitsShown = 5;
     private IReadOnlyList<(RoleView Role, RoleMatch Match)> _fits = [];
     private CvGrade? _grade;
+    private IReadOnlyList<string> _redacted = [];
+    private bool _consent, _rewriting;
+    private CvRewriteResult? _rewrite;
+
+    private async Task RewriteAsync()
+    {
+        if (!_consent || _redacted.Count == 0) return;
+        _rewriting = true;
+        try { _rewrite = await Rewriter.RewriteAsync(_redacted); }
+        finally { _rewriting = false; }
+    }
     private CvSaved? _lastTime;   // as it was when the page opened, not the result being shown
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -265,6 +302,9 @@
         }
         _checks = reading is null ? [] : [.. CvConventions.Check(reading, today), .. _market is null ? [] : new[] { _market.Check }, .. CvEvidence.Check(reading, today)];
         _grade = reading is null ? null : CvGrading.Of(_checks, _market);
+        _redacted = reading is null ? [] : CvRedaction.Bullets(reading, today);
+        _rewrite = null;
+        _consent = false;
         _fits = [];
         if (reading is null || _grade is null) return;
         var (chosenLevel, _) = CvBenchmarks.ParseLevel(_level);
