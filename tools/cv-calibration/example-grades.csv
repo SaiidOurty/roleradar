@@ -1,0 +1,13 @@
+cv,part,grader,grade
+s01,overall,tool,B
+s01,overall,recruiter-1,B
+s01,overall,recruiter-2,C
+s02,overall,tool,D
+s02,overall,recruiter-1,C
+s02,overall,recruiter-2,D
+s03,overall,tool,A
+s03,overall,recruiter-1,A
+s03,overall,recruiter-2,B
+s04,overall,tool,C
+s04,overall,recruiter-1,C
+s04,overall,recruiter-2,C

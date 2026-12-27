@@ -9,7 +9,8 @@ namespace RoleRadar.Core;
 /// them have none, and read as Applied with one step on <paramref name="AppliedAt"/> (<see cref="Applications.StatusOf"/>).
 /// </summary>
 public sealed record AppliedRole(string Key, string Title, IReadOnlyList<string> Adverts, string? Via, DateTimeOffset AppliedAt,
-    DateOnly? FollowUpOn = null, ApplicationStatus? Status = null, IReadOnlyList<StatusChange>? History = null, string? Notes = null);
+    DateOnly? FollowUpOn = null, ApplicationStatus? Status = null, IReadOnlyList<StatusChange>? History = null, string? Notes = null,
+    char? CvGrade = null, bool? GotInterview = null);
 
 /// <summary>An application matched to a role, with the adverts for that role that appeared after it.</summary>
 public sealed record AppliedMatch(AppliedRole Applied, IReadOnlyList<JobListing> NewAdverts)
@@ -29,6 +30,19 @@ public static class Applications
 
     /// <summary>Longest note kept, and most history steps kept (the latest), so a list stays small in the browser.</summary>
     public const int MaxNoteLength = 2_000, MaxHistory = 50;
+
+    /// <summary>
+    /// A CV check (round 3, CV7) counts for an application made within this many days of it: the grade is kept with the
+    /// application so the person can later say whether they got an interview.
+    /// </summary>
+    public const int CvCheckCountsForDays = 30;
+
+    /// <summary>The grade to keep with an application made on <paramref name="today"/>, or null when the last check is too old or unknown.</summary>
+    public static char? CvGradeFor(char? lastGrade, DateOnly? checkedOn, DateOnly today) =>
+        lastGrade is { } g && CleanGrade(g) is { } clean && checkedOn is { } on && on <= today && today.DayNumber - on.DayNumber <= CvCheckCountsForDays ? clean : null;
+
+    /// <summary>A CV grade read back from the browser or a file: A to E, otherwise none.</summary>
+    public static char? CleanGrade(char? grade) => grade is { } g && char.ToUpperInvariant(g) is var u and >= 'A' and <= 'E' ? u : null;
 
     /// <summary>The status, Applied for lists saved before statuses existed.</summary>
     public static ApplicationStatus StatusOf(AppliedRole a) => a.Status ?? ApplicationStatus.Applied;
@@ -80,6 +94,34 @@ public static class Applications
         new(role.Key, role.Title, AdvertKeys(role), string.IsNullOrWhiteSpace(via) ? null : via.Trim(), at, FirstFollowUp(at));
 
     private static DateOnly FirstFollowUp(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime).AddDays(FollowUpAfterDays);
+
+    /// <summary>
+    /// The day someone says they applied (round 3, PR 08: applied on 25 Dec, marked on 26 Dec). Stored at noon UTC so
+    /// it reads as that day in the UK. The dated "Applied" step moves with it, a follow-up still on its suggested day
+    /// moves too (one set by hand stays), and when the role is known the adverts posted after that day count as new.
+    /// A day in the future, or on an application not yet made, changes nothing.
+    /// </summary>
+    public static AppliedRole AppliedOn(AppliedRole a, DateOnly on, RoleCluster? role, DateOnly today)
+    {
+        if (on > today || !HasApplied(a)) return a;
+        var at = new DateTimeOffset(on.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
+        var history = HistoryOf(a).ToList();
+        var step = history.FindIndex(s => s.Status == ApplicationStatus.Applied);
+        if (step >= 0) history[step] = history[step] with { At = at };
+        var adverts = role is null ? a.Adverts
+            : a.Adverts.Except(role.Listings.Where(l => AdvertDay(l) > on).Select(l => l.SourceKey), StringComparer.Ordinal)
+                .Union(role.Listings.Where(l => AdvertDay(l) <= on).Select(l => l.SourceKey), StringComparer.Ordinal).ToList();
+        return a with
+        {
+            AppliedAt = at,
+            History = history.OrderBy(s => s.At).ToList(),
+            FollowUpOn = a.FollowUpOn == FirstFollowUp(a.AppliedAt) ? FirstFollowUp(at) : a.FollowUpOn,
+            Adverts = adverts,
+        };
+    }
+
+    /// <summary>The day an advert went up.</summary>
+    private static DateOnly AdvertDay(JobListing l) => DateOnly.FromDateTime(l.AdvertisedFrom.UtcDateTime);
 
     /// <summary>The application with a new follow-up day, or none.</summary>
     public static AppliedRole FollowUp(AppliedRole applied, DateOnly? on) => applied with { FollowUpOn = on };
