@@ -211,7 +211,10 @@ else
                                     @if (_snapshot?.CompanyFor(l.Company) is { } co) { <br /><CompanyBadge Company="co" /> }
                                     @if (_snapshot?.EmployerSponsor(l) is { } sp) { <br /><SponsorBadge Sponsor="sp" /> }
                                 </td>
-                                <td>@UiFormat.Poster(l.PosterType)</td>
+                                <td>
+                                    @(_snapshot?.AdvertiserFor(l.Company) is { } ad ? UiFormat.Advertiser(ad.Kind) : UiFormat.Poster(l.PosterType))
+                                    @if (_snapshot?.AdvertiserFor(l.Company) is { HighVolume: true } hv) { <br /><span class="chip chip--need" title="@UiFormat.HighVolumeTitle(hv)">High-volume poster</span> }
+                                </td>
                                 <td>@l.Title</td>
                                 <td>@(l.Location.Length > 0 ? l.Location : "Not stated")</td>
                                 <td>@(l.SalaryRange is { } s ? $"{UiFormat.Money(s.Min)} to {UiFormat.Money(s.Max)}" : "Not stated")</td>

@@ -26,12 +26,13 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
     public AppliedMatch? Match(RoleCluster role) => Applications.Match(role, _items);
 
     /// <summary>Marks the role as applied; a role saved as Interested moves on to Applied, keeping its history and notes.</summary>
-    public Task AddAsync(RoleCluster role, string? via, DateTimeOffset at)
+    /// <param name="cvGrade">The grade of a recent CV check (round 3, CV7), kept so the person can later say whether they got an interview.</param>
+    public Task AddAsync(RoleCluster role, string? via, DateTimeOffset at, char? cvGrade = null)
     {
         if (Match(role)?.Applied is { } saved && Applications.StatusOf(saved) == ApplicationStatus.Interested)
-            return ReplaceAsync(saved, Applications.Move(saved, ApplicationStatus.Applied, at) with { Via = string.IsNullOrWhiteSpace(via) ? null : via.Trim() });
+            return ReplaceAsync(saved, Applications.Move(saved, ApplicationStatus.Applied, at) with { Via = string.IsNullOrWhiteSpace(via) ? null : via.Trim(), CvGrade = cvGrade });
         _items.RemoveAll(a => a.Key == role.Key);
-        _items.Add(Applications.Record(role, via, at));
+        _items.Add(Applications.Record(role, via, at) with { CvGrade = cvGrade });
         return SaveAsync();
     }
 
@@ -44,6 +45,9 @@ public sealed class AppliedStore(IJSRuntime js) : IAsyncDisposable
     }
 
     public Task MoveAsync(AppliedRole applied, ApplicationStatus status, DateTimeOffset at) => ReplaceAsync(applied, Applications.Move(applied, status, at));
+
+    /// <summary>The optional answer to "did you get an interview?" after a CV check; null clears it.</summary>
+    public Task InterviewAsync(AppliedRole applied, bool? got) => ReplaceAsync(applied, applied with { GotInterview = got });
 
     public Task NoteAsync(AppliedRole applied, string? text) => ReplaceAsync(applied, Applications.Note(applied, text));
 
