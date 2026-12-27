@@ -132,6 +132,9 @@ public static partial class SkillNeeds
     /// The skills a line names. Where several skills match the same words ("C#" and "C# / .NET", "SQL" inside "SQL
     /// Server"), only the one covering the most text is kept, and of equals the shortest name.
     /// </summary>
+    /// <summary>The skills a piece of text names (round 3, CV4: the skills in a CV), the same way an advert's lines are read.</summary>
+    public static IReadOnlyList<string> Named(string text) => SkillsIn(text).Distinct().ToList();
+
     private static IEnumerable<string> SkillsIn(string line)
     {
         var hits = Vocabulary
