@@ -46,6 +46,7 @@ public static partial class CvText
         ["experience"] = CvSectionKind.Experience, ["work experience"] = CvSectionKind.Experience, ["professional experience"] = CvSectionKind.Experience,
         ["employment"] = CvSectionKind.Experience, ["employment history"] = CvSectionKind.Experience, ["work history"] = CvSectionKind.Experience,
         ["career history"] = CvSectionKind.Experience, ["relevant experience"] = CvSectionKind.Experience, ["experience and employment"] = CvSectionKind.Experience,
+        ["career experience"] = CvSectionKind.Experience, ["professional background"] = CvSectionKind.Experience,
         ["skills"] = CvSectionKind.Skills, ["technical skills"] = CvSectionKind.Skills, ["key skills"] = CvSectionKind.Skills,
         ["core skills"] = CvSectionKind.Skills, ["skills summary"] = CvSectionKind.Skills, ["technologies"] = CvSectionKind.Skills,
         ["tech stack"] = CvSectionKind.Skills, ["core competencies"] = CvSectionKind.Skills, ["competencies"] = CvSectionKind.Skills,
@@ -53,7 +54,7 @@ public static partial class CvText
         ["education"] = CvSectionKind.Education, ["qualifications"] = CvSectionKind.Education, ["education and qualifications"] = CvSectionKind.Education,
         ["academic background"] = CvSectionKind.Education, ["education and training"] = CvSectionKind.Education,
         ["projects"] = CvSectionKind.Projects, ["personal projects"] = CvSectionKind.Projects, ["side projects"] = CvSectionKind.Projects,
-        ["key projects"] = CvSectionKind.Projects,
+        ["key projects"] = CvSectionKind.Projects, ["project"] = CvSectionKind.Projects,
         ["certifications"] = CvSectionKind.Certifications, ["certificates"] = CvSectionKind.Certifications, ["courses"] = CvSectionKind.Certifications,
         ["training"] = CvSectionKind.Certifications, ["licences and certifications"] = CvSectionKind.Certifications,
         ["interests"] = CvSectionKind.Other, ["hobbies"] = CvSectionKind.Other, ["hobbies and interests"] = CvSectionKind.Other,
@@ -61,6 +62,9 @@ public static partial class CvText
         ["volunteering"] = CvSectionKind.Other, ["languages"] = CvSectionKind.Other, ["publications"] = CvSectionKind.Other,
         ["additional information"] = CvSectionKind.Other,
     };
+
+    /// <summary>How many lines below a bold line, under Experience, a date or a bullet makes it a job title rather than a heading.</summary>
+    public const int JobTitleLookahead = 2;
 
     /// <summary>One line as read: its text, its page and height on the page, whether it's all bold, and whether a block of text sits beside it.</summary>
     private sealed record Line(string Text, int Page, double Y, bool Bold, bool SideBySide);
@@ -166,10 +170,14 @@ public static partial class CvText
         CvSectionKind kind = CvSectionKind.Top;
         var body = new List<string>();
         var sawKnown = false;
-        foreach (var line in lines)
+        for (var i = 0; i < lines.Count; i++)
         {
-            // A bold line is a heading only once a known one has been seen: above it, bold is the name.
-            if (HeadingKind(line.Text, line.Bold) is { } next && (sawKnown || Headings.ContainsKey(HeadingKey(line.Text))))
+            var line = lines[i];
+            var known = Headings.ContainsKey(HeadingKey(line.Text));
+            // A bold line is a heading only once a known one has been seen: above it, bold is the name. Under Experience, a
+            // bold line with a job's dates or bullets just below is a job title, not a new section (round 4, PR 02).
+            if (HeadingKind(line.Text, line.Bold) is { } next && (sawKnown || known)
+                && (known || kind != CvSectionKind.Experience || !IsJobTitle(lines, i)))
             {
                 sawKnown = true;
                 if (body.Count > 0 || heading.Length > 0) sections.Add(new CvSection(heading, kind, body));
@@ -182,6 +190,10 @@ public static partial class CvText
         if (body.Count > 0 || heading.Length > 0) sections.Add(new CvSection(heading, kind, body));
         return sections;
     }
+
+    /// <summary>A date range or a bullet within <see cref="JobTitleLookahead"/> lines below line <paramref name="index"/>.</summary>
+    private static bool IsJobTitle(List<Line> lines, int index) =>
+        lines.Skip(index + 1).Take(JobTitleLookahead).Any(l => CvDates.HasRange(l.Text) || CvEvidence.HasBulletMark(l.Text));
 
     [GeneratedRegex(@"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")]
     private static partial Regex Email();

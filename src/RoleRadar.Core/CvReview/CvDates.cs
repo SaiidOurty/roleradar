@@ -28,6 +28,10 @@ public static partial class CvDates
         return result;
     }
 
+    /// <summary>Whether a line holds a readable period ("Jan 2020 – Present"), whatever today is.</summary>
+    public static bool HasRange(string line) =>
+        Range().Matches(line).Any(m => Point(m.Groups["from"].Value, start: true) is not null);
+
     /// <summary>
     /// Whether a period starts on one line and ends on the next, as when a long job title pushes "Sep 2019 – Jun" onto one
     /// line and "2023" onto the next (round 4, PR 01). Only a range that is completed across the break counts. When the dash
