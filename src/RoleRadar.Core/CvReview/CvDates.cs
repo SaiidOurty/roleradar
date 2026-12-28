@@ -28,6 +28,10 @@ public static partial class CvDates
         return result;
     }
 
+    /// <summary>Whether a line holds a readable period ("Jan 2020 – Present"), whatever today is.</summary>
+    public static bool HasRange(string line) =>
+        Range().Matches(line).Any(m => Point(m.Groups["from"].Value, start: true) is not null);
+
     /// <summary>One written date: the first (or, for an end, last) month it means, and how it was written.</summary>
     private static (DateOnly Date, string Style)? Point(string text, bool start)
     {
