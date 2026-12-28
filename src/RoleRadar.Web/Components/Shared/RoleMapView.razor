@@ -117,7 +117,7 @@
         if (ReferenceEquals(Roles, _shownRoles) && _shownNear == (Near, RadiusMiles)) return;
         _shownRoles = Roles;
         _shownNear = (Near, RadiusMiles);
-        _map = RoleMap.From(Roles, PointOf);
+        _map = RoleMap.From(Roles, PointOf, Near is null ? null : (Near.Point, RadiusMiles));
         // A place still in the new results keeps its list open, with its roles as they now are.
         _selected = _selected is null ? null : _map.Find(_selected.Key);
         _stale = true;

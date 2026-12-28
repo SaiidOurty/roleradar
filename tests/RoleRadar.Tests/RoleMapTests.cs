@@ -12,6 +12,9 @@ public class RoleMapTests
         ["York"] = new(53.96, -1.08),
         ["London"] = new(51.515, -0.092),
         ["City of London"] = new(51.515, -0.092),   // London's point is the City's
+        ["Peterborough"] = new(52.573, -0.241),
+        ["Cambridge"] = new(52.205, 0.119),
+        ["Manchester"] = new(53.48, -2.243),
     };
 
     private static GeoPoint? PointOf(string place) => Towns.TryGetValue(place, out var point) ? point : null;
@@ -38,6 +41,29 @@ public class RoleMapTests
         Assert.Equal(["Leeds", "York"], map.Places.Select(p => p.Name));
         Assert.All(map.Places, p => Assert.Same(both, Assert.Single(p.Roles)));
         Assert.Equal(1, map.RolesShown);
+    }
+
+    [Fact]
+    public void In_a_near_search_a_role_is_drawn_once_at_its_nearest_place_inside_the_radius()
+    {
+        // Round 3, PR 11: .NET near Peterborough within 50 miles drew a pin at Manchester, about 100 miles off.
+        var role = Role(Cluster(Listing(location: "Manchester"), Listing(company: "Bluefin Recruitment", location: "Cambridge"),
+            Listing(company: "Noir", location: "Peterborough")));
+
+        var map = RoleMap.From([role], PointOf, (Towns["Peterborough"], 50));
+
+        var place = Assert.Single(map.Places);
+        Assert.Equal("Peterborough", place.Name);
+        Assert.Equal(1, map.RolesShown);
+    }
+
+    [Fact]
+    public void Places_outside_the_radius_are_left_off_the_map()
+    {
+        var role = Role(Cluster(Listing(location: "Manchester"), Listing(company: "Bluefin Recruitment", location: "Cambridge")));
+
+        Assert.Equal(["Cambridge"], RoleMap.From([role], PointOf, (Towns["Peterborough"], 50)).Places.Select(p => p.Name));
+        Assert.Equal(["Cambridge", "Manchester"], RoleMap.From([role], PointOf).Places.Select(p => p.Name).Order());   // no near search: every place
     }
 
     [Fact]
