@@ -23,7 +23,7 @@ public class OneSkillsListTests
     [Fact]
     public void Insights_for_all_of_tech_show_csharp_once()
     {
-        var roles = new[] { Role(Listing("Senior C# Developer", description: "C# and JavaScript with TypeScript.")) };
+        var roles = new[] { Role(Listing("Senior C# Developer", description: "C# and JavaScript with TypeScript.").Read()) };
 
         var skills = Insights.Skills(roles, SkillNeeds.Vocabulary).Select(s => s.Skill).ToList();
 
@@ -37,8 +37,8 @@ public class OneSkillsListTests
     {
         var roles = new[]
         {
-            Role(Listing("Senior C# Developer", description: "Blazor and Entity Framework.")),
-            Role(Listing("Data Analyst", description: "SQL and Power BI.")),
+            Role(Listing("Senior C# Developer", description: "Blazor and Entity Framework.").Read()),
+            Role(Listing("Data Analyst", description: "SQL and Power BI.").Read()),
         };
 
         var dotnet = Insights.SkillAreaTotals(roles).Single(a => a.Skill == ".NET");

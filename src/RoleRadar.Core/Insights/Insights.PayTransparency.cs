@@ -36,12 +36,13 @@ public static partial class Insights
     /// <summary>
     /// How openly each skill's advertisers state pay, most open first. Each advertiser counts once: the share is the
     /// average of their own shares over the adverts that mention the skill, so a few bulk advertisers can't decide it.
-    /// Only skills advertised by at least <paramref name="minAdvertisers"/> advertisers are ranked.
+    /// Only skills advertised by at least <paramref name="minAdvertisers"/> advertisers are ranked. An advert counts when its
+    /// full text, read for skills, names the skill (round 4, PR 04).
     /// </summary>
     public static IReadOnlyList<PayStatedRow> PayStatedBySkill(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills,
         int minAdvertisers = PayStatedMinimumAdvertisers) =>
         skills
-            .Select(s => (s.Name, Adverts: AdvertsOf(roles.Where(r => s.IsMentionedBy(r.Cluster))).Where(s.IsMentionedIn).ToList()))
+            .Select(s => (s.Name, Adverts: AdvertsOf(roles).Where(l => SkillNeeds.Names(l, s.Name)).ToList()))
             .Select(x => (x.Name, x.Adverts, ByAdvertiser: x.Adverts.Where(l => l.Company.Length > 0)
                 .GroupBy(l => Text.PosterKey(l.Company)).Select(g => ShareStated(g.ToList())).ToList()))
             .Where(x => x.ByAdvertiser.Count >= minAdvertisers)

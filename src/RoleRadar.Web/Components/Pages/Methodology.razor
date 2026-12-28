@@ -37,6 +37,9 @@
         grade. Each part is graded on the share of its checks that pass, and notes aren't graded. The overall grade weighs the
         parts that could be graded: @string.Join(", ", CvGrading.Weights.OrderBy(w => w.Key).Select(w => $"{CvReport.Name(w.Key)} {w.Value}")).
         Letters: @string.Join(", ", CvGrading.Letters.Select(l => $"{l.Letter} from {l.From}")), otherwise E.
+        Two limits come first. If fewer than half of the job bullets read as sentences (none of the ordinary linking words such as
+        "the", "and" or "with"), the text isn&#39;t graded at all, so a list of skills padded with nonsense can&#39;t score. A CV under
+        @CvSense.MinWords words is capped at @CvSense.ShortCap.
     </p>
     @foreach (var part in CvRules.All.GroupBy(r => r.Part).OrderBy(g => g.Key))
     {

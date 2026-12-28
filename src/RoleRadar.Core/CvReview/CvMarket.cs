@@ -44,16 +44,21 @@ public static class CvMarket
         var jobs = CvEvidence.Jobs(cv, today);
         var dated = jobs.Where(j => j.Start != DateOnly.MinValue).ToList();
         IReadOnlyList<string> latest = dated.Count > 0 ? dated.MaxBy(j => j.Start).Bullets : jobs.Count > 0 ? jobs[0].Bullets : [];
-        var inLatest = Named(latest);
-        var inJobs = Named(jobs.SelectMany(j => j.Bullets));
-        var anywhere = Named(cv.Lines);
+        // Only what the CV claims counts (round 4, PR 03): not skills it says it lacks or is learning, and a bullet that is
+        // only a list of skills shows them listed, not used.
+        var inLatest = Named(CvClaims.UsedInJobs(latest));
+        var inJobs = Named(CvClaims.UsedInJobs(jobs.SelectMany(j => j.Bullets)));
+        var (claimed, learning) = CvClaims.Split(cv.Lines);
+        var anywhere = Named(claimed);
+        var learningOnly = Named(learning);
         var matches = benchmark.Skills.Select(s => new CvSkillMatch(s,
             inLatest.Contains(s.Skill) ? CvSkillUse.LatestJob
             : inJobs.Contains(s.Skill) ? CvSkillUse.EarlierJob
             : anywhere.Contains(s.Skill) ? CvSkillUse.Listed
+            : learningOnly.Contains(s.Skill) ? CvSkillUse.Learning
             : CvSkillUse.Missing)).ToList();
         var share = matches.Sum(m => Credit(m.Use)) / matches.Count;
-        var shown = matches.Count(m => m.Use != CvSkillUse.Missing);
+        var shown = matches.Count(m => m.Use is not (CvSkillUse.Missing or CvSkillUse.Learning));
         var inUse = matches.Count(m => m.Use is CvSkillUse.LatestJob or CvSkillUse.EarlierJob);
         var check = new CvCheck("market", CvPart.MarketMatch, share >= PassShare ? CvCheckStatus.Pass : CvCheckStatus.Fix,
             "The skills this market asks for",

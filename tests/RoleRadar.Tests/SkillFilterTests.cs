@@ -24,8 +24,9 @@ public class SkillFilterTests
     [Fact]
     public void Roles_needing_an_essential_skill_you_dont_have_are_hidden()
     {
-        Assert.Equal(["Back End Developer", "Tester", "Support Engineer"], Titles(new RoleQuery(Skills: SkillSet.Of("C#"))));
-        Assert.Equal(["Data Analyst", "Tester", "Support Engineer"], Titles(new RoleQuery(Skills: SkillSet.Of("SQL", "Power BI"))));
+        Assert.Equal(["Back End Developer"], Titles(new RoleQuery(Skills: SkillSet.Of("C#"))));
+        Assert.Equal(["Data Analyst"], Titles(new RoleQuery(Skills: SkillSet.Of("SQL", "Power BI"))));
+        Assert.Equal(["Back End Developer", "Tester", "Support Engineer"], Titles(new RoleQuery(Skills: SkillSet.Of("C#"), IncludeUnknownSkills: true)));
     }
 
     [Fact]
@@ -33,8 +34,15 @@ public class SkillFilterTests
         Assert.Contains("Data Analyst", Titles(new RoleQuery(Skills: SkillSet.Of("SQL", "Power BI"))));   // no Python
 
     [Fact]
-    public void Roles_not_read_for_skills_yet_and_roles_with_no_essential_skills_stay() =>
-        Assert.Equal(["Tester", "Support Engineer"], Titles(new RoleQuery(Skills: SkillSet.Of("Rust"))));
+    public void Roles_not_read_for_skills_yet_and_roles_with_no_essential_skills_are_left_out_unless_asked_for()
+    {
+        // Round 4, PR 04: they used to pass every skills filter, so ticking C# showed 322 roles when 18 asked for it.
+        Assert.Empty(Titles(new RoleQuery(Skills: SkillSet.Of("Rust"))));
+        Assert.Equal(["Tester", "Support Engineer"], Titles(new RoleQuery(Skills: SkillSet.Of("Rust"), IncludeUnknownSkills: true)));
+        Assert.Equal(2, new RoleQuery(Skills: SkillSet.Of("Rust")).UnknownSkillsLeftOut(All));
+        Assert.Equal(0, new RoleQuery(Skills: SkillSet.Of("Rust"), IncludeUnknownSkills: true).UnknownSkillsLeftOut(All));
+        Assert.Equal(0, new RoleQuery().UnknownSkillsLeftOut(All));
+    }
 
     [Fact]
     public void Ticking_nothing_hides_nothing()

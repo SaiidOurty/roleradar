@@ -44,13 +44,17 @@ public sealed class RoleSkillsPageTests : IAsyncLifetime
 
         Assert.DoesNotContain("demo-1008", await Ids("skills=C%23"));   // it also needs Entity Framework
         Assert.Contains("demo-1008", await Ids("skills=c%23%7Centity%20framework"));
-        Assert.Equal(everyone.Length - 1, (await Ids("skills=C%23")).Length);   // roles not read for skills stay
+        // Round 4, PR 04: roles whose essential skills aren't known are left out unless unknownSkills=true.
+        Assert.Equal(everyone.Length - 1, (await Ids("skills=C%23&unknownSkills=true")).Length);
+        Assert.True((await Ids("skills=C%23")).Length < everyone.Length - 1);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _app.Http.GetAsync("/api/roles?unknownSkills=true")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await _app.Http.GetAsync("/api/roles?skills=Juggling")).StatusCode);
 
         var list = WebUtility.HtmlDecode(await _app.Http.GetStringAsync("/?category=dotnet&skills=C%23"));
         Assert.Contains("Skills I have (1)", list);
         Assert.Contains("Entity Framework", list);   // offered: the category's roles call it essential
         Assert.DoesNotContain("/roles/demo-1008", list);
+        Assert.Contains("whose skills we don't know", list);
     }
 
     public async Task DisposeAsync()

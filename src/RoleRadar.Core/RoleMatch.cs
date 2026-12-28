@@ -81,18 +81,30 @@ public static class RoleMatching
         // read from the advert itself count (round 3, PR 04).
         var source = RoleFactSources.For(role.Cluster).Skills;
         if (source == FactSource.NotRead) return Reason(MatchPart.Skills, MatchState.NotStated, "Skills not known yet: its advert hasn't been read in full");
-        var asked = source == FactSource.Advert ? (role.Stack ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList() : [];
-        if (asked.Count == 0) return Reason(MatchPart.Skills, MatchState.NotStated, "Skills not stated in its adverts");
+        // The essential skills its full adverts ask for (round 4, PR 04): the short list found in the title and snippet named
+        // one skill where the advert named five. Nice-to-haves are mentioned, never deducted.
+        var needs = source == FactSource.Advert ? SkillNeeds.For(role.Cluster) : RoleSkills.None;
+        var asked = needs.Essential;
+        var extra = NiceToHave(mine, needs.NiceToHave);
+        if (asked.Count == 0) return Reason(MatchPart.Skills, MatchState.NotStated, $"No essential skills named in its adverts{extra}");
         var missing = asked.Where(s => !mine.Contains(s, StringComparer.OrdinalIgnoreCase)).ToList();
         var have = asked.Count - missing.Count;
         var named = missing.Count == 0 ? "" : $" (not {string.Join(", ", missing.Take(MissingSkillsNamed))}{(missing.Count > MissingSkillsNamed ? " and more" : "")})";
         if (have == asked.Count && asked.Count < SkillsForFullMarks)
             return Reason(MatchPart.Skills, MatchState.Partly,
-                $"You have {(asked.Count == 1 ? "the one skill" : $"both skills")} it names, but too few are known to be sure",
+                $"You have {(asked.Count == 1 ? "the one essential skill" : "both essential skills")} it names, but too few are known to be sure{extra}",
                 (double)have / SkillsForFullMarks);
-        return have == asked.Count ? Reason(MatchPart.Skills, MatchState.Met, $"You have all {asked.Count} of its skills")
-            : have == 0 ? Reason(MatchPart.Skills, MatchState.Missed, $"You have none of its {asked.Count} skills{named}")
-            : Reason(MatchPart.Skills, MatchState.Partly, $"You have {have} of its {asked.Count} skills{named}", (double)have / Math.Max(asked.Count, SkillsForFullMarks));
+        return have == asked.Count ? Reason(MatchPart.Skills, MatchState.Met, $"You have all {asked.Count} of its essential skills{extra}")
+            : have == 0 ? Reason(MatchPart.Skills, MatchState.Missed, $"You have none of its {asked.Count} essential skills{named}{extra}")
+            : Reason(MatchPart.Skills, MatchState.Partly, $"You have {have} of its {asked.Count} essential skills{named}{extra}", (double)have / Math.Max(asked.Count, SkillsForFullMarks));
+    }
+
+    /// <summary>"; nice to have: you have 1 of 3", or nothing when the adverts name none.</summary>
+    private static string NiceToHave(IReadOnlyCollection<string> mine, IReadOnlyList<string> nice)
+    {
+        if (nice.Count == 0) return "";
+        var have = nice.Count(s => mine.Contains(s, StringComparer.OrdinalIgnoreCase));
+        return $"; nice to have: you have {have} of {nice.Count}";
     }
 
     private static MatchReason? Pay(MatchProfile profile, RoleView role)
