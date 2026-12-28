@@ -137,6 +137,59 @@ public sealed class JobTownPagesTests : IAsyncLifetime
     }
 
     [Fact]
+    public void A_type_in_a_town_has_its_own_address_and_comes_in_only_after_14_days_like_a_town()
+    {
+        Assert.Equal("/jobs/dotnet/in/milton-keynes", JobPages.TypeTownPath("dotnet", "milton-keynes"));
+        var start = new DateOnly(2026, 12, 1);
+        IEnumerable<TypeTownDay> Days(string category, int roles, int count) =>
+            Enumerable.Range(0, count).Select(i => new TypeTownDay { Day = start.AddDays(i), Category = category, Town = "leeds", LiveRoles = roles });
+
+        Assert.Empty(JobPages.IndexedTypeTowns(Days("data", 11, 13)));
+        Assert.Equal(["data/leeds"], JobPages.IndexedTypeTowns(Days("data", 11, 14).Concat(Days("java", 4, 14))));
+    }
+
+    [Fact]
+    public void A_types_towns_count_only_its_own_roles_most_first()
+    {
+        var points = new Dictionary<string, GeoPoint> { ["Peterborough"] = Peterborough, ["London"] = Camden };
+        var dotnetHere = TestData.Role(TestData.Listing(title: ".NET Developer", location: "Peterborough"));
+        var dotnetLondon = new[] { "Acme", "Bolt", "Crest" }
+            .Select(c => TestData.Role(TestData.Listing(title: ".NET Developer", company: c + " Recruitment", location: "London"))).ToList();
+        // The analysis sets a role's type; a test cluster is .NET unless told otherwise.
+        var dataHere = TestData.Role(new RoleCluster { Key = "data-1", Category = "data", Listings = [TestData.Listing(title: "Data Engineer", location: "Peterborough")] });
+        var byTown = Map.RolesByTown([dotnetHere, dataHere, .. dotnetLondon], p => points.TryGetValue(p, out var g) ? g : null);
+        var dotnet = Categories.Find(dotnetHere.Cluster.Category)!;
+
+        var towns = JobPages.TownsFor(dotnet, Map, byTown);
+
+        Assert.Equal([("london", 3), ("peterborough", 1)], towns.Select(x => (x.Town.Slug, x.Roles)));
+    }
+
+    [Fact]
+    public async Task Recording_also_stores_each_type_per_town_and_the_type_in_town_page_works_but_is_not_indexed_yet()
+    {
+        await _app.Services.GetRequiredService<MarketSnapshotService>().GetAsync();
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<TownHistoryService>().RecordAsync();
+            var db = scope.ServiceProvider.GetRequiredService<RoleRadarDbContext>();
+            var towns = await db.TownDays.ToListAsync();
+            var types = await db.TypeTownDays.ToListAsync();
+            Assert.Contains(types, r => r.Category == "dotnet" && r.Town == "peterborough" && r.LiveRoles > 0);
+            // Every role has one type, so the type counts in a town add up to the town's own.
+            Assert.All(towns, t => Assert.Equal(t.LiveRoles, types.Where(r => r.Town == t.Town && r.Day == t.Day).Sum(r => r.LiveRoles)));
+        }
+
+        var path = JobPages.TypeTownPath("dotnet", "peterborough");
+        var page = WebUtility.HtmlDecode(await _app.Http.GetStringAsync(path));
+        Assert.Contains($"<title>{JobPages.TypeTownTitle(Categories.Find("dotnet")!, Map.Find("peterborough")!)}</title>", page);
+        Assert.Contains("<meta name=\"robots\" content=\"noindex\"", page);
+        Assert.DoesNotContain($"{path}</loc>", await _app.Http.GetStringAsync("/sitemap.xml"));
+        Assert.Contains("We don't have that page", WebUtility.HtmlDecode(await _app.Http.GetStringAsync("/jobs/cobol/in/peterborough")));
+        Assert.Contains("We don't have that page", WebUtility.HtmlDecode(await _app.Http.GetStringAsync("/jobs/dotnet/in/atlantis")));
+    }
+
+    [Fact]
     public async Task An_unknown_town_says_so_and_is_not_indexed()
     {
         var page = await _app.Http.GetStringAsync("/jobs/in/atlantis");

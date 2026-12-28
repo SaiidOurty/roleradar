@@ -62,6 +62,7 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
     public DbSet<StepRun> StepRuns => Set<StepRun>();
     public DbSet<MarketDay> MarketDays => Set<MarketDay>();
     public DbSet<TownDay> TownDays => Set<TownDay>();
+    public DbSet<TypeTownDay> TypeTownDays => Set<TypeTownDay>();
     public DbSet<CompanyRecord> Companies => Set<CompanyRecord>();
     public DbSet<VisaSponsor> VisaSponsors => Set<VisaSponsor>();
     public DbSet<RoleRadar.Infrastructure.Companies.VisaSponsorRead> VisaSponsorReads => Set<RoleRadar.Infrastructure.Companies.VisaSponsorRead>();
@@ -150,6 +151,15 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
         {
             e.ToTable("town_days");
             e.HasKey(x => new { x.Day, x.Town });
+            e.Property(x => x.Town).HasMaxLength(64);
+        });
+
+        // Round 4, PR 07c: one row per job type per town per day with live roles, for the /jobs/{type}/in pages.
+        b.Entity<TypeTownDay>(e =>
+        {
+            e.ToTable("type_town_days");
+            e.HasKey(x => new { x.Day, x.Category, x.Town });
+            e.Property(x => x.Category).HasMaxLength(32);
             e.Property(x => x.Town).HasMaxLength(64);
         });
 

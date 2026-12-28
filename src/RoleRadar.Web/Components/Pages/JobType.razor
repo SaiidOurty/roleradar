@@ -4,6 +4,8 @@
 @inject MarketSnapshotService Snapshots
 @inject JobTypeIndex Index
 @inject TimeProvider Clock
+@inject JobTownMap Towns
+@inject JobTownRoles TownRoles
 
 @if (_category is null || _facts is null)
 {
@@ -30,6 +32,19 @@ else
     <div class="wrap section--tight">
         <JobPageBody Facts="f" Label="@($"The {_category.Name} market")" ListHref="@CategoryLinks.Href("/", key)" Now="_now" />
 
+        @if (_towns.Count > 0)
+        {
+            <section class="card">
+                <h2>Towns with the most @_category.Name roles</h2>
+                <ul class="chips">
+                    @foreach (var (town, roles) in _towns)
+                    {
+                        <li><a class="chip" href="@JobPages.TypeTownPath(key, town.Slug)">@town.Name <span class="muted">(@roles)</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+
         @if (_related.Count > 0)
         {
             <section class="card">
@@ -53,6 +68,10 @@ else
     private bool _indexed;
     private DateTimeOffset _now;
     private IReadOnlyList<(JobCategory Category, int Roles)> _related = [];
+    private IReadOnlyList<(JobTown Town, int Roles)> _towns = [];
+
+    /// <summary>How many towns the type page links to (round 4, PR 07c).</summary>
+    private const int TownsShown = 12;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -63,5 +82,6 @@ else
         _facts = JobPageFacts.ForType(snapshot, _category);
         _indexed = (await Index.IndexedAsync()).Contains(_category.Key);
         _related = JobPages.Related(snapshot, _category);
+        _towns = JobPages.TownsFor(_category, Towns, TownRoles.Get(snapshot)).Take(TownsShown).ToList();
     }
 }

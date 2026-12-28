@@ -25,7 +25,7 @@ public sealed class PostgresIntegrationTests : IDisposable
     private const string SharedNameCount = "20261214120000_AddPlaceSharedNameCount";
     private const string PayHistory = "20261217120000_AddPayHistory";
     private const string SkillNeedsMigration = "20261224120000_AddSkillNeeds";
-    private const string LatestMigration = "20261228120000_AddTownDays";
+    private const string LatestMigration = "20261228130000_AddTypeTownDays";
 
     private readonly string? _database = Postgres.Available ? Postgres.CreateDatabase() : null;
 

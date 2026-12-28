@@ -30,4 +30,12 @@ public static class Breadcrumbs
         new("Roles", "/"),
         new($"Tech jobs in {town.Name}", null),
     ];
+
+    /// <summary>Roles → {type} jobs → in {town}, for a /jobs/{type}/in/{town} page (round 4, PR 07c).</summary>
+    public static IReadOnlyList<Crumb> ForTypeTown(JobCategory category, JobTown town) =>
+    [
+        new("Roles", "/"),
+        new($"{category.Name} jobs", JobPages.TypePath(category.Key)),
+        new($"In {town.Name}", null),
+    ];
 }
