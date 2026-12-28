@@ -3,7 +3,7 @@
 // WebSocket, so it needs no packages. Usage: node tools/phone-width/check.mjs <base url> [width]
 // CI runs it against the Docker image on demo data. Locally, point it at http://localhost:8080 or https://roleradar.uk.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,17 +13,18 @@ const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find(existsSync);
 if (!chrome) throw new Error("Chrome not found: set CHROME to its path");
 
-const ids = (await (await fetch(`${base}/api/roles`)).json()).slice(0, 2).map(r => r.id);
+const live = await (await fetch(`${base}/api/roles`)).json();
+const ids = live.slice(0, 2).map(r => r.id);
 if (ids.length < 2) throw new Error("Need two live roles to open a role page and Compare");
-const pages = ["/", "/?category=all", `/roles/${ids[0]}`, `/compare?roles=${ids.join(",")}`, "/insights", "/advertisers", "/cv", "/check",
+const pages = ["/", "/?category=all", `/roles/${ids[0]}`, `/compare?roles=${ids.join(",")}`, `/jobs/${live[0].category}`, "/insights", "/advertisers", "/cv", "/check",
   "/applied", "/searches", "/profile", "/status", "/about", "/methodology", "/api-docs", "/privacy", "/terms", "/contact"];
 
 const profile = mkdtempSync(join(tmpdir(), "roleradar-width-"));
-const port = 9300 + Math.floor(Math.random() * 500);
-const browser = spawn(chrome, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-sandbox", "about:blank"], { stdio: "ignore" });
+// Port 0: Chrome picks a free port and writes it to DevToolsActivePort in the profile, so two runs never collide.
+const browser = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-sandbox", "about:blank"], { stdio: "ignore" });
 let failed = 0;
 try {
-  const target = await waitForTarget(port);
+  const target = await waitForTarget(profile);
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
   let next = 0;
@@ -51,9 +52,12 @@ try {
 }
 process.exit(failed ? 1 : 0);
 
-async function waitForTarget(port) {
-  for (let i = 0; i < 100; i++) {
-    try { const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const page = list.find(t => t.type === "page"); if (page) return page; }
+async function waitForTarget(profile) {
+  // Up to 30 seconds: a cold start on a busy CI runner has taken over 10.
+  for (let i = 0; i < 300; i++) {
+    try {
+      const port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0].trim();
+      const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const page = list.find(t => t.type === "page"); if (page) return page; }
     catch { /* not up yet */ }
     await sleep(100);
   }

@@ -16,4 +16,11 @@ public static class Breadcrumbs
         new($"{CategoryLinks.NameOf(role.Category)} roles", CategoryLinks.Href("/", role.Category)),
         new(role.Title, null),
     ];
+
+    /// <summary>Roles → {type} jobs, for a /jobs/{type} page (round 4, PR 07a).</summary>
+    public static IReadOnlyList<Crumb> ForJobType(JobCategory category) =>
+    [
+        new("Roles", "/"),
+        new($"{category.Name} jobs", null),
+    ];
 }

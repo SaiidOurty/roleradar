@@ -10,8 +10,10 @@
 @inject IJSRuntime Js
 @implements IAsyncDisposable
 @inject SiteAnalytics Analytics
+@inject JobTypeIndex JobTypes
 
-<PageMeta Page="SitePages.Home" />
+@* A category with an indexed /jobs page (round 4, PR 07a) gives that page as its canonical, so the two don't compete. *@
+<PageMeta Page="SitePages.Home" Path="@(_category is { } shown && _indexedTypes.Contains(shown) ? JobPages.TypePath(shown) : null)" />
 
 <section class="hero">
     <div class="wrap hero__grid">
@@ -404,6 +406,9 @@
 
     private MarketStats Stats => _snapshot!.StatsFor(_category);
 
+    /// <summary>The job types whose /jobs page search engines are offered (<see cref="JobTypeIndex"/>).</summary>
+    private IReadOnlySet<string> _indexedTypes = new HashSet<string>();
+
     protected override async Task OnInitializedAsync()
     {
         var snapshot = await Snapshots.GetAsync();
@@ -411,6 +416,7 @@
         _isDemo = snapshot.IsDemo;
         _snapshot = snapshot;
         _mapAvailable = MapTiles.IsAvailable;
+        _indexedTypes = await JobTypes.IndexedAsync();
         RememberedSort ??= RoleSort.Remembered(HttpContext?.Request.Cookies[RoleSort.CookieName]);
         _sort = RememberedSort ?? RoleSort.Default;
     }
