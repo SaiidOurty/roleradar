@@ -91,12 +91,13 @@
 
 <section class="card">
     <h2><code>GET /feed.xml</code></h2>
-    <p class="note">
+    @* .note is a row (icon, then text): text straight inside it became one row of pieces, 607px wide on a phone (round 4, PR 06). *@
+    <div class="note"><Icon Name="about" /><p>
         <strong>Category in links (since 19 December 2026):</strong> a link with no <code>category</code> means all of UK
         tech everywhere: in the API and the feed, as before, and now on the site's pages too, which used to show .NET.
         Links the site writes always state the category (<code>category=all</code> or a key), so a link opens the same roles on
         any page, in the API and in the feed. The API's answers haven't changed.
-    </p>
+    </p></div>
 
     <p>RSS 2.0 feed of the newest matching live roles (up to 50). Takes the same <code>category</code>, <code>q</code>, <code>minScore</code>, <code>sponsor</code>, <code>mode</code>, <code>contract</code> and <code>ir35</code> parameters, e.g.
         <a href="/feed.xml?category=dotnet&amp;q=blazor" data-enhance-nav="false">/feed.xml?category=dotnet&amp;q=blazor</a>.</p>
