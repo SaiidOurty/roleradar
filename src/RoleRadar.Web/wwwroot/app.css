@@ -174,10 +174,14 @@ img, svg { max-width: 100%; }
 }
 /* Seven menu links (#160): no wrapping, and tighter spacing until the header has room. */
 .brand, .main-nav a { white-space: nowrap; }
-@media (min-width: 900px) and (max-width: 1099px) {
+/* Seven menu links fit beside the logo, the Check button and the theme switch only when compact below 1280px (the header content stops at 1216px). How it works is in the footer. */
+@media (min-width: 900px) and (max-width: 1279px) {
     .header-inner { gap: .75rem; }
     .main-nav { gap: 0; }
     .main-nav a { padding: .5rem .45rem; font-size: .94rem; }
+}
+@media (min-width: 900px) and (max-width: 999px) {
+    .main-nav a { padding: .5rem .32rem; font-size: .9rem; }
 }
 
 /* ---------- Phone tab bar: a floating bar with a raised scope button ---------- */
