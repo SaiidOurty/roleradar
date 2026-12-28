@@ -8,8 +8,9 @@ namespace RoleRadar.Infrastructure.Ingestion;
 /// the first visitor doesn't pay for the build. It runs after migrations, since hosted services start after
 /// <c>InitialiseRoleRadarAsync</c>, and in demo mode too, where the worker never rebuilds. A failure is logged by
 /// <see cref="MarketSnapshotService"/>, and its backoff applies.
+/// When it has tried, success or not, it marks <see cref="StartupReadiness"/>, which /health waits for (round 4, PR 08).
 /// </summary>
-public sealed class SnapshotWarmUp(MarketSnapshotService snapshots, ILogger<SnapshotWarmUp> log) : BackgroundService
+public sealed class SnapshotWarmUp(MarketSnapshotService snapshots, StartupReadiness readiness, ILogger<SnapshotWarmUp> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -19,6 +20,10 @@ public sealed class SnapshotWarmUp(MarketSnapshotService snapshots, ILogger<Snap
         catch (Exception)
         {
             log.LogInformation("Warm-up didn't build the analysis; a request will try again once the backoff has passed");
+        }
+        finally
+        {
+            readiness.MarkReady();
         }
     }
 }

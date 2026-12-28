@@ -68,7 +68,7 @@ Dependencies point one way, Web → Infrastructure → Core. **Core is a functio
 - **Dev container:** `docker-compose.test.yml` and `.devcontainer/` run the whole suite, PostgreSQL included, on any machine with Docker (see [CONTRIBUTING](CONTRIBUTING.md#running-the-whole-suite-locally-containers)).
 - **CI:** every push builds in Release, fails on known-vulnerable packages, runs both test passes, then builds the Docker image and smoke-tests it against PostgreSQL. Dependabot keeps packages current.
 - **Migrations:** EF Core migrations, applied at startup on PostgreSQL. A database created before migrations existed is baselined automatically.
-- **Deploys:** by hand from `main` once CI is green, with a database backup taken first. `/health` answers liveness; `/health/details` reports database reachability and data freshness for monitoring.
+- **Deploys:** by hand from `main` once CI is green, with a database backup taken first. `/health` answers 200 once the app has warmed up, so a deploy only sends visitors to a ready copy (see `docs/deploys.md`); `/health/details` reports database reachability and data freshness for monitoring.
 - **Process:** every merged change since #26 has had an issue, a branch and a reviewed PR that closes it, with a summary, testing notes and risks. That is 39 PRs so far. `main` is protected.
 - **Hardening:** strict Content-Security-Policy and HSTS, only `http(s)` links accepted from job boards, input limits, and data-protection keys stored in the database. Job-board text is treated as untrusted input.
 

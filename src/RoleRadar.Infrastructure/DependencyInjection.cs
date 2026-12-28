@@ -91,6 +91,8 @@ public static class DependencyInjection
         services.AddSingleton<IContactMailer, SmtpContactMailer>();   // the contact form (#188); settings read per message
         services.AddSingleton<MarketSnapshotService>();
         services.AddScoped<SavedSearchRoles>();
+        // Without the warm-up there is nothing to wait for, so the app is ready at once (round 4, PR 08).
+        services.AddSingleton(new StartupReadiness(ready: !runIngestionWorker));
         if (runIngestionWorker)
         {
             services.AddHostedService<IngestionWorker>();

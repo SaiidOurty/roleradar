@@ -177,16 +177,19 @@ public sealed class SnapshotResilienceTests : IDisposable
     {
         await AddListingAsync("A");
         var snapshots = Service();
-        using var warmUp = new SnapshotWarmUp(snapshots, _logs.For<SnapshotWarmUp>());
+        var readiness = new StartupReadiness(ready: false);
+        using var warmUp = new SnapshotWarmUp(snapshots, readiness, _logs.For<SnapshotWarmUp>());
         _queries.Hold();
 
         await warmUp.StartAsync(CancellationToken.None).WaitAsync(TestLimit);   // returns while the rebuild is held
         await _queries.Held.WaitAsync(TestLimit);
         Assert.Equal(0, Rebuilds);
+        Assert.False(readiness.IsReady);   // /health stays 503 while the analysis loads (round 4, PR 08)
         _queries.Release();
         await warmUp.ExecuteTask!.WaitAsync(TestLimit);
 
         Assert.Equal(1, Rebuilds);
+        Assert.True(readiness.IsReady);
         await snapshots.GetAsync();   // no request had to build it
         Assert.Equal(1, Rebuilds);
     }
