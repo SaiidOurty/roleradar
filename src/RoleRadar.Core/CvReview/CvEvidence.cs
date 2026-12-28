@@ -30,7 +30,7 @@ public static partial class CvEvidence
         var bullets = jobs.SelectMany(j => j.Bullets).ToList();
         if (bullets.Count == 0)
         {
-            const string none = "No bullet points were read under Experience, so this can't be checked. Put each achievement on its own bullet.";
+            var none = NothingRead(cv, jobs);
             return
             [
                 new("verbs", CvPart.Evidence, CvCheckStatus.Note, "Bullets start with what you did", none, LaddersWhy, CvSource.Ladders),
@@ -54,6 +54,20 @@ public static partial class CvEvidence
             Recent(jobs),
         ];
     }
+
+    /// <summary>
+    /// Why the evidence checks couldn't run, said plainly (round 4, PR 02): no Experience heading was found; one was found
+    /// but no jobs could be read under it; or jobs were read without bullets.
+    /// </summary>
+    private static string NothingRead(CvReading cv, IReadOnlyList<(DateOnly Start, IReadOnlyList<string> Bullets)> jobs) =>
+        cv.Section(CvSectionKind.Experience) is not { } experience
+            ? "We couldn't find an Experience section, so your jobs can't be checked. Use a plain heading such as \"Experience\" or \"Work experience\"."
+            : jobs.Count == 0
+                ? $"We couldn't read your jobs under \"{experience.Heading}\". Put each job's dates on its title line (\"Jan 2020 – Present\") and each achievement on its own bullet."
+                : "No bullet points were read under Experience, so this can't be checked. Put each achievement on its own bullet.";
+
+    /// <summary>Whether a line starts with a bullet mark (•, -, *, – and the like).</summary>
+    public static bool HasBulletMark(string line) => Mark().IsMatch(line);
 
     private const string RecentWhy = "Recruiters skimmed a CV for about 7.4 seconds at first (Ladders), and they start at the top: your latest job is where detail is read.";
 
@@ -80,7 +94,7 @@ public static partial class CvEvidence
     public static IReadOnlyList<(DateOnly Start, IReadOnlyList<string> Bullets)> Jobs(CvReading cv, DateOnly today)
     {
         var lines = cv.Section(CvSectionKind.Experience)?.Lines ?? [];
-        var marked = lines.Any(l => Mark().IsMatch(l));
+        var marked = lines.Any(HasBulletMark);
         var jobs = new List<(DateOnly Start, List<string> Bullets)>();
         foreach (var line in lines)
         {
