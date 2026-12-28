@@ -37,7 +37,9 @@ public sealed class RealApp : IAsyncDisposable
     public IServiceProvider Services => _host!.Services;
 
     /// <param name="services">Optional replacements, registered after the app's own so they win, such as a mailer that only records.</param>
-    public static async Task<RealApp> StartAsync(IReadOnlyDictionary<string, string> settings, Action<IServiceCollection>? services = null)
+    /// <param name="waitUntilReady">Wait for /health to answer 200, as a deploy does; off only to see the app before it is ready.</param>
+    public static async Task<RealApp> StartAsync(IReadOnlyDictionary<string, string> settings, Action<IServiceCollection>? services = null,
+        bool waitUntilReady = true)
     {
         var app = new RealApp { _services = services };
         string[] args =
@@ -75,6 +77,16 @@ public sealed class RealApp : IAsyncDisposable
 
         var address = app._host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         app.Http = new HttpClient { BaseAddress = new Uri(address) };
+        // As a deploy does (round 4, PR 08): the app counts as started once /health says it has warmed up.
+        if (waitUntilReady)
+        {
+            var until = Stopwatch.StartNew();
+            while ((await app.Http.GetAsync("/health")).StatusCode != System.Net.HttpStatusCode.OK)
+            {
+                if (until.Elapsed > StartLimit) throw new TimeoutException("The app never reported ready on /health");
+                await Task.Delay(50);
+            }
+        }
         return app;
     }
 

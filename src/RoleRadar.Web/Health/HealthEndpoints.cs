@@ -7,9 +7,10 @@ namespace RoleRadar.Web.Health;
 /// <summary>
 /// The two health endpoints, which answer different questions:
 /// <list type="bullet">
-/// <item><c>/health</c> (liveness): is the process alive? Docker's HEALTHCHECK calls it, and Traefik stops routing to a
-/// container that isn't healthy, so it runs no checks: a job board or the database failing must never take the site off
-/// the air while it can still serve what it has.</item>
+/// <item><c>/health</c> (readiness, then liveness): has this copy finished starting, and is it alive? Docker's HEALTHCHECK
+/// calls it, and a rolling deploy sends traffic to the new copy only once it answers 200, so it is 503 until the warm-up
+/// has tried to build the analysis (<see cref="StartupReadinessCheck"/>, round 4, PR 08). After that it runs no checks: a
+/// job board or the database failing must never take the site off the air while it can still serve what it has.</item>
 /// <item><c>/health/details</c> (functional health, for an uptime monitor and people): is the database reachable and is
 /// new data arriving? JSON, with HTTP 200 for Healthy and Degraded and 503 for Unhealthy. A monitor alerts only on the
 /// 503; Degraded (a partial or failed fetch while data is still fresh) shows in the JSON.</item>
@@ -19,6 +20,7 @@ public static class HealthEndpoints
 {
     public const string Database = "database";
     public const string Ingestion = "ingestion";
+    public const string Ready = "ready";
 
     /// <summary>
     /// Longest a request waits for a check before counting it Unhealthy. It holds even when the database hangs and its
@@ -37,15 +39,17 @@ public static class HealthEndpoints
         services.AddSingleton(new AppStartTime(startedAt));
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>(Database, timeout: timeout)
-            .AddCheck<IngestionFreshnessCheck>(Ingestion, timeout: timeout);
+            .AddCheck<IngestionFreshnessCheck>(Ingestion, timeout: timeout)
+            .AddCheck<StartupReadinessCheck>(Ready, tags: [Ready]);
         return services;
     }
 
     public static IEndpointRouteBuilder MapRoleRadarHealthChecks(this IEndpointRouteBuilder app)
     {
-        app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
+        app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = c => c.Tags.Contains(Ready) });
         app.MapHealthChecks("/health/details", new HealthCheckOptions
         {
+            Predicate = c => !c.Tags.Contains(Ready),
             ResponseWriter = WriteDetailsAsync,
             ResultStatusCodes =
             {

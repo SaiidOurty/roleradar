@@ -46,6 +46,13 @@ public sealed class IngestionWorker(
             log.LogInformation("No job board API keys configured; skipping ingestion.");
             return;
         }
+        // Round 4, PR 08: while a deploy overlaps two copies, only one polls; the other waits for its next interval.
+        await using var turn = await IngestionLock.TryTakeAsync(sp.GetRequiredService<Data.RoleRadarDbContext>(), ct);
+        if (turn is null)
+        {
+            log.LogInformation("Another copy of the app is polling; skipping this poll.");
+            return;
+        }
         // Until the fetch says otherwise, assume it changed something: if it throws, it may have stored adverts first.
         var changed = true;
         try

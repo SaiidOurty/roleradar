@@ -106,7 +106,7 @@ Before writing any of these, use the one that exists:
 | The optional AI rewrite of CV bullets | `CvBulletRewriter` in Infrastructure/Ai (consent first, off without a key, limits held in memory, nothing stored); personal details out with `CvRedaction`, new facts dropped by `CvRewriteGuard` (Core/CvReview) |
 | Listing a CV rule for /methodology#cv | `CvRules.All` in Core/CvReview (a test keeps it in step with the checks); calibration against recruiters in tools/cv-calibration |
 | Cutting free text to a length (never splits a character) | `SourceText.Fit`; adverts are fitted to their columns in `ListingStore` |
-| Whether the site is working (database reachable, new data arriving), beyond being alive | The freshness rule is `DataFreshness` (Core). `SiteHealthService` (Infrastructure) reads the runs and tests the connection. The checks in `Web/Health` only turn the result into a health status and words, served on `/health/details`; `/health` stays liveness-only (see README) |
+| Whether the site is working (database reachable, new data arriving), beyond being alive | The freshness rule is `DataFreshness` (Core). `SiteHealthService` (Infrastructure) reads the runs and tests the connection. The checks in `Web/Health` only turn the result into a health status and words, served on `/health/details`; `/health` only waits for the warm-up (`StartupReadiness`, docs/deploys.md) |
 | One name for a place ("London, UK" and "Islington" are London); whether a name is a county, region or country | `UkPlace.Name`, `UkPlace.IsBroadArea` |
 | Where a place is: coordinates for a place name, or why it has none | `MarketSnapshot.PointOf` (and `IsLocated`). Located once per name by `PlaceLocationService` under the rules in `PlaceLocator`. A name it gets wrong is fixed by a row in `Places/Data/place-corrections.csv` with a reason and evidence, never by a special case in code. To undo or change a correction, replace its row (new coordinates, or empty ones for "no place") rather than deleting it: a corrected place outranks any automatic match, so a deleted row leaves its old coordinates stored. Any edit to `uk-districts.csv` or `place-corrections.csv` in `Places/Data`, comments included, changes the data version, so the next poll re-checks every place name (about 300 searches). A town chosen by name while other places share it (`PlaceMatch.NeedsReview`) is still placed, but logged once with the alternatives ("chose the town, but N other places share the name (Village in Dorset; …)") and named in every poll's "Places:" summary ("towns sharing their name to review: …"). To review: check a few adverts for the name; add a correction row confirming the town, or giving the right place, with the reason and evidence. Either takes it off the list |
 | Distance between two places | `GeoDistance.Miles` |
@@ -200,7 +200,7 @@ docker compose -f docker-compose.test.yml down             # stop PostgreSQL; it
 1. Branch from `main`. `main` is protected: every change goes through a pull request.
 2. Keep pull requests to one concern. A refactor doesn't change behaviour; if it has to, say so in the PR.
 3. CI (`test` and `docker`) must be green. Merge with squash.
-4. Deploy to Coolify from `main` by hand after merging, then check the site is healthy.
+4. Deploy to Coolify from `main` by hand after merging, then check the site is healthy. Two copies run side by side during a deploy (docs/deploys.md): only one polls at a time (`IngestionLock`), and a migration must leave the old copy working.
 
 ### Reviewing place names
 
@@ -250,7 +250,7 @@ Create a **Docker Compose** resource from this repo, using `docker-compose.cooli
 
 | Endpoint | Answers | Use it for |
 |---|---|---|
-| `/health` | Is the process alive? Always 200 `Healthy` while it runs: it checks nothing outside the app | Docker's HEALTHCHECK, which Coolify and Traefik rely on. Never make it stricter: Traefik stops routing to an unhealthy container, so a job board outage would take the whole site offline |
+| `/health` | Has this copy warmed up, and is it alive? 503 until the analysis has been built once, then always 200 `Healthy`: it checks nothing outside the app | Docker's HEALTHCHECK, which Coolify and Traefik rely on: a deploy sends traffic to the new copy only once it's ready (docs/deploys.md). Never make it stricter after start-up: Traefik stops routing to an unhealthy container, so a job board outage would take the whole site offline |
 | `/health/details` | Is the database reachable, and is new data arriving? JSON with each check's status and reason | An uptime monitor (e.g. UptimeRobot) and people |
 
 `/health/details` returns **200** for Healthy and Degraded and **503** for Unhealthy.
