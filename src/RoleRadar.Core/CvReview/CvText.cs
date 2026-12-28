@@ -115,7 +115,26 @@ public static partial class CvText
             }
             if (current.Count > 0) result.Add(ToLine(current, gap));
         }
-        return result.Where(l => l.Text.Length > 0).ToList();
+        return JoinWrappedDates(result.Where(l => l.Text.Length > 0).ToList());
+    }
+
+    /// <summary>
+    /// A date range split over two lines ("… · Sep 2019 – Jun" then "2023") becomes one line, here where lines are built, so
+    /// jobs, gaps, order and date styles all read the same period (round 4, PR 01). The rule is <see cref="CvDates.WrapsOnto"/>.
+    /// </summary>
+    private static List<Line> JoinWrappedDates(List<Line> lines)
+    {
+        var result = new List<Line>(lines.Count);
+        foreach (var line in lines)
+        {
+            if (result.Count > 0 && CvDates.WrapsOnto(result[^1].Text, line.Text))
+            {
+                var above = result[^1];
+                result[^1] = above with { Text = above.Text + " " + line.Text, Bold = above.Bold && line.Bold, SideBySide = above.SideBySide || line.SideBySide };
+            }
+            else result.Add(line);
+        }
+        return result;
     }
 
     private static Line ToLine(List<CvTextItem> items, double gap)
