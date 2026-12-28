@@ -8,11 +8,12 @@ namespace RoleRadar.Core;
 /// </summary>
 public static class CvReport
 {
-    public static string Markdown(CvGrade grade, IReadOnlyList<CvCheck> checks, CvMarketMatch? market, string? target, DateOnly on, string siteUrl)
+    public static string Markdown(CvGrade grade, IReadOnlyList<CvCheck> checks, CvMarketMatch? market, string? target, DateOnly on, string siteUrl, int words = 0)
     {
         var md = new StringBuilder();
-        md.AppendLine($"# CV check: {grade.Letter} ({grade.Score} out of 100)").AppendLine();
+        md.AppendLine(grade.Graded ? $"# CV check: {grade.Letter} ({grade.Score} out of 100)" : "# CV check: not graded").AppendLine();
         md.AppendLine($"Checked on {on:d MMMM yyyy} at {siteUrl}/cv{(target is null ? "" : $", aiming for {target}")}.").AppendLine();
+        if (grade.Limit != CvGradeLimit.None) md.AppendLine(CvSense.Explain(grade.Limit, words)).AppendLine();
         md.AppendLine("| Part | Weight | Grade |").AppendLine("|---|---|---|");
         foreach (var p in grade.Parts)
             md.AppendLine($"| {Name(p.Part)} | {p.Weight} | {(p.Score is { } s ? $"{p.Letter} ({s})" : "not graded")} |");
@@ -56,6 +57,7 @@ public static class CvReport
         CvSkillUse.LatestJob => "shown in your latest job",
         CvSkillUse.EarlierJob => "shown in an earlier job",
         CvSkillUse.Listed => "only listed",
+        CvSkillUse.Learning => "you say you're learning this",
         _ => "not in your CV (if you've used it, say where)",
     };
 }

@@ -18,7 +18,11 @@ public static class CvGrading
 
     public const int TopFixCount = 3;
 
-    public static CvGrade Of(IReadOnlyList<CvCheck> checks, CvMarketMatch? market)
+    /// <summary>
+    /// The grade; <paramref name="limit"/> (from <see cref="CvSense.Limit"/>) caps a very short CV at
+    /// <see cref="CvSense.ShortCap"/> and gives text that doesn't read as a CV no grade at all.
+    /// </summary>
+    public static CvGrade Of(IReadOnlyList<CvCheck> checks, CvMarketMatch? market, CvGradeLimit limit = CvGradeLimit.None)
     {
         var parts = Weights.Keys.Order().Select(part =>
         {
@@ -33,7 +37,9 @@ public static class CvGrading
         var graded = parts.Where(p => p.Score is not null).ToList();
         var overall = graded.Count == 0 ? 0
             : (int)Math.Round((double)graded.Sum(p => p.Weight * p.Score!.Value) / graded.Sum(p => p.Weight), MidpointRounding.AwayFromZero);
-        return new CvGrade(overall, LetterFor(overall), parts, TopFixes(checks));
+        if (limit == CvGradeLimit.NotACv) return new CvGrade(0, LetterFor(0), parts, [], limit);
+        if (limit == CvGradeLimit.TooShort) overall = Math.Min(overall, CvSense.ShortCap);
+        return new CvGrade(overall, LetterFor(overall), parts, TopFixes(checks), limit);
     }
 
     public static char LetterFor(int score) => Letters.FirstOrDefault(l => score >= l.From) is { Letter: not '\0' } l ? l.Letter : 'E';
