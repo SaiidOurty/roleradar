@@ -28,6 +28,27 @@ public static partial class CvDates
         return result;
     }
 
+    /// <summary>
+    /// Whether a period starts on one line and ends on the next, as when a long job title pushes "Sep 2019 – Jun" onto one
+    /// line and "2023" onto the next (round 4, PR 01). Only a range that is completed across the break counts. When the dash
+    /// starts the next line, that line must hold nothing but the rest of the date, so a bullet that starts "– 2021 …" is never
+    /// pulled up into the line above.
+    /// </summary>
+    public static bool WrapsOnto(string line, string next)
+    {
+        line = line.TrimEnd();
+        next = next.Trim();
+        if (line.Length == 0 || next.Length == 0) return false;
+        var joined = line + " " + next;
+        foreach (Match m in Range().Matches(joined))
+        {
+            var end = m.Index + m.Length;
+            if (m.Index >= line.Length || end <= line.Length + 1 || Point(m.Groups["from"].Value, start: true) is null) continue;
+            if (Separator().IsMatch(joined[m.Index..line.Length]) || end == joined.Length) return true;
+        }
+        return false;
+    }
+
     /// <summary>One written date: the first (or, for an end, last) month it means, and how it was written.</summary>
     private static (DateOnly Date, string Style)? Point(string text, bool start)
     {
@@ -54,6 +75,9 @@ public static partial class CvDates
 
     [GeneratedRegex(@"(?<from>" + DatePattern + @")\s*(?:-|–|—|to|until)\s*(?<to>" + DatePattern + @"|present|current|now|today|date)", RegexOptions.IgnoreCase)]
     private static partial Regex Range();
+
+    [GeneratedRegex(@"-|–|—|\bto\b|\buntil\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Separator();
 
     [GeneratedRegex(@"^(present|current|now|today|date)$", RegexOptions.IgnoreCase)]
     private static partial Regex OpenEnd();
