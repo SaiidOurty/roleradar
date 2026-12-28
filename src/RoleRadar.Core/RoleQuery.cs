@@ -26,13 +26,19 @@ namespace RoleRadar.Core;
 /// <param name="IncludeUkNationalsOnly">False to leave out roles open to sole UK nationals only (<see cref="HardRequirements.UkNationalsOnly"/>).</param>
 /// <param name="Radius">Miles from <paramref name="Near"/>: one of <see cref="RadiusOptions"/>; null for <see cref="DefaultRadius"/>.</param>
 /// <param name="Skills">
-/// The skills someone has (#162): roles whose adverts call another skill essential are left out. Roles with no essential
-/// skills, or whose adverts haven't been read for skills yet, are kept. Null or empty for no skills filter.
+/// The skills someone has (#162): roles whose adverts call another skill essential are left out. Null or empty for no
+/// skills filter.
+/// </param>
+/// <param name="IncludeUnknownSkills">
+/// With <paramref name="Skills"/>, true to keep roles whose essential skills aren't known (their adverts haven't been read
+/// for skills, or name none). Left out by default (round 4, PR 04): they passed every skills filter, so ticking C# showed
+/// 322 roles when 18 asked for it. <see cref="UnknownSkillsLeftOut"/> counts them.
 /// </param>
 public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? Category = null, bool VisaSponsor = false,
     WorkMode? Mode = null, bool? Contract = null, Ir35? Ir35 = null, Verdict? Verdict = null,
     VisitorLocation? Near = null, int? Radius = null, bool IncludeRemote = true, bool IncludeUnlocated = false, SkillSet? Skills = null,
-    bool IncludeTrainingSchemes = true, bool IncludeClearance = true, bool IncludeUkNationalsOnly = true, bool AnyWord = false)
+    bool IncludeTrainingSchemes = true, bool IncludeClearance = true, bool IncludeUkNationalsOnly = true, bool AnyWord = false,
+    bool IncludeUnknownSkills = false)
 {
     public static readonly IReadOnlyList<int> RadiusOptions = [5, 10, 25, 50, 100];
     public const int DefaultRadius = 25;
@@ -60,7 +66,7 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
              .Where(r => Contract is null || r.Cluster.Arrangement.Contract == Contract)
              .Where(r => Ir35 is null || r.Cluster.Arrangement.Ir35 == Ir35)
              .Where(r => Verdict is null || r.Signal.Verdict == Verdict)
-             .Where(r => Skills is not { Count: > 0 } had || SkillNeeds.For(r.Cluster).Essential.All(had.Contains))
+             .Where(r => Skills is not { Count: > 0 } had || HasSkillsFor(r, had))
              .Where(r => IncludeTrainingSchemes || !r.TrainingScheme)
              .Where(r => IncludeClearance || !HardRequirements.NeedsClearance(r.Cluster))
              .Where(r => IncludeUkNationalsOnly || !HardRequirements.UkNationalsOnly(r.Cluster))
@@ -92,6 +98,15 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
     /// </summary>
     public RoleDistance? DistanceTo(RoleView role, Func<string, GeoPoint?> pointOf) =>
         Near is null || IsRemote(role) || role.Spread is not null ? null : RoleDistance.Nearest(role.Cluster, Near.Point, pointOf);
+
+    /// <summary>Roles that match every other filter but were left out because their essential skills aren't known.</summary>
+    public int UnknownSkillsLeftOut(IEnumerable<RoleView> roles, Func<string, GeoPoint?>? pointOf = null) =>
+        Skills is not { Count: > 0 } || IncludeUnknownSkills ? 0
+            : (this with { IncludeUnknownSkills = true }).Apply(roles, pointOf).Count(r => SkillNeeds.For(r.Cluster).Essential.Count == 0);
+
+    /// <summary>Every essential skill the role's adverts name is one they have; a role with none known only when asked for.</summary>
+    private bool HasSkillsFor(RoleView role, SkillSet had) =>
+        SkillNeeds.For(role.Cluster).Essential is { Count: > 0 } essential ? essential.All(had.Contains) : IncludeUnknownSkills;
 
     /// <summary>Roles that match every other filter but were left out because none of their places has a location.</summary>
     public int UnlocatedLeftOut(IEnumerable<RoleView> roles, Func<string, GeoPoint?> pointOf) =>
@@ -140,7 +155,11 @@ public sealed record RoleQuery(int? MinScore = null, string? Q = null, string? C
         if (Contract is { } c) parts.Add(("contract", c ? "true" : "false"));
         if (Ir35 is RoleRadar.Core.Ir35.Outside or RoleRadar.Core.Ir35.Inside) parts.Add(("ir35", Ir35.ToString()!.ToLowerInvariant()));
         if (Verdict is { } v) parts.Add(("verdict", v.ToString().ToLowerInvariant()));
-        if (Skills is { Count: > 0 } had) parts.Add(("skills", had.ToString()));
+        if (Skills is { Count: > 0 } had)
+        {
+            parts.Add(("skills", had.ToString()));
+            if (IncludeUnknownSkills) parts.Add((RoleQueryLink.UnknownSkills, "true"));
+        }
         if (!IncludeTrainingSchemes) parts.Add(("training", "false"));
         // Round 3, PR 07: "hide" names that read the way the box does (the old clearance=false still opens).
         if (!IncludeClearance) parts.Add((RoleQueryLink.HideClearance, "1"));

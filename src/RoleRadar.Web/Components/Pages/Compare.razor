@@ -117,7 +117,7 @@
         CompareRow.WorkPattern => "Working pattern",
         CompareRow.Contract => "Contract",
         CompareRow.Seniority => "Seniority",
-        CompareRow.Stack => "Skills",
+        CompareRow.Stack => "Essential skills",
         CompareRow.Advertisers => "Advertised by",
         CompareRow.Score => "Signal score",
         CompareRow.Agencies => "Agencies",
@@ -134,7 +134,7 @@
         CompareRow.WorkPattern => @<span>@(r.Cluster.Arrangement.ModeText is { Length: > 0 } mode ? mode : "Not stated")</span>,
         CompareRow.Contract => @<span>@(r.Cluster.Arrangement.ContractText is { Length: > 0 } terms ? terms : "Not stated")</span>,
         CompareRow.Seniority => @<span>@(r.Cluster.Seniority == Seniority.Unknown ? "Not stated" : r.Cluster.Seniority.ToString())</span>,
-        CompareRow.Stack => @<span>@if ((r.Stack ?? []).Count == 0) { <span class="muted">None found</span> } else { @foreach (var (skill, i) in (r.Stack ?? []).Select((s, i) => (s, i))) { @(i > 0 ? ", " : "")@if (comparison.SharedSkills.Contains(skill)) { <strong>@skill</strong> } else { @skill } } }</span>,
+        CompareRow.Stack => SkillsCell(RoleComparison.SkillsOf(r), comparison.SharedSkills),
         CompareRow.Advertisers => @<span>@string.Join(", ", r.Cluster.Posters.Take(4))@(r.Cluster.Posters.Count > 4 ? $" and {r.Cluster.Posters.Count - 4} more" : "")</span>,
         CompareRow.Score => @<span>@r.Signal.Score · @r.Signal.Verdict.Label()@Mark(comparison.HighestScore.Contains(r.Cluster.Key))</span>,
         CompareRow.Agencies => @<span>@r.Cluster.AgencyPosterCount</span>,
@@ -144,4 +144,8 @@
     };
 
     private static RenderFragment Mark(bool on) => on ? @<span class="compare-mark">Highest</span> : @<text></text>;
+
+    /// <summary>The essential skills, those every role shares in bold; title-only skills say so (round 4, PR 04).</summary>
+    private static RenderFragment SkillsCell(CompareSkills skills, IReadOnlySet<string> shared) =>
+        @<span>@if (skills.Skills.Count == 0) { <span class="muted">None found</span> } else { @foreach (var (skill, i) in skills.Skills.Select((s, i) => (s, i))) { @(i > 0 ? ", " : "")@if (shared.Contains(skill)) { <strong>@skill</strong> } else { @skill } } @if (skills.FromTitle) { <span class="muted small"> (from the title: its advert names no essential skills yet)</span> } }</span>;
 }

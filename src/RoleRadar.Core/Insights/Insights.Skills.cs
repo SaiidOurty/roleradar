@@ -11,8 +11,31 @@ public sealed record SkillPremium(string Skill, int Roles, decimal Median, decim
 /// <summary>Which skills the market asks for, and what they pay.</summary>
 public static partial class Insights
 {
-    /// <summary>Skills found in each role's titles and snippets, counted once per role.</summary>
+    /// <summary>
+    /// Skills the roles' full adverts name, essential or nice to have, counted once per role as a share of the roles whose
+    /// adverts have been read for skills (round 4, PR 04). Titles and snippets said far too little: Python looked like 7%
+    /// of roles when the adverts asked for it in 30%.
+    /// </summary>
     public static IReadOnlyList<SkillCount> Skills(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills)
+    {
+        var read = ReadForSkills(roles);
+        if (read.Count == 0) return [];
+        return skills
+            .Select(s => (Skill: s.Name, Roles: read.Count(r => r.Skills.Names(s.Name))))
+            .Where(s => s.Roles > 0)
+            .OrderByDescending(s => s.Roles).ThenBy(s => s.Skill)
+            .Select(s => new SkillCount(s.Skill, s.Roles, (double)s.Roles / read.Count))
+            .ToList();
+    }
+
+    /// <summary>How many of these roles have had their adverts read for skills: what <see cref="Skills"/> counts out of.</summary>
+    public static int RolesReadForSkills(IReadOnlyList<RoleView> roles) => roles.Count(r => SkillNeeds.IsRead(r.Cluster));
+
+    /// <summary>
+    /// Skills found in each role's titles and snippets, counted once per role. Only the daily history uses this, so its
+    /// series isn't broken by the switch to full adverts (round 4, PR 04); the page uses <see cref="Skills"/>.
+    /// </summary>
+    public static IReadOnlyList<SkillCount> SkillsInTitlesAndSnippets(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills)
     {
         if (roles.Count == 0) return [];
         return skills
@@ -23,20 +46,24 @@ public static partial class Insights
             .ToList();
     }
 
+    /// <summary>The roles read for skills, each with the skills its adverts name.</summary>
+    private static List<(RoleView Role, RoleSkills Skills)> ReadForSkills(IEnumerable<RoleView> roles) =>
+        roles.Where(r => SkillNeeds.IsRead(r.Cluster)).Select(r => (r, SkillNeeds.For(r.Cluster))).ToList();
+
     /// <summary>
-    /// Roles mentioning any skill of each area (round 3, PR 05): "any .NET skill" beside the one row per skill, so C# and
-    /// Blazor aren't added up twice. Biggest first; areas no role mentions are left out.
+    /// Roles naming any skill of each area (round 3, PR 05): "any .NET skill" beside the one row per skill, so C# and
+    /// Blazor aren't added up twice. Read from the full adverts, out of the roles read for skills, as <see cref="Skills"/>
+    /// is (round 4, PR 04). Biggest first; areas no role names are left out.
     /// </summary>
     public static IReadOnlyList<SkillCount> SkillAreaTotals(IReadOnlyList<RoleView> roles)
     {
-        if (roles.Count == 0) return [];
-        var byName = SkillNeeds.Vocabulary.ToDictionary(s => s.Name, StringComparer.Ordinal);
+        var read = ReadForSkills(roles);
+        if (read.Count == 0) return [];
         return SkillAreas.Totalled
-            .Select(a => (a.Name, Skills: a.Skills.Select(n => byName[n]).ToList()))
-            .Select(a => (a.Name, Roles: roles.Count(r => a.Skills.Any(s => s.IsMentionedBy(r.Cluster)))))
+            .Select(a => (a.Name, Roles: read.Count(r => a.Skills.Any(r.Skills.Names))))
             .Where(a => a.Roles > 0)
             .OrderByDescending(a => a.Roles).ThenBy(a => a.Name)
-            .Select(a => new SkillCount(a.Name, a.Roles, (double)a.Roles / roles.Count))
+            .Select(a => new SkillCount(a.Name, a.Roles, (double)a.Roles / read.Count))
             .ToList();
     }
 
@@ -58,16 +85,17 @@ public static partial class Insights
     /// same seniority that don't, and the premium is the median of those gaps. Matching on level matters: skills that
     /// mostly appear in senior adverts would otherwise look better paid just because senior roles are.
     /// Both minimums are <see cref="Pay.MinimumSample"/> (#35): skills with fewer comparable roles are left out, and a
-    /// level with fewer salaried roles without the skill can't be compared and is skipped.
+    /// level with fewer salaried roles without the skill can't be compared and is skipped. Only roles whose adverts have
+    /// been read for skills take part, on both sides: an unread advert can't be said to lack a skill (round 4, PR 04).
     /// </summary>
     public static IReadOnlyList<SkillPremium> SkillPremiums(IReadOnlyList<RoleView> roles, IReadOnlyList<Skill> skills)
     {
-        var paid = roles.Select(r => (Role: r, Mid: RoleMidpoint(r))).Where(x => x.Mid is not null)
-            .Select(x => (x.Role, Mid: x.Mid!.Value, Level: x.Role.Cluster.Seniority)).ToList();
+        var paid = ReadForSkills(roles).Select(x => (x.Role, x.Skills, Mid: RoleMidpoint(x.Role))).Where(x => x.Mid is not null)
+            .Select(x => (x.Role, x.Skills, Mid: x.Mid!.Value, Level: x.Role.Cluster.Seniority)).ToList();
         var result = new List<SkillPremium>();
         foreach (var skill in skills)
         {
-            var mentions = paid.Select(x => skill.IsMentionedBy(x.Role.Cluster)).ToList();
+            var mentions = paid.Select(x => x.Skills.Names(skill.Name)).ToList();
             var with = paid.Where((_, i) => mentions[i]).ToList();
             if (with.Count < Pay.MinimumSample) continue;
             var baseline = paid.Where((_, i) => !mentions[i])

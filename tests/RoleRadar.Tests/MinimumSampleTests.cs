@@ -139,7 +139,7 @@ public class MinimumSampleTests
     private static readonly Skill Azure = new("Azure", new System.Text.RegularExpressions.Regex(@"\bazure\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
 
     private static IEnumerable<RoleView> Seniors(int count, string description, int pay) =>
-        Enumerable.Range(0, count).Select(_ => Role(Listing(title: "Senior Developer", description: description, min: pay, max: pay)));
+        Enumerable.Range(0, count).Select(_ => Role(Listing(title: "Senior Developer", description: description, min: pay, max: pay).Read()));
 
     [Theory]
     [InlineData(9, false)]

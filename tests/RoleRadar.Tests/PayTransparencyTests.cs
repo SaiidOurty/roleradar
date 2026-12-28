@@ -54,9 +54,9 @@ public class PayTransparencyTests
     public void Each_advertiser_counts_once_per_skill()
     {
         // One bulk agency with 50 adverts stating pay, four advertisers that hide it.
-        var bulk = Enumerable.Range(0, 50).Select(i => Role(Listing(company: "Bulk Recruitment", externalId: $"bulk-{i}", description: "C# and .NET on Azure")));
+        var bulk = Enumerable.Range(0, 50).Select(i => Role(Listing(company: "Bulk Recruitment", externalId: $"bulk-{i}", description: "C# and .NET on Azure").Read()));
         var others = Enumerable.Range(0, 4).Select(i =>
-            Role(Listing(company: $"Hidden {i} Recruitment", externalId: $"hidden-{i}", description: "C# and .NET on Azure", min: null, max: null)));
+            Role(Listing(company: $"Hidden {i} Recruitment", externalId: $"hidden-{i}", description: "C# and .NET on Azure", min: null, max: null).Read()));
 
         var csharp = Insights.PayStatedBySkill([.. bulk, .. others], Categories.AllSkills).Single(r => r.Label == "C#");
 
@@ -69,7 +69,7 @@ public class PayTransparencyTests
     public void Skills_from_too_few_advertisers_are_left_out()
     {
         var roles = Enumerable.Range(0, 20).Select(i =>
-            Role(Listing(company: $"Firm {i % 4}", externalId: $"f-{i}", description: "C# and .NET on Azure"))).ToList();
+            Role(Listing(company: $"Firm {i % 4}", externalId: $"f-{i}", description: "C# and .NET on Azure").Read())).ToList();
 
         Assert.DoesNotContain(Insights.PayStatedBySkill(roles, Categories.AllSkills), r => r.Label == "C#");
     }

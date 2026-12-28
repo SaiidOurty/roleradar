@@ -160,19 +160,30 @@
                 {
                     <details class="skills-filter" open="@(_filters.Skills.Count > 0)">
                         <summary>Skills I have@(_filters.Skills.Count > 0 ? $" ({_filters.Skills.Count})" : "")</summary>
-                        <p class="muted small">Tick the skills you have to hide roles whose adverts call another skill essential. Roles not read for skills yet stay in the list.</p>
+                        <p class="muted small">Tick the skills you have to hide roles whose adverts call another skill essential.</p>
                         <div class="skills-filter__ticks" role="group" aria-label="Skills I have">
                             @foreach (var skill in OfferedSkills)
                             {
                                 <label class="check"><input type="checkbox" checked="@_filters.Skills.Contains(skill)" @onchange="e => ToggleSkillAsync(skill, e)" /> @skill</label>
                             }
                         </div>
+                        @if (_filters.Skills.Count > 0)
+                        {
+                            <label class="check"><input type="checkbox" @bind="_filters.IncludeUnknownSkills" @bind:after="FiltersChanged" /> Include roles whose skills we don't know</label>
+                        }
                     </details>
                 }
             </div>
 
             <p class="result-count" aria-live="polite">
                 <span>@UiFormat.Count(_visible.Count, "role")</span>
+                @if (_unknownSkillsLeftOut > 0)
+                {
+                    <span class="muted">
+                        @UiFormat.Count(_unknownSkillsLeftOut, "role") whose skills we don't know @(_unknownSkillsLeftOut == 1 ? "isn't" : "aren't") shown.
+                        <button type="button" class="link-button" @onclick="IncludeUnknownSkills">Show @(_unknownSkillsLeftOut == 1 ? "it" : "them")</button>
+                    </span>
+                }
                 @if (_unlocatedLeftOut > 0)
                 {
                     <span class="muted">
@@ -353,7 +364,7 @@
 
     /// <summary>Values in the link the page couldn't use; shown until a filter changes.</summary>
     private IReadOnlyList<string> _leftOut = [];
-    private int _unlocatedLeftOut;
+    private int _unlocatedLeftOut, _unknownSkillsLeftOut;
 
     /// <summary>The roles shown on the map rather than as a list (#88): <c>view=map</c> in the link.</summary>
     private bool _mapView;
@@ -571,6 +582,7 @@
         _visible = query.PhraseFirst(Sorted(found, query)).ToList();
         _entries = AdvertCopies.Collapse(_visible);
         _unlocatedLeftOut = query.UnlocatedLeftOut(roles, _snapshot.PointOf);
+        _unknownSkillsLeftOut = query.UnknownSkillsLeftOut(roles, _snapshot.PointOf);
         _distances = query.Near is null ? []
             : _visible.Select(r => (r.Cluster.Key, Distance: query.DistanceTo(r, _snapshot.PointOf)))
                       .Where(x => x.Distance is not null).ToDictionary(x => x.Key, x => x.Distance!);
@@ -588,6 +600,12 @@
         ApplyFilters();
         WriteLink();
         await MatchSavedAsync();
+    }
+
+    private Task IncludeUnknownSkills()
+    {
+        _filters.IncludeUnknownSkills = true;
+        return FiltersChanged();
     }
 
     private Task IncludeUnlocated()

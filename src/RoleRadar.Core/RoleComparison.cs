@@ -20,7 +20,7 @@ public sealed record CompareColumn(string Key, RoleView? Role)
 /// </summary>
 /// <param name="HighestPay">Keys of the roles with the highest pay of their kind.</param>
 /// <param name="HighestScore">Keys of the roles with the best signal score.</param>
-/// <param name="SharedSkills">Skills every listed role's stack has.</param>
+/// <param name="SharedSkills">Skills every listed role shows (<see cref="SkillsOf"/>).</param>
 /// <param name="Distances">How far each role is from the visitor's place, by role key, when one was given.</param>
 public sealed record RoleComparison(
     IReadOnlyList<CompareColumn> Columns,
@@ -75,6 +75,10 @@ public sealed record RoleComparison(
         return values.All(v => v.Value.CompareTo(top) == 0) ? [] : values.Where(v => v.Value.CompareTo(top) == 0).Select(v => v.Key).ToHashSet(StringComparer.Ordinal);
     }
 
+    /// <summary>The skills the Skills row shows for a role: its adverts' essential skills, else its title's (round 4, PR 04).</summary>
+    public static CompareSkills SkillsOf(RoleView role) =>
+        SkillNeeds.For(role.Cluster).Essential is { Count: > 0 } essential ? new(essential, FromTitle: false) : new(role.Stack ?? [], FromTitle: true);
+
     private static HashSet<string> SharedSkillsOf(IReadOnlyList<RoleView> roles) =>
-        roles.Count < 2 ? [] : roles.Select(r => (IEnumerable<string>)(r.Stack ?? [])).Aggregate((a, b) => a.Intersect(b, StringComparer.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        roles.Count < 2 ? [] : roles.Select(r => (IEnumerable<string>)SkillsOf(r).Skills).Aggregate((a, b) => a.Intersect(b, StringComparer.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 }

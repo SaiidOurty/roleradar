@@ -8,7 +8,7 @@
 <PageMeta Page="SitePages.Insights" />
 
 <PageHero Title="@($"The UK {(_category is null ? "tech" : CategoryLinks.NameOf(_category))} market right now")" Pose="PingPose.Scan" Tint="lagoon"
-          Lead="Counted per role, not per advert, so a job advertised by six agencies counts once. Skills come from titles and the short snippets job boards share, so real demand is higher than shown." />
+          Lead="Counted per role, not per advert, so a job advertised by six agencies counts once. Skills come from reading each role's full advert, so a role counts for a skill when its advert asks for it." />
 
 <div class="wrap section--tight">
 
@@ -46,7 +46,7 @@ else
 
     <section class="card">
         <h2>Skills in demand</h2>
-        <p class="muted small">Share of the @_live.Count live roles that mention each skill.</p>
+        <p class="muted small">Share of the @UiFormat.Count(_rolesRead, "live role") whose adverts have been read for skills that ask for each skill, as essential or nice to have.@(_rolesRead < _live.Count ? $" The other {_live.Count - _rolesRead:N0} haven't been read yet." : "")</p>
         @if (_skills!.Count == 0) { <p class="muted">No skills found yet.</p> }
         <ul class="bars">
             @foreach (var s in _skills)
@@ -56,7 +56,7 @@ else
         </ul>
         @if (_skillAreas is { Count: > 0 } areas)
         {
-            <p class="small"><strong>By area</strong> (roles mentioning any of its skills, each role counted once):
+            <p class="small"><strong>By area</strong> (roles asking for any of its skills, each role counted once):
                 @UiFormat.SkillAreaTotals(areas)</p>
         }
     </section>
@@ -173,6 +173,7 @@ else
     private IReadOnlyList<RoleView>? _live;
     private IReadOnlyList<CategorySummary>? _byCategory;
     private IReadOnlyList<SkillCount>? _skills, _skillAreas;
+    private int _rolesRead;
     private IReadOnlyList<SkillPremium>? _premiums;
     private IReadOnlyList<SponsorCount> _topSponsors = [];
     private WorkPatternSummary? _workPatterns;
@@ -203,6 +204,7 @@ else
         (_live, _hasSponsors, _byCategory, _skills, _premiums, _topSponsors, _workPatterns) =
             (r.Live, r.HasSponsors, r.ByCategory, r.Skills, r.Premiums, r.TopSponsors, r.WorkPatterns);
         _skillAreas = r.SkillAreaTotals;
+        _rolesRead = r.RolesReadForSkills;
         (_reposted, _reposters, _bySeniority, _withoutLevel, _byRegion, _payByCategory, _dayRatesByCategory, _byMode, _ons) =
             (r.Reposted, r.Reposters, r.BySeniority, r.WithoutLevel, r.ByRegion, r.PayByCategory, r.DayRatesByCategory, r.ByMode, r.Ons);
         (_payStated, _payBySkill, _mostOpen, _leastOpen) = (r.PayStated, r.PayBySkill, r.MostOpen, r.LeastOpen);
