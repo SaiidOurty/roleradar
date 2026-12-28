@@ -36,7 +36,7 @@ public static class ApiEndpoints
                 roles = query.Near is not null ? query.NearestFirst(roles, snapshot.PointOf) : query.PhraseFirst(roles);
                 return Results.Ok(roles.Select(r => RoleSummary.From(r, DistanceDto.From(query.DistanceTo(r, snapshot.PointOf), query.Near), RoleSummary.ListLocations)).ToList());
             })
-            .WithSummary("Live roles, best signal first, each listing at most 5 of its places (locationCount says how many it has; /api/roles/{id} lists them all). Filter by category, minimum score (0-100), a title search (q), sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false, ir35=outside|inside, verdict=likelyreal|mixedsignals|treatwithcaution and skills=<the skills you have, separated by |> (roles needing another essential skill are left out). " +
+            .WithSummary("Live roles, best signal first, each listing at most 5 of its places (locationCount says how many it has; /api/roles/{id} lists them all). Filter by category, minimum score (0-100), a title search (q), sponsor=true for employers licensed to sponsor Skilled Worker visas, mode=remote|hybrid|office, contract=true|false, ir35=outside|inside, verdict=likelyreal|mixedsignals|treatwithcaution, skills=<the skills you have, separated by |> (roles needing another essential skill are left out), hideClearance=1 (no roles needing security clearance or police vetting) and hideUkNationalsOnly=1 (no roles open to sole UK nationals only). " +
                          "near=<town, city or postcode district such as CB2> keeps roles within radius=5|10|25|50|100 miles (default 25) in a straight line, nearest first, each with its distance; remote roles stay unless remote=false, and roles with no precise location are left out unless unlocated=true. A full postcode is refused: send its district.");
 
         api.MapGet("/roles/{id}", async (MarketSnapshotService s, TimeProvider clock, string id, CancellationToken ct) =>
@@ -91,6 +91,12 @@ public sealed class RoleFilter
     [FromQuery(Name = "verdict")] public string? Verdict { get; init; }
     [FromQuery(Name = "skills")] public string? Skills { get; init; }
     [FromQuery(Name = "training")] public bool? Training { get; init; }
+
+    // Round 4, PR 05: without these three, /api/roles and /feed.xml ignored them and sent every role. Kept as text so the
+    // link reader decides what's valid (1, true, 0 or false) and names a bad value, as it does for the roles page.
+    [FromQuery(Name = RoleQueryLink.HideClearance)] public string? HideClearance { get; init; }
+    [FromQuery(Name = RoleQueryLink.HideUkNationalsOnly)] public string? HideUkNationalsOnly { get; init; }
+    [FromQuery(Name = RoleQueryLink.OldClearance)] public string? OldClearance { get; init; }
     [FromQuery(Name = "near")] public string? Near { get; init; }
     [FromQuery(Name = "radius")] public int? Radius { get; init; }
     [FromQuery(Name = "remote")] public bool? Remote { get; init; }
@@ -143,6 +149,9 @@ public sealed class RoleFilter
         "verdict" => Verdict,
         "skills" => Skills,
         "training" => Flag(Training),
+        RoleQueryLink.HideClearance => HideClearance,
+        RoleQueryLink.HideUkNationalsOnly => HideUkNationalsOnly,
+        RoleQueryLink.OldClearance => OldClearance,
         "near" => Near,
         "radius" => Radius?.ToString(CultureInfo.InvariantCulture),
         "remote" => Flag(Remote),
