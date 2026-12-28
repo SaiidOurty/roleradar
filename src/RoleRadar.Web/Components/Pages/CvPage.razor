@@ -66,7 +66,15 @@
 
     @if (_reading is { } r)
     {
-        @if (_grade is { } g)
+        @if (_grade is { Graded: false } ng)
+        {
+            <section class="card card--big card--peach cv-grade" aria-live="polite">
+                <h2>We couldn't read this as a CV</h2>
+                <p>@CvSense.Explain(ng.Limit, r.Words)</p>
+                <p class="muted small">The checks below still say what was found. No AI scores your CV.</p>
+            </section>
+        }
+        else if (_grade is { } g)
         {
             <section class="card card--big cv-grade" aria-live="polite">
                 <h2><span class="cv-letter cv-letter--@g.Letter">@g.Letter</span> @g.Score out of 100</h2>
@@ -76,6 +84,7 @@
                         <li><strong>@UiFormat.CvPartName(p.Part)</strong> @(p.Score is { } ps ? $"{p.Letter} ({ps})" : p.Part == CvPart.MarketMatch ? (_benchmark is { Enough: false } ? $"not graded: too few roles read for skills ({_benchmark.RolesRead} of {CvMarket.MinRoles} needed)" : "not graded: choose the jobs you're aiming for") : "not graded")</li>
                     }
                 </ul>
+                @if (g.Limit == CvGradeLimit.TooShort) { <p class="small">@CvSense.Explain(g.Limit, r.Words)</p> }
                 <p class="muted small">Grades come from the checks below, each with its reason and source. A part that can't be graded doesn't count either way. No AI scores your CV.</p>
                 @if (g.TopFixes.Count > 0)
                 {
@@ -138,7 +147,7 @@
                 <ul class="cv-checks">
                     @foreach (var s in m.Skills)
                     {
-                        <li class="cv-check cv-check--@(s.Use == CvSkillUse.Missing ? "note" : s.Use == CvSkillUse.Listed ? "fix" : "pass")">
+                        <li class="cv-check cv-check--@(s.Use is CvSkillUse.Missing or CvSkillUse.Learning ? "note" : s.Use == CvSkillUse.Listed ? "fix" : "pass")">
                             <strong>@s.Skill.Skill</strong> <span class="muted small">asked for in @UiFormat.Count(s.Skill.Roles, "role") (@s.Skill.Share.ToString("P0"))</span> · @UiFormat.CvSkillUse(s.Use)
                         </li>
                     }
@@ -270,7 +279,7 @@
     private async Task DownloadAsync()
     {
         if (_grade is null) return;
-        var md = CvReport.Markdown(_grade, _checks, _market, _targetName, UiFormat.UkDate(Clock.GetUtcNow()), Nav.BaseUri.TrimEnd('/'));
+        var md = CvReport.Markdown(_grade, _checks, _market, _targetName, UiFormat.UkDate(Clock.GetUtcNow()), Nav.BaseUri.TrimEnd('/'), _reading?.Words ?? 0);
         await Download.SaveAsync("cv-check.md", md, "text/markdown;charset=utf-8");
     }
 
@@ -301,14 +310,14 @@
             _market = CvMarket.Match(reading, _benchmark, today);
         }
         _checks = reading is null ? [] : [.. CvConventions.Check(reading, today), .. _market is null ? [] : new[] { _market.Check }, .. CvEvidence.Check(reading, today)];
-        _grade = reading is null ? null : CvGrading.Of(_checks, _market);
+        _grade = reading is null ? null : CvGrading.Of(_checks, _market, CvSense.Limit(reading, today));
         _redacted = reading is null ? [] : CvRedaction.Bullets(reading, today);
         _rewrite = null;
         _consent = false;
         _fits = [];
-        if (reading is null || _grade is null) return;
+        if (reading is null || _grade is not { Graded: true }) return;
         var (chosenLevel, _) = CvBenchmarks.ParseLevel(_level);
-        var skills = SkillNeeds.Named(string.Join('\n', reading.Lines)).Take(MatchProfile.MaxSkills).ToList();
+        var skills = SkillNeeds.Named(string.Join('\n', CvClaims.Split(reading.Lines).Claimed)).Take(MatchProfile.MaxSkills).ToList();
         var categoryKey = Categories.Find(_category)?.Key;
         _fits = await Benchmarks.BestFitAsync(new RoleQuery(Category: categoryKey, Near: _nearFound), new MatchProfile(Skills: skills, Level: chosenLevel), FitsShown);
         await Store.SaveAsync(new CvSaved(categoryKey, chosenLevel?.ToString().ToLowerInvariant(), _nearFound?.Label, _grade.Letter, _grade.Score, today));

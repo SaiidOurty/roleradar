@@ -310,6 +310,7 @@ public static class UiFormat
         Core.CvSkillUse.LatestJob => "shown in your latest job",
         Core.CvSkillUse.EarlierJob => "shown in an earlier job",
         Core.CvSkillUse.Listed => "only listed: show it in a job bullet",
+        Core.CvSkillUse.Learning => "you say you're learning this",
         _ => "not in your CV",
     };
 
