@@ -23,12 +23,15 @@ public static class CrawlFiles
         return text.Append('\n').Append("Sitemap: ").Append(Url(root, "/sitemap.xml")).Append('\n').ToString();
     }
 
-    /// <summary>The crawlable fixed pages, then every live role with the day it was last seen.</summary>
+    /// <summary>The crawlable fixed pages, the indexed job type pages, then every live role with the day it was last seen.</summary>
     /// <param name="articles">Published blog articles only, from Polaris CMS (#152).</param>
-    public static XDocument Sitemap(Uri root, IEnumerable<SitePage> pages, IEnumerable<RoleView> liveRoles, IEnumerable<Article> articles) =>
+    /// <param name="jobPages">Paths of the /jobs pages offered to search engines (<see cref="JobPages"/>); noindex ones are left out.</param>
+    public static XDocument Sitemap(Uri root, IEnumerable<SitePage> pages, IEnumerable<RoleView> liveRoles, IEnumerable<Article> articles,
+        IEnumerable<string>? jobPages = null) =>
         new(new XDeclaration("1.0", "utf-8", null),
             new XElement(SitemapNs + "urlset",
                 pages.Where(p => p.Crawl).Select(p => new XElement(SitemapNs + "url", new XElement(SitemapNs + "loc", Url(root, p.Path)))),
+                (jobPages ?? []).Select(path => new XElement(SitemapNs + "url", new XElement(SitemapNs + "loc", Url(root, path)))),
                 articles.Select(a => new XElement(SitemapNs + "url",
                     new XElement(SitemapNs + "loc", Url(root, a.Path)),
                     new XElement(SitemapNs + "lastmod", Day(a.Modified)))),
@@ -58,7 +61,7 @@ public static class CrawlFiles
 
         text.Append("\n## Roles by category\n\n");
         foreach (var category in categories)
-            text.Append(Link($"{category.Name} roles", Url(root, "/?category=" + Uri.EscapeDataString(category.Key)),
+            text.Append(Link($"{category.Name} jobs", Url(root, JobPages.TypePath(category.Key)),
                 $"Live UK {category.Name} roles, duplicate adverts merged, each with a signal score and pay."));
 
         return text.Append("\n## Data\n\n")

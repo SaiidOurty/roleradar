@@ -54,6 +54,18 @@ public sealed class MarketHistoryService(
     public Task<OptionalRead<IReadOnlyList<MarketDay>>> TryGetAsync(int days, string? category = null, CancellationToken ct = default) =>
         OptionalRead<IReadOnlyList<MarketDay>>.FromAsync(() => GetAsync(days, category, ct), [], log, "Market history");
 
+    /// <summary>Every category's day rows (not the whole market's) over the last days, for the /jobs pages' index rule.</summary>
+    public Task<OptionalRead<IReadOnlyList<MarketDay>>> TryGetEveryCategoryAsync(int days, CancellationToken ct = default) =>
+        OptionalRead<IReadOnlyList<MarketDay>>.FromAsync(async () =>
+        {
+            var from = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-Math.Clamp(days, 1, 366));
+            IReadOnlyList<MarketDay> rows = await db.MarketDays.AsNoTracking()
+                .Where(d => d.Category != MarketDay.AllCategories && d.Day > from)
+                .OrderBy(d => d.Day)
+                .ToListAsync(ct);
+            return rows;
+        }, [], log, "Market history");
+
     /// <param name="category">A category key, or null for the whole market.</param>
     public async Task<IReadOnlyList<MarketDay>> GetAsync(int days, string? category = null, CancellationToken ct = default)
     {

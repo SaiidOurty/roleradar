@@ -67,7 +67,7 @@ public class CrawlFilesTests
         var links = Regex.Matches(text, @"^- \[([^\]]+)\]\(([^)]+)\): \S", RegexOptions.Multiline);
         Assert.True(links.Count >= SitePages.All.Count(p => p.Crawl) + Categories.All.Count);
         Assert.All(links, l => Assert.StartsWith("https://roleradar.uk/", l.Groups[2].Value));
-        Assert.Contains(links, l => l.Groups[2].Value == "https://roleradar.uk/?category=dotnet");
+        Assert.Contains(links, l => l.Groups[2].Value == "https://roleradar.uk/jobs/dotnet");   // round 4, PR 07a: the type page, not the filtered list
         Assert.DoesNotContain(links, l => l.Groups[2].Value.Contains("/applied"));
         Assert.DoesNotContain("—", text);   // house style: no em dashes
     }

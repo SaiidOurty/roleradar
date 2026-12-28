@@ -13,9 +13,10 @@ const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find(existsSync);
 if (!chrome) throw new Error("Chrome not found: set CHROME to its path");
 
-const ids = (await (await fetch(`${base}/api/roles`)).json()).slice(0, 2).map(r => r.id);
+const live = await (await fetch(`${base}/api/roles`)).json();
+const ids = live.slice(0, 2).map(r => r.id);
 if (ids.length < 2) throw new Error("Need two live roles to open a role page and Compare");
-const pages = ["/", "/?category=all", `/roles/${ids[0]}`, `/compare?roles=${ids.join(",")}`, "/insights", "/advertisers", "/cv", "/check",
+const pages = ["/", "/?category=all", `/roles/${ids[0]}`, `/compare?roles=${ids.join(",")}`, `/jobs/${live[0].category}`, "/insights", "/advertisers", "/cv", "/check",
   "/applied", "/searches", "/profile", "/status", "/about", "/methodology", "/api-docs", "/privacy", "/terms", "/contact"];
 
 const profile = mkdtempSync(join(tmpdir(), "roleradar-width-"));
