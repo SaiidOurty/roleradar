@@ -22,6 +22,8 @@ builder.Services.AddRoleRadarHealthChecks(startedAt: TimeProvider.System.GetUtcN
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.AppliedStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.SavedSearchStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.ProfileStore>();
+builder.Services.AddScoped<RoleRadar.Web.Components.Shared.CvReader>();
+builder.Services.AddScoped<RoleRadar.Web.Components.Shared.CvStore>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.FileDownload>();
 builder.Services.AddScoped<RoleRadar.Web.Components.Shared.ClipboardCopy>();
 builder.Services.AddRoleRadarMapTiles();   // the map file service and its per-visitor limit (#88)
@@ -66,6 +68,7 @@ builder.Services.AddExceptionHandler<SnapshotUnavailableHandler>();
 
 // Insights figures, worked out once per snapshot and category (#140).
 builder.Services.AddSingleton<InsightsReports>();
+builder.Services.AddSingleton<CvBenchmarks>();
 
 // The blog's CMS (#152): Polaris runs as a private server beside the app (Polaris:ServerUrl); this adds its client, and
 // UsePolaris below puts its admin, API and images on the site's own domain.

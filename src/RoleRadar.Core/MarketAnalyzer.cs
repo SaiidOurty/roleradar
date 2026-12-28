@@ -111,20 +111,24 @@ public sealed record MarketSnapshot(
             () => Roles.Select(r => r.Cluster.Listings.Select(l => Text.Shingles(l.Description)).ToArray()).ToList());
 
     /// <summary>
-    /// Roles that look like a pasted advert: by title words, or by sharing its wording with one of the role's adverts.
-    /// Used by "Check an advert" to show whether an advert is already on the radar.
+    /// The live roles closest to a pasted advert, closest first, each with why (<see cref="AdvertLikeness"/>): the same
+    /// advertiser and title, similar text, or a similar title in the same area or elsewhere. Empty only when nothing
+    /// passes the low thresholds. Used by "Check an advert" (round 3, PR 10: three closest, not "no similar role").
     /// </summary>
-    public IReadOnlyList<(RoleView Role, double Similarity)> SimilarTo(string title, string text, double threshold = 0.45, int take = 5)
+    public IReadOnlyList<AdvertLikeness> SimilarTo(string title, string text, int take = 3)
     {
         var titleTokens = Text.TitleTokens(title);
         var shingles = Text.Shingles(text);
+        if (titleTokens.Count == 0 && shingles.Count == 0) return [];
+        var pasted = $" {Text.Canonicalise($"{title} {text}")} ";
         var fingerprints = AdvertShingles;
         return Roles
-            .Select((r, i) => (Role: r, Similarity: Math.Max(
-                titleTokens.Count == 0 ? 0 : Text.Jaccard(titleTokens, r.Cluster.TitleTokens) * 0.8,
-                shingles.Count == 0 || fingerprints[i].Length == 0 ? 0 : fingerprints[i].Max(f => Text.Jaccard(shingles, f)))))
-            .Where(x => x.Similarity >= threshold)
-            .OrderByDescending(x => x.Similarity)
+            .Select((r, i) => (Role: r, Index: i))
+            .Where(x => IsLive(x.Role.Cluster))
+            .Select(x => AdvertLikeness.Of(x.Role, titleTokens, shingles, fingerprints[x.Index], pasted))
+            .OfType<AdvertLikeness>()
+            .OrderBy(x => x.Kind == LikenessKind.SameAdvertiserAndTitle ? 0 : 1)
+            .ThenByDescending(x => x.Similarity)
             .Take(take)
             .ToList();
     }
@@ -132,6 +136,16 @@ public sealed record MarketSnapshot(
     /// <summary>The Companies House record for an advertiser name, if one has been checked.</summary>
     public CompanyRecord? CompanyFor(string advertiser) =>
         Companies?.GetValueOrDefault(Text.PosterKey(advertiser));
+
+    private IReadOnlyDictionary<string, AdvertiserReport>? _advertisers;
+
+    /// <summary>
+    /// An advertiser's report card over every role held (its kind and the high-volume flag, round 3, PR 06), worked out
+    /// once per snapshot; null for a name with no adverts.
+    /// </summary>
+    public AdvertiserReport? AdvertiserFor(string advertiser) =>
+        (_advertisers ??= Insights.Advertisers(Roles, 1, CompanyFor, GeneratedAt).ToDictionary(a => a.Key, StringComparer.Ordinal))
+        .GetValueOrDefault(Text.PosterKey(advertiser));
 
     /// <summary>The advertiser's entry on the register of licensed visa sponsors, if it has one.</summary>
     public VisaSponsor? SponsorFor(string advertiser) =>

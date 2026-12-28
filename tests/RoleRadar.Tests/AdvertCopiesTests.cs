@@ -42,7 +42,7 @@ public class AdvertCopiesTests
     [Theory]
     [InlineData("Java Developer", "Noir", 25)]        // another job
     [InlineData(".NET Developer", "Other Agency", 25)] // another advertiser
-    [InlineData(".NET Developer", "Noir", 24)]        // posted another day
+    [InlineData(".NET Developer", "Noir", 40)]        // posted over two weeks apart
     public void Anything_else_stays_its_own_entry(string title, string company, int daysAgo) =>
         Assert.Equal(2, AdvertCopies.Collapse([Copy("Bath"), Copy("Bristol", title, company, daysAgo)]).Count);
 
@@ -56,13 +56,62 @@ public class AdvertCopiesTests
     [Fact]
     public void Groups_never_chain()
     {
-        // The key is exact (advertiser, title, day), so A~B and B~C can't pull in a C that differs from A: no 393-role chains.
-        var roles = Enumerable.Range(0, 5).Select(i => Copy($"Town {i}", daysAgo: 25 + i % 2)).ToList();
+        // A copy joins only within 14 days of its group's first role, so A~B and B~C can't pull in a C 20 days from A.
+        var roles = new[] { 0, 10, 20, 30 }.Select(d => Copy($"Town {d}", daysAgo: 40 - d)).ToList();
 
         var entries = AdvertCopies.Collapse(roles);
 
         Assert.Equal(2, entries.Count);
-        Assert.Equal(5, entries.Sum(e => 1 + e.Copies.Count));
+        Assert.Equal([1, 1], entries.Select(e => e.Copies.Count));
+    }
+
+    [Fact]
+    public void Noir_copies_posted_over_two_weeks_with_the_town_in_the_title_are_one_entry()
+    {
+        // Round 3, PR 03: 55 Noir ".NET Developer" adverts on 30 Nov, the rest across 1-16 Dec, some titled with the town.
+        var first = Copy("Colchester", title: ".NET Developer - Colchester", daysAgo: 26);
+        var later = Copy("Ipswich", title: ".NET Developer (Ipswich)", daysAgo: 16);
+        var plain = Copy("Norwich", daysAgo: 20);
+
+        var entries = AdvertCopies.Collapse([first, later, plain]);
+
+        Assert.Single(entries);
+        Assert.Equal(3, entries[0].Roles);
+    }
+
+    [Theory]
+    [InlineData(".NET Developer - Colchester", "Colchester", ".NET Developer")]
+    [InlineData(".NET Developer (Colchester)", "Colchester, Essex", ".NET Developer")]
+    [InlineData("Data Analyst - Leicestershire", "Leicester", "Data Analyst")]       // a county
+    [InlineData(".NET Developer - Hybrid", "Bath", ".NET Developer")]                 // not a place, but says nothing about the job
+    [InlineData(".NET Developer - Azure", "Bath", ".NET Developer - Azure")]          // part of the job: kept
+    [InlineData("Developer (C#)", "Bath", "Developer (C#)")]
+    [InlineData("Full-Stack Developer", "Bath", "Full-Stack Developer")]
+    [InlineData(".NET Developer - London", "Farringdon, London", ".NET Developer")]
+    public void A_trailing_place_comes_off_the_title(string title, string location, string expected) =>
+        Assert.Equal(expected, UkPlace.TitleWithoutPlace(title, location));
+
+    [Theory]
+    [InlineData("leicestershire", "leicester")]
+    [InlineData("nottinghamshire", "nottingham")]
+    [InlineData("yorkshire", "york")]
+    [InlineData("cheshire", "chester")]
+    [InlineData("hampshire", "hampshire")]   // not named after a town
+    [InlineData("leeds", "leeds")]
+    public void A_county_is_read_as_its_county_town(string word, string expected) =>
+        Assert.Equal(expected, UkPlace.CountyAsTown(word));
+
+    [Fact]
+    public void Insights_count_one_advertisers_copies_of_a_job_once()
+    {
+        var noir = Enumerable.Range(0, 5).Select(i => Copy($"Town {i}")).ToList();
+        var other = Copy("Leeds", title: "Senior C# Developer", company: "Contoso");
+
+        var row = Assert.Single(Insights.ByCategory([.. noir, other]));
+
+        Assert.Equal(2, row.Roles);
+        var report = Insights.Advertisers([.. noir, other]).Single(a => a.Name == "Noir");
+        Assert.Equal((5, 1), (report.Roles, report.Jobs));
     }
 
     [Fact]
@@ -74,7 +123,7 @@ public class AdvertCopiesTests
     {
         var entry = AdvertCopies.Collapse([Copy("Bath"), Copy("Bristol"), Copy("Worthing")])[0];
 
-        Assert.Equal("Noir posted this the same day in 2 more places", UiFormat.CopiesSummary(entry));
+        Assert.Equal("Noir also posted this in 2 more places", UiFormat.CopiesSummary(entry));
         Assert.Equal(3, entry.Roles);
     }
 }

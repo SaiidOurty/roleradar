@@ -96,6 +96,7 @@ public class ApiModelTests
 
         Assert.Equal(role, matches[0].Role);
         Assert.Equal(1.0, matches[0].Similarity, 3);
+        Assert.Equal(LikenessKind.SimilarText, matches[0].Kind);
         Assert.Same(Snapshot.AdvertShingles, Snapshot.AdvertShingles);
         Assert.Empty(Snapshot.SimilarTo("", ""));
     }
