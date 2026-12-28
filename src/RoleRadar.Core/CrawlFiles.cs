@@ -25,7 +25,7 @@ public static class CrawlFiles
 
     /// <summary>The crawlable fixed pages, the indexed job type pages, then every live role with the day it was last seen.</summary>
     /// <param name="articles">Published blog articles only, from Polaris CMS (#152).</param>
-    /// <param name="jobPages">Paths of the /jobs pages offered to search engines (<see cref="JobPages"/>); noindex ones are left out.</param>
+    /// <param name="jobPages">Paths of the /jobs type and town pages offered to search engines (<see cref="JobPages"/>); noindex ones are left out.</param>
     public static XDocument Sitemap(Uri root, IEnumerable<SitePage> pages, IEnumerable<RoleView> liveRoles, IEnumerable<Article> articles,
         IEnumerable<string>? jobPages = null) =>
         new(new XDeclaration("1.0", "utf-8", null),

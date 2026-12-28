@@ -45,6 +45,9 @@ public sealed class MarketSnapshotService(
     private Task<MarketSnapshot>? _shared;                        // guarded by _sync
     private (DateTimeOffset At, Exception Error)? _lastFailure;   // guarded by _sync
 
+    /// <summary>The analysis in memory, if one has been built; never starts a rebuild.</summary>
+    public MarketSnapshot? Current => _snapshot;
+
     public async Task<MarketSnapshot> GetAsync(CancellationToken ct = default)
     {
         if (_snapshot is { } current)

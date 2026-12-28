@@ -75,6 +75,9 @@ public sealed class IngestionWorker(
                 : ct.IsCancellationRequested ? "not rebuilt: shutting down"
                 : await StepAsync("Rebuilding the analysis", () => snapshots.RefreshAsync(ct), ct) ? "rebuilt"
                 : "rebuild failed";
+            // After the rebuild, which places each role: today's live roles per town, for the /jobs/in pages (round 4, PR 07b).
+            if (!ct.IsCancellationRequested)
+                await StepAsync("Recording town history", () => sp.GetRequiredService<TownHistoryService>().RecordAsync(ct), ct);
             log.LogInformation("Polling finished in {ElapsedMs} ms; analysis {Analysis}",
                 (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, analysis);
         }

@@ -69,6 +69,8 @@ builder.Services.AddExceptionHandler<SnapshotUnavailableHandler>();
 // Insights figures, worked out once per snapshot and category (#140).
 builder.Services.AddSingleton<InsightsReports>();
 builder.Services.AddScoped<JobTypeIndex>();
+builder.Services.AddScoped<JobTownIndex>();
+builder.Services.AddSingleton<JobTownRoles>();
 builder.Services.AddSingleton<CvBenchmarks>();
 
 // The blog's CMS (#152): Polaris runs as a private server beside the app (Polaris:ServerUrl); this adds its client, and

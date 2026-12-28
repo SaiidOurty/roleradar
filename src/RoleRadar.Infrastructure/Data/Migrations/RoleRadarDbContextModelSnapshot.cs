@@ -289,6 +289,26 @@ partial class RoleRadarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("market_days");
             });
 
+        modelBuilder.Entity("RoleRadar.Core.TownDay", b =>
+            {
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date");
+
+                b.Property<string>("Town")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<int>("LiveRoles")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Day", "Town");
+
+                b.ToTable("town_days");
+            });
+
         modelBuilder.Entity("RoleRadar.Core.VisaSponsor", b =>
             {
                 b.Property<string>("Key")
