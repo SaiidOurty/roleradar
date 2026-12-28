@@ -14,6 +14,9 @@ public sealed record RoleSkills(IReadOnlyList<string> Essential, IReadOnlyList<s
     public static readonly RoleSkills None = new([], []);
 
     public bool Any => Essential.Count + NiceToHave.Count > 0;
+
+    /// <summary>Whether the adverts name the skill at all, essential or nice to have.</summary>
+    public bool Names(string skill) => Essential.Contains(skill) || NiceToHave.Contains(skill);
 }
 
 /// <summary>
@@ -102,6 +105,18 @@ public static partial class SkillNeeds
     /// A role's skills from all its adverts: essential when any advert says so, otherwise nice to have. Most-asked first,
     /// then by name.
     /// </summary>
+    /// <summary>
+    /// Whether any of the role's adverts has been read for skills (round 4, PR 04). A read advert may name none: that is
+    /// "read, none named", not "not read".
+    /// </summary>
+    public static bool IsRead(RoleCluster role) => role.Listings.Any(IsRead);
+
+    /// <summary>Whether this advert has been read for skills.</summary>
+    public static bool IsRead(JobListing listing) => listing.SkillNeeds is not null;
+
+    /// <summary>Whether this advert names the skill, essential or nice to have.</summary>
+    public static bool Names(JobListing listing, string skill) => Parse(listing.SkillNeeds).Any(a => a.Skill == skill);
+
     public static RoleSkills For(RoleCluster role)
     {
         var asks = role.Listings.SelectMany(l => Parse(l.SkillNeeds)).ToList();

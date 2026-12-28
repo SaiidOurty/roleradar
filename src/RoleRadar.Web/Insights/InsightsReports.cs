@@ -26,7 +26,8 @@ public sealed record InsightsReport(
     IReadOnlyList<PayStatedRow> PayBySkill,
     IReadOnlyList<AdvertiserReport> MostOpen,
     IReadOnlyList<AdvertiserReport> LeastOpen,
-    IReadOnlyList<SkillCount>? SkillAreaTotals = null);
+    IReadOnlyList<SkillCount>? SkillAreaTotals = null,
+    int RolesReadForSkills = 0);
 
 /// <summary>
 /// The insights figures, worked out once per snapshot and category and reused until the next snapshot (#140). They used
@@ -74,6 +75,7 @@ public sealed class InsightsReports(UkRegions regions)
             MostOpen: mostOpen,
             // The least open, leaving out any already listed as most open when few advertisers qualify.
             LeastOpen: Insights.PayHiddenByAdvertiser(live).Where(a => !mostOpen.Contains(a)).Take(PayBoardSize).ToList(),
-            SkillAreaTotals: category is null ? Insights.SkillAreaTotals(live) : null);
+            SkillAreaTotals: category is null ? Insights.SkillAreaTotals(live) : null,
+            RolesReadForSkills: Insights.RolesReadForSkills(live));
     }
 }

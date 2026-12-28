@@ -51,7 +51,8 @@
                 <tr><td><code>hideClearance</code></td><td>1</td><td>Leave out roles whose adverts ask for SC or DV security clearance or police vetting (a BPSS check alone isn't left out). The older <code>clearance=false</code> still works.</td></tr>
                 <tr><td><code>hideUkNationalsOnly</code></td><td>1</td><td>Leave out roles whose adverts say they can only consider sole UK nationals.</td></tr>
                 <tr><td><code>ir35</code></td><td><code>outside</code> or <code>inside</code></td><td>Only contracts whose adverts state this IR35 status.</td></tr>
-                <tr><td><code>skills</code></td><td>skill names separated by <code>|</code></td><td>The skills you have, e.g. <code>skills=C%23|SQL</code>: roles whose adverts call another skill essential are left out. Names are as the <code>skills</code> field lists them. Roles not read for skills yet are kept.</td></tr>
+                <tr><td><code>skills</code></td><td>skill names separated by <code>|</code></td><td>The skills you have, e.g. <code>skills=C%23|SQL</code>: roles whose adverts call another skill essential are left out. Names are as the <code>skills</code> field lists them. Roles whose essential skills aren&#39;t known (not read yet, or none named) are left out unless <code>unknownSkills=true</code>.</td></tr>
+                <tr><td><code>unknownSkills</code></td><td><code>true</code> or <code>false</code></td><td>With <code>skills</code>, keeps roles whose essential skills aren&#39;t known. Refused without <code>skills</code>.</td></tr>
             </tbody>
         </table>
     </div>
