@@ -37,7 +37,7 @@ else
                 <ul class="chips">
                     @foreach (var (category, roles) in _types)
                     {
-                        <li><a class="chip" href="@JobPages.TypePath(category.Key)">@category.Name <span class="muted">(@roles)</span></a></li>
+                        <li><a class="chip" href="@JobPages.TypeTownPath(category.Key, _town.Slug)">@category.Name <span class="muted">(@roles)</span></a></li>
                     }
                 </ul>
             </section>

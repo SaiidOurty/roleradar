@@ -26,7 +26,8 @@ public static class CrawlEndpoints
             {
                 var snapshot = await snapshots.GetAsync(ct);
                 var jobPages = (await jobTypes.IndexedAsync(ct)).Order(StringComparer.Ordinal).Select(JobPages.TypePath)
-                    .Concat((await jobTowns.IndexedAsync(ct)).Order(StringComparer.Ordinal).Select(JobPages.TownPath));
+                    .Concat((await jobTowns.IndexedAsync(ct)).Order(StringComparer.Ordinal).Select(JobPages.TownPath))
+                    .Concat((await jobTowns.IndexedTypeTownsAsync(ct)).Order(StringComparer.Ordinal).Select(k => k.Split('/')).Select(k => JobPages.TypeTownPath(k[0], k[1])));
                 var sitemap = CrawlFiles.Sitemap(SiteAddress.Root(options.Value, http.Request), SitePages.All, snapshot.LiveRoles, await articles.PublishedAsync(), jobPages);
                 return Results.Text(sitemap.Declaration + Environment.NewLine + sitemap, "application/xml; charset=utf-8");
             })

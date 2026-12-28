@@ -3,7 +3,8 @@ using System.Globalization;
 namespace RoleRadar.Core;
 
 /// <summary>
-/// Pages for a job type (/jobs/dotnet, round 4, PR 07a) and a town (/jobs/in/peterborough, PR 07b): their addresses, titles
+/// Pages for a job type (/jobs/dotnet, round 4, PR 07a), a town (/jobs/in/peterborough, PR 07b) and a type in a town
+/// (/jobs/dotnet/in/london, PR 07c): their addresses, titles
 /// and descriptions, and when search engines are offered them. A page with fewer than <see cref="MinimumRoles"/> live roles
 /// still works, but is marked noindex and kept out of the sitemap. A page changes side only after <see cref="SettleDays"/>
 /// days in a row on the other side of the line, so one hovering around 10 roles doesn't flicker in and out of results.
@@ -25,6 +26,11 @@ public static class JobPages
     public static string TypePath(string categoryKey) => $"{Root}/{Uri.EscapeDataString(categoryKey)}";
 
     public static string TownPath(string townSlug) => $"{Root}/in/{Uri.EscapeDataString(townSlug)}";
+
+    public static string TypeTownPath(string categoryKey, string townSlug) => $"{TypePath(categoryKey)}/in/{Uri.EscapeDataString(townSlug)}";
+
+    /// <summary>How a type in a town is named in the index rule's sets: "dotnet/london".</summary>
+    public static string TypeTownKey(string categoryKey, string townSlug) => $"{categoryKey}/{townSlug}";
 
     /// <summary>
     /// Whether a page is offered to search engines, given its live roles day by day, oldest first. It starts where
@@ -74,6 +80,18 @@ public static class JobPages
     public static IReadOnlySet<string> IndexedTowns(IEnumerable<TownDay> days) =>
         Indexed(days.Select(d => (d.Day, d.Town, d.LiveRoles)), startIndexed: false);
 
+    /// <summary>The type-in-town keys (<see cref="TypeTownKey"/>) whose page is indexed; like towns, they start out.</summary>
+    public static IReadOnlySet<string> IndexedTypeTowns(IEnumerable<TypeTownDay> days) =>
+        Indexed(days.Select(d => (d.Day, TypeTownKey(d.Category, d.Town), d.LiveRoles)), startIndexed: false);
+
+    /// <summary>The towns with live roles of a type, with how many, most first.</summary>
+    public static IReadOnlyList<(JobTown Town, int Roles)> TownsFor(JobCategory category, JobTownMap towns,
+        IReadOnlyDictionary<string, IReadOnlyList<RoleView>> byTown) =>
+        towns.Towns.Select(t => (Town: t, Roles: byTown.GetValueOrDefault(t.Slug)?.Count(r => r.Cluster.Category == category.Key) ?? 0))
+            .Where(x => x.Roles > 0)
+            .OrderByDescending(x => x.Roles).ThenBy(x => x.Town.Name, StringComparer.Ordinal)
+            .ToList();
+
     /// <summary>The other job types with live roles, biggest first, for a page's links to related types.</summary>
     public static IReadOnlyList<(JobCategory Category, int Roles)> Related(MarketSnapshot snapshot, JobCategory category) =>
         TypesAmong(snapshot.LiveRoles).Where(x => x.Category.Key != category.Key).ToList();
@@ -92,6 +110,13 @@ public static class JobPages
 
     /// <summary>"Tech jobs in {town} · Role Radar".</summary>
     public static string TownTitle(JobTown town) => TitleText.WithBrand($"Tech jobs in {town.Name}");
+
+    /// <summary>"{name} jobs in {town} · Role Radar".</summary>
+    public static string TypeTownTitle(JobCategory category, JobTown town) => TitleText.WithBrand($"{category.Name} jobs in {town.Name}");
+
+    /// <summary>"{N} live {name} roles in {town} from {A} adverts, duplicates merged. …", as <see cref="TypeDescription"/>.</summary>
+    public static string TypeTownDescription(JobCategory category, JobTown town, int roles, int adverts, PaySummary pay, double hiddenPayShare) =>
+        Description($"{roles} live {category.Name} {Roles(roles)} in {town.Name}", adverts, pay, hiddenPayShare);
 
     /// <summary>"{N} live UK {name} roles from {A} adverts, duplicates merged. Median advertised pay £X (n roles); Y% hide pay."</summary>
     public static string TypeDescription(JobCategory category, int roles, int adverts, PaySummary pay, double hiddenPayShare) =>
