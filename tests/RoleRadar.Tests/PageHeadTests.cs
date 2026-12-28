@@ -72,6 +72,30 @@ public sealed class PageHeadTests : IAsyncLifetime
         Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(tabs, "<a ").Count);   // the bar's grid has five columns
     }
 
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/about")]
+    public async Task The_top_menu_and_the_phone_tab_bar_both_link_to_the_cv_check(string path)
+    {
+        // The CV reviewer was linked only from the footer. On phones it takes the Advertisers slot (owner, 28 Dec).
+        var page = await _app.Http.GetStringAsync(path);
+        string Section(string marker)
+        {
+            var start = page.IndexOf(marker, StringComparison.Ordinal);
+            return page[start..page.IndexOf("</nav>", start, StringComparison.Ordinal)];
+        }
+
+        var menu = Section("class=\"main-nav\"");
+        Assert.Matches(@"<a href=""/cv""[^>]*>\s*CV check\s*</a>", menu);
+        Assert.Matches(@"<a href=""/advertisers""[^>]*>\s*Advertisers\s*</a>", menu);
+        var tabs = Section("class=\"tabbar\"");
+        Assert.Matches(@"<a href=""/cv""[^>]*>\s*<svg[\s\S]*?</svg>\s*CV\s*</a>", tabs);
+        Assert.DoesNotContain("href=\"/advertisers\"", tabs);
+        // Seven links fit the header; How it works lives in the footer.
+        Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(menu, "<a ").Count);
+        Assert.DoesNotContain("href=\"/about\"", menu);
+    }
+
     public async Task DisposeAsync()
     {
         await _app.DisposeAsync();
