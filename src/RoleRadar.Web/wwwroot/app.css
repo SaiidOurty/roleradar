@@ -191,9 +191,11 @@ img, svg { max-width: 100%; }
     .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; position: fixed; z-index: 40;
         inset: auto 10px calc(10px + env(safe-area-inset-bottom)) 10px; padding: 6px 6px 4px; border-radius: 26px;
         background: var(--card); box-shadow: var(--lift-2), 0 0 0 1px var(--line); }
-    .tabbar a { display: grid; justify-items: center; gap: 2px; min-height: 54px; padding-top: 6px; color: var(--ink-3);
+    .tabbar a, .tabbar .tab-more { display: grid; justify-items: center; gap: 2px; min-height: 54px; padding-top: 6px; color: var(--ink-3);
         font-size: .72rem; font-weight: 700; text-decoration: none; border-radius: 18px; position: relative; }
-    .tabbar a svg { width: 24px; height: 24px; }
+    .tabbar a svg, .tabbar .tab-more svg { width: 24px; height: 24px; }
+    .tabbar .tab-more { width: 100%; border: 0; background: none; font-family: inherit; cursor: pointer; }
+    .tabbar .tab-more:hover, .tabbar:has(~ .more-menu:popover-open) .tab-more, .tabbar:has(~ .more-menu a.active) .tab-more { color: var(--ink); }
     .tabbar a.active { color: var(--ink); }
     .tabbar a.active::after { content: ""; position: absolute; bottom: -1px; width: 6px; height: 6px; border-radius: 50%; background: var(--sunny);
         box-shadow: 0 0 0 3px color-mix(in oklab, var(--sunny) 30%, transparent); }
@@ -678,3 +680,13 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .cv-letter--D, .cv-letter--E { background: var(--peach); }
 .cv-parts, .cv-fits { list-style: none; padding: 0; margin: .4rem 0 var(--space-s); display: grid; gap: .35rem; }
 .cv-fits .muted { display: block; }
+
+/* ---------- Phone "More" panel: every page the five tabs leave out ---------- */
+.more-menu { position: fixed; inset: auto 10px calc(100px + env(safe-area-inset-bottom)) 10px; width: auto; max-width: 26rem; margin: 0 auto;
+    padding: 8px; border: 0; border-radius: 22px; color: var(--ink); background: var(--card); box-shadow: var(--lift-2), 0 0 0 1px var(--line); }
+.more-menu:popover-open { display: grid; gap: 2px; }
+.more-menu::backdrop { background: color-mix(in oklab, var(--ink) 18%, transparent); }
+.more-menu a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 14px;
+    color: var(--ink-2); font-weight: 650; text-decoration: none; }
+.more-menu a:hover, .more-menu a.active { color: var(--ink); background: var(--ground); }
+.more-menu a svg { width: 22px; height: 22px; flex: none; }

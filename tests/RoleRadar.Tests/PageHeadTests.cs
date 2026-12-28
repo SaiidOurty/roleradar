@@ -67,9 +67,11 @@ public sealed class PageHeadTests : IAsyncLifetime
         }
 
         Assert.Matches(@"<a href=""/blog""[^>]*>\s*Articles\s*</a>", Section("class=\"main-nav\""));
+        // On phones Articles sits in the More panel (owner, 28 Dec): the bar keeps five columns, four links and More.
         var tabs = Section("class=\"tabbar\"");
-        Assert.Matches(@"<a href=""/blog""[^>]*>\s*<svg[\s\S]*?</svg>\s*Articles\s*</a>", tabs);
-        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(tabs, "<a ").Count);   // the bar's grid has five columns
+        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(tabs, "<a ").Count);
+        Assert.Matches(@"<button[^>]*popovertarget=""more-menu""[^>]*>\s*<svg[\s\S]*?</svg>\s*More\s*</button>", tabs);
+        Assert.Matches(@"<a href=""/blog""[^>]*>\s*<svg[\s\S]*?</svg>\s*Articles\s*</a>", Section("id=\"more-menu\""));
     }
 
     [Theory]
@@ -94,6 +96,23 @@ public sealed class PageHeadTests : IAsyncLifetime
         // Seven links fit the header; How it works lives in the footer.
         Assert.Equal(7, System.Text.RegularExpressions.Regex.Matches(menu, "<a ").Count);
         Assert.DoesNotContain("href=\"/about\"", menu);
+    }
+
+    [Fact]
+    public async Task On_phones_every_page_is_one_tap_away_through_the_tabs_or_the_more_panel()
+    {
+        var page = await _app.Http.GetStringAsync("/about");
+        string Section(string marker)
+        {
+            var start = page.IndexOf(marker, StringComparison.Ordinal);
+            return page[start..page.IndexOf("</nav>", start, StringComparison.Ordinal)];
+        }
+
+        var more = Section("id=\"more-menu\"");
+        Assert.Contains(" popover", more[..80]);
+        var phone = Section("class=\"tabbar\"") + more;
+        foreach (var href in new[] { "/", "/insights", "/check", "/cv", "/blog", "/advertisers", "/applied", "/searches", "/profile", "/about" })
+            Assert.Contains($"href=\"{href}\"", phone);
     }
 
     public async Task DisposeAsync()
