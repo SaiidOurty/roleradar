@@ -23,4 +23,11 @@ public static class Breadcrumbs
         new("Roles", "/"),
         new($"{category.Name} jobs", null),
     ];
+
+    /// <summary>Roles → tech jobs in {town}, for a /jobs/in/{town} page (round 4, PR 07b).</summary>
+    public static IReadOnlyList<Crumb> ForTown(JobTown town) =>
+    [
+        new("Roles", "/"),
+        new($"Tech jobs in {town.Name}", null),
+    ];
 }

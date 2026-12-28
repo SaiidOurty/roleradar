@@ -1,0 +1,84 @@
+@page "/jobs/in/{Slug}"
+@* Round 4, PR 07b: one page per town, static like role pages. Its roles are the live roles JobTownMap places in the town;
+   the figures are JobPageFacts from them. Out of the index until JobPages.SettleDays recorded days at MinimumRoles or more. *@
+@inject MarketSnapshotService Snapshots
+@inject JobTownMap Towns
+@inject JobTownRoles TownRoles
+@inject JobTownIndex Index
+@inject TimeProvider Clock
+
+@if (_town is null || _facts is null)
+{
+    <PageMeta Title="Town not found · Role Radar" Index="false" />
+    <PageHero Title="We don't have a page for that town" Pose="PingPose.Oops" Tint="peach" Lead="The link may be mistyped. You can search near any UK town on the roles page.">
+        <div class="actions"><a class="btn" href="/">See live roles</a></div>
+    </PageHero>
+}
+else
+{
+    var f = _facts;
+    var near = CategoryLinks.Href("/", null, null, ("near", _town.Name), ("radius", JobPages.NearMiles.ToString()));
+    <PageMeta Title="@JobPages.TownTitle(_town)" Description="@JobPages.TownDescription(_town, f.Roles, f.Adverts, f.Pay, f.HiddenPayShare)"
+              Path="@JobPages.TownPath(_town.Slug)" Index="_indexed" Breadcrumbs="@Breadcrumbs.ForTown(_town)" />
+
+    <PageHero Title="@($"Tech jobs in {_town.Name}")"
+              Lead="@($"{UiFormat.Count(f.Roles, "live role")} in {_town.Name}, from {UiFormat.Count(f.Adverts, "advert")}: each role is one job, however many agencies advertise it.")">
+        <div class="actions"><a class="btn" href="@near">Every role within @JobPages.NearMiles miles</a></div>
+    </PageHero>
+
+    <div class="wrap section--tight">
+        <JobPageBody Facts="f" Label="@($"Tech jobs in {_town.Name}")" ListHref="@near"
+                     ListText="@($"See every role within {JobPages.NearMiles} miles of {_town.Name}, with filters")" Now="_now" />
+
+        @if (_types.Count > 0)
+        {
+            <section class="card">
+                <h2>Job types in @_town.Name</h2>
+                <ul class="chips">
+                    @foreach (var (category, roles) in _types)
+                    {
+                        <li><a class="chip" href="@JobPages.TypePath(category.Key)">@category.Name <span class="muted">(@roles)</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (_nearby.Count > 0)
+        {
+            <section class="card">
+                <h2>Towns nearby</h2>
+                <ul class="chips">
+                    @foreach (var (town, roles, miles) in _nearby)
+                    {
+                        <li><a class="chip" href="@JobPages.TownPath(town.Slug)">@town.Name <span class="muted">(@roles, @Math.Round(miles) miles)</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+
+    private JobTown? _town;
+    private JobPageFacts? _facts;
+    private bool _indexed;
+    private DateTimeOffset _now;
+    private IReadOnlyList<(JobCategory Category, int Roles)> _types = [];
+    private IReadOnlyList<(JobTown Town, int Roles, double Miles)> _nearby = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _now = Clock.GetUtcNow();
+        _town = Towns.Find(Slug);
+        if (_town is null) return;
+        var snapshot = await Snapshots.GetAsync();
+        var byTown = TownRoles.Get(snapshot);
+        var roles = byTown.GetValueOrDefault(_town.Slug) ?? [];
+        _facts = JobPageFacts.Of(roles, SkillNeeds.Vocabulary, snapshot.GeneratedAt);
+        _indexed = (await Index.IndexedAsync()).Contains(_town.Slug);
+        _types = JobPages.TypesAmong(roles);
+        _nearby = Towns.Nearby(_town, byTown, JobPages.NearbyTownMiles);
+    }
+}

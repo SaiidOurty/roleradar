@@ -22,10 +22,11 @@ public static class CrawlEndpoints
                 Results.Text(CrawlFiles.LlmsTxt(SiteAddress.Root(options.Value, http.Request), SitePages.All, Categories.All, await articles.PublishedAsync()), Text))
             .RequireRateLimiting("api").CacheOutput("api").ExcludeFromDescription();
 
-        app.MapGet("/sitemap.xml", async (HttpContext http, IOptions<RoleRadarOptions> options, MarketSnapshotService snapshots, BlogArticles articles, JobTypeIndex jobTypes, CancellationToken ct) =>
+        app.MapGet("/sitemap.xml", async (HttpContext http, IOptions<RoleRadarOptions> options, MarketSnapshotService snapshots, BlogArticles articles, JobTypeIndex jobTypes, JobTownIndex jobTowns, CancellationToken ct) =>
             {
                 var snapshot = await snapshots.GetAsync(ct);
-                var jobPages = (await jobTypes.IndexedAsync(ct)).Order(StringComparer.Ordinal).Select(JobPages.TypePath);
+                var jobPages = (await jobTypes.IndexedAsync(ct)).Order(StringComparer.Ordinal).Select(JobPages.TypePath)
+                    .Concat((await jobTowns.IndexedAsync(ct)).Order(StringComparer.Ordinal).Select(JobPages.TownPath));
                 var sitemap = CrawlFiles.Sitemap(SiteAddress.Root(options.Value, http.Request), SitePages.All, snapshot.LiveRoles, await articles.PublishedAsync(), jobPages);
                 return Results.Text(sitemap.Declaration + Environment.NewLine + sitemap, "application/xml; charset=utf-8");
             })

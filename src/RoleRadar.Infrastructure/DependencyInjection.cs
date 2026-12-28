@@ -1,3 +1,4 @@
+using RoleRadar.Core;
 using RoleRadar.Infrastructure.Ai;
 using RoleRadar.Infrastructure.Companies;
 using RoleRadar.Infrastructure.Contact;
@@ -71,6 +72,8 @@ public static class DependencyInjection
         services.AddScoped<ListingStore>();
         services.AddScoped<IngestionService>();
         services.AddScoped<MarketHistoryService>();
+        services.AddSingleton(sp => new JobTownMap(sp.GetRequiredService<PlaceReferenceData>().Districts));   // the /jobs/in towns (round 4, PR 07b)
+        services.AddScoped<TownHistoryService>();
         services.AddScoped<CompanyCheckService>();
         services.AddScoped<AdvertDetailService>();
         services.AddScoped<AdvertPageCheckService>();

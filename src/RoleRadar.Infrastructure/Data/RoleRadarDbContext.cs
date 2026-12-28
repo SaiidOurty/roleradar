@@ -61,6 +61,7 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
     public DbSet<IngestionRun> IngestionRuns => Set<IngestionRun>();
     public DbSet<StepRun> StepRuns => Set<StepRun>();
     public DbSet<MarketDay> MarketDays => Set<MarketDay>();
+    public DbSet<TownDay> TownDays => Set<TownDay>();
     public DbSet<CompanyRecord> Companies => Set<CompanyRecord>();
     public DbSet<VisaSponsor> VisaSponsors => Set<VisaSponsor>();
     public DbSet<RoleRadar.Infrastructure.Companies.VisaSponsorRead> VisaSponsorReads => Set<RoleRadar.Infrastructure.Companies.VisaSponsorRead>();
@@ -142,6 +143,14 @@ public sealed class RoleRadarDbContext(DbContextOptions<RoleRadarDbContext> opti
         {
             e.ToTable("visa_sponsor_reads");
             e.HasKey(x => x.ListedOn);
+        });
+
+        // Round 4, PR 07b: one row per town per day with live roles, for the /jobs/in pages' index rule.
+        b.Entity<TownDay>(e =>
+        {
+            e.ToTable("town_days");
+            e.HasKey(x => new { x.Day, x.Town });
+            e.Property(x => x.Town).HasMaxLength(64);
         });
 
         b.Entity<MarketDay>(e =>

@@ -1,0 +1,53 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using RoleRadar.Core;
+using RoleRadar.Infrastructure.Data;
+
+namespace RoleRadar.Infrastructure.Ingestion;
+
+/// <summary>
+/// Records each town's live roles for today after the analysis is rebuilt (round 4, PR 07b), replacing an earlier count
+/// from today, so the /jobs/in pages' index rule (<see cref="JobPages.IndexedTowns"/>) has a history to settle over. Unlike
+/// the market history it can't be rebuilt for past days: towns come from where the snapshot places each role.
+/// </summary>
+public sealed class TownHistoryService(
+    RoleRadarDbContext db,
+    MarketSnapshotService snapshots,
+    JobTownMap towns,
+    TimeProvider clock,
+    ILogger<TownHistoryService> log)
+{
+    /// <summary>Today's count per town from the analysis in memory; nothing when none has been built yet.</summary>
+    public async Task RecordAsync(CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        // The analysis the poll just rebuilt, or the one already in memory: recording never builds one itself.
+        if (snapshots.Current is not { } snapshot)
+        {
+            log.LogInformation("Town history: no analysis in memory yet, nothing recorded");
+            return;
+        }
+        var counts = towns.RolesByTown(snapshot.LiveRoles, snapshot.PointOf);
+
+        var existing = await db.TownDays.Where(d => d.Day == today).ToDictionaryAsync(d => d.Town, ct);
+        foreach (var (town, roles) in counts)
+        {
+            if (existing.Remove(town, out var stored)) (stored.LiveRoles, stored.RecordedAt) = (roles.Count, now);
+            else db.TownDays.Add(new TownDay { Day = today, Town = town, LiveRoles = roles.Count, RecordedAt = now });
+        }
+        // A town whose last live role went away since the earlier run today has no row now.
+        db.TownDays.RemoveRange(existing.Values);
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("Town history: {Day} has live roles in {Towns} towns", today.ToString("yyyy-MM-dd"), counts.Count);
+    }
+
+    /// <summary>The stored rows of the last days, for the index rule.</summary>
+    public Task<OptionalRead<IReadOnlyList<TownDay>>> TryGetAsync(int days, CancellationToken ct = default) =>
+        OptionalRead<IReadOnlyList<TownDay>>.FromAsync(async () =>
+        {
+            var from = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-Math.Clamp(days, 1, 366));
+            IReadOnlyList<TownDay> rows = await db.TownDays.AsNoTracking().Where(d => d.Day > from).OrderBy(d => d.Day).ToListAsync(ct);
+            return rows;
+        }, [], log, "Town history");
+}
