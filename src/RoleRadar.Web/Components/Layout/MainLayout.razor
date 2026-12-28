@@ -83,7 +83,16 @@
     <NavLink href="/insights"><Icon Name="insights" />Insights</NavLink>
     <NavLink href="/check" class="tab-scope"><span class="scope"><Icon Name="scope" Size="26" /></span>Check</NavLink>
     <NavLink href="/cv"><Icon Name="cv" />CV</NavLink>
+    <button type="button" class="tab-more" popovertarget="more-menu" aria-haspopup="true"><Icon Name="more" />More</button>
+</nav>
+@* Every other page on phones: a native popover (opens without JavaScript; a tap outside or Esc closes it). js/menu.js closes it when a link is picked. *@
+<nav id="more-menu" class="more-menu" popover aria-label="More pages">
     <NavLink href="/blog"><Icon Name="articles" />Articles</NavLink>
+    <NavLink href="/advertisers"><Icon Name="advertisers" />Advertisers</NavLink>
+    <NavLink href="/applied"><Icon Name="check" />Your applications</NavLink>
+    <NavLink href="/searches"><Icon Name="search" />Saved searches</NavLink>
+    <NavLink href="/profile"><Icon Name="pin" />What you&#39;re looking for</NavLink>
+    <NavLink href="/about"><Icon Name="about" />How it works</NavLink>
 </nav>
 
 <div id="blazor-error-ui" data-nosnippet>
