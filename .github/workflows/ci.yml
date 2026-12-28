@@ -65,6 +65,12 @@ jobs:
           bash .github/scripts/wait-healthy.sh smoke
       - name: Every page renders
         run: bash .github/scripts/check-pages.sh http://localhost:8080 smoke
+      # Round 4, PR 06: no page is wider than a phone screen, measured in headless Chrome (preinstalled on the runner).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: No page is wider than a phone
+        run: node tools/phone-width/check.mjs http://localhost:8080 390
       # The image again, on PostgreSQL with production-shaped settings: a fresh database migrated at startup, as a deploy
       # migrates production's. No job-board key, so it serves demo data and calls nothing outside.
       - name: Container starts on PostgreSQL

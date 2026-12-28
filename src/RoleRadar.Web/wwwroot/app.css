@@ -362,7 +362,9 @@ img, svg { max-width: 100%; }
 @media (max-width: 560px) { .timeline li { grid-template-columns: 1fr; gap: 0; } }
 
 /* ---------- Tables ---------- */
-.table-wrap { overflow-x: auto; margin-inline: calc(var(--space-m) * -1); padding-inline: var(--space-m); }
+/* position: relative keeps screen-reader-only text in a table ("opens in a new tab") inside this scrolling box: positioned
+   against the page instead, it made role pages 683px wide on a 390px phone (round 4, PR 06). */
+.table-wrap { position: relative; overflow-x: auto; margin-inline: calc(var(--space-m) * -1); padding-inline: var(--space-m); }
 table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
 th { text-align: left; font-weight: 750; color: var(--ink-2); padding: .55rem .7rem; border-bottom: 2px solid var(--line); white-space: nowrap; }
 td { padding: .65rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
