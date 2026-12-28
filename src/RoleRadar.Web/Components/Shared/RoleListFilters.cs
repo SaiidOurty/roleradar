@@ -30,6 +30,9 @@ public sealed class RoleListFilters
     /// <summary>The skills ticked under "Skills I have" (#162), by their vocabulary names.</summary>
     public HashSet<string> Skills { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>With skills ticked, keep roles whose essential skills aren't known (round 4, PR 04).</summary>
+    public bool IncludeUnknownSkills { get; set; }
+
     /// <summary>
     /// The filters a link sets, and the parameters left out: bad values, and ones the page has no control for
     /// (<c>minScore</c>, <c>ir35=inside</c>). <c>near</c> isn't named: the place box reads it and says what went wrong.
@@ -61,6 +64,7 @@ public sealed class RoleListFilters
             IncludeRemote = q.IncludeRemote,
             IncludeUnlocated = q.IncludeUnlocated,
             Skills = new(q.Skills?.Names ?? [], StringComparer.OrdinalIgnoreCase),
+            IncludeUnknownSkills = q.IncludeUnknownSkills,
         };
         return (filters, ignored);
     }
@@ -76,5 +80,6 @@ public sealed class RoleListFilters
         Verdict: Enum.TryParse<Core.Verdict>(Verdict, out var verdict) ? verdict : null,
         Near: near, Radius: Radius, IncludeRemote: IncludeRemote, IncludeUnlocated: IncludeUnlocated,
         Skills: Skills.Count > 0 ? SkillSet.Of(Skills) : null,
-        IncludeTrainingSchemes: !HideTrainingSchemes, IncludeClearance: !HideClearance, IncludeUkNationalsOnly: !HideUkNationalsOnly);
+        IncludeTrainingSchemes: !HideTrainingSchemes, IncludeClearance: !HideClearance, IncludeUkNationalsOnly: !HideUkNationalsOnly,
+        IncludeUnknownSkills: IncludeUnknownSkills && Skills.Count > 0);
 }

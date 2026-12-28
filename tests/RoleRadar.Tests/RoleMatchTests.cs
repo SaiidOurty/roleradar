@@ -41,7 +41,7 @@ public class RoleMatchTests
         var profile = new MatchProfile(Skills: ["C#", "Azure", "SQL Server"]);
 
         var partly = Part(profile, Advert(stack: ["C#", "azure", "Kubernetes", "Terraform"]), MatchPart.Skills);
-        Assert.Equal((MatchState.Partly, "You have 2 of its 4 skills (not Kubernetes, Terraform)", 0.5), (partly.State, partly.Text, partly.Fraction));
+        Assert.Equal((MatchState.Partly, "You have 2 of its 4 essential skills (not Kubernetes, Terraform)", 0.5), (partly.State, partly.Text, partly.Fraction));
         Assert.Equal(MatchState.Met, Part(profile, Advert(stack: ["C#", "Azure", "SQL Server"]), MatchPart.Skills).State);
         // Round 3, PR 04: one known skill can't earn full marks (reed-57685786, a Laravel role, scored 93 on React alone).
         var one = Part(profile, Advert(stack: ["C#"]), MatchPart.Skills);

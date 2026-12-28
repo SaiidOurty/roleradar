@@ -94,7 +94,7 @@ public static class MarketHistory
                 DayRateP25 = dayRates?.P25,
                 DayRateMedian = dayRates?.Median,
                 DayRateP75 = dayRates?.P75,
-                Skills = Insights.Skills(roles, skills).ToDictionary(s => s.Skill, s => s.Roles),
+                Skills = Insights.SkillsInTitlesAndSnippets(roles, skills).ToDictionary(s => s.Skill, s => s.Roles),
             };
         }
 

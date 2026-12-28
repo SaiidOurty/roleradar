@@ -45,6 +45,16 @@ internal static class TestData
         LastSeenAt = Now,
     };
 
+    /// <summary>
+    /// The advert as if its full text had been read for skills (round 4, PR 04): every skill its title and description
+    /// name, as essential. Insights, the match and Compare count only adverts read this way.
+    /// </summary>
+    public static JobListing Read(this JobListing listing)
+    {
+        listing.SkillNeeds = SkillNeeds.Store(SkillNeeds.Named(listing.Title + "\n" + listing.Description).Select(s => new SkillAsk(s, SkillNeed.Essential)));
+        return listing;
+    }
+
     /// <summary>A role made of these adverts, keyed by the first.</summary>
     public static RoleCluster Cluster(params JobListing[] listings) => new() { Key = listings[0].SourceKey, Listings = listings };
 
