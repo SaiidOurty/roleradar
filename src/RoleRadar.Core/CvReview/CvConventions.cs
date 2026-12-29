@@ -49,6 +49,7 @@ public static partial class CvConventions
             Gaps(jobs),
             SinceLastJob(jobs, today),
             NoCliches(text),
+            CvSpelling.Check(cv, today),
         ];
     }
 

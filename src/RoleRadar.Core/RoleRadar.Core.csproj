@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The British English word list for the CV spelling note (round 4, PR 10): SCOWL en_GB-ise size 60, notice beside it. -->
+    <EmbeddedResource Include="CvReview/Data/en_GB-ise.txt.gz" LogicalName="RoleRadar.Core.en_GB-ise.txt.gz" />
+  </ItemGroup>
+
 </Project>
