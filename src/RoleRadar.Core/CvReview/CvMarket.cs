@@ -6,7 +6,7 @@ namespace RoleRadar.Core;
 /// </summary>
 public static class CvMarket
 {
-    /// <summary>Below this many roles read for skills, the benchmark isn't shown: too few to say what the market asks.</summary>
+    /// <summary>Below this many roles naming a skill, the benchmark isn't shown: too few to say what the market asks.</summary>
     public const int MinRoles = 30;
 
     /// <summary>How many of the most-asked essential skills the CV is matched on.</summary>
@@ -21,20 +21,33 @@ public static class CvMarket
     /// <summary>At or above this share the check passes.</summary>
     public const double PassShare = 0.6;
 
-    /// <summary>The benchmark from these roles (already narrowed to a category and area), at a level when one is given.</summary>
+    /// <summary>
+    /// Under this market score (out of 100) the CV is written for a different kind of job (round 4, PR 11): the grade is
+    /// capped at <see cref="DifferentJobCap"/>, the top of a D.
+    /// </summary>
+    public const int DifferentJobScore = 20, DifferentJobCap = 54;
+
+    /// <summary>
+    /// The benchmark from these roles (already narrowed to a category and area), at a level when one is given. Shares are
+    /// counted over the roles that name at least one skill, since a read advert naming none says nothing about skills
+    /// (round 4, PR 11), and another stack's language is left out: C++ turns up in .NET adverts, but isn't a .NET skill.
+    /// </summary>
     public static CvBenchmark Benchmark(IEnumerable<RoleView> roles, string? category, Seniority? level, DateOnly asOf)
     {
         var live = roles.Where(r => level is null || r.Cluster.Seniority == level).ToList();
-        var read = live.Where(r => r.Cluster.Listings.Any(l => l.SkillNeeds is not null)).ToList();
-        var skills = read.Count < MinRoles
+        var read = live.Where(r => SkillNeeds.IsRead(r.Cluster)).ToList();
+        var naming = read.Where(r => SkillNeeds.For(r.Cluster) is { } s && (s.Essential.Count > 0 || s.NiceToHave.Count > 0)).ToList();
+        var target = Categories.Find(category);
+        var skills = naming.Count < MinRoles
             ? []
-            : read.SelectMany(r => SkillNeeds.For(r.Cluster).Essential.Distinct())
+            : naming.SelectMany(r => SkillNeeds.For(r.Cluster).Essential.Distinct())
+                .Where(s => target is null || !Categories.BelongsElsewhere(s, target))
                 .GroupBy(s => s)
                 .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
                 .Take(TopSkills)
-                .Select(g => new CvBenchmarkSkill(g.Key, g.Count(), (double)g.Count() / read.Count))
+                .Select(g => new CvBenchmarkSkill(g.Key, g.Count(), (double)g.Count() / naming.Count))
                 .ToList();
-        return new CvBenchmark(category, level, live.Count, read.Count, skills, asOf);
+        return new CvBenchmark(category, level, live.Count, read.Count, naming.Count, skills, asOf);
     }
 
     /// <summary>The CV against the benchmark; null when the benchmark has too few roles to say.</summary>
@@ -57,13 +70,15 @@ public static class CvMarket
             : anywhere.Contains(s.Skill) ? CvSkillUse.Listed
             : learningOnly.Contains(s.Skill) ? CvSkillUse.Learning
             : CvSkillUse.Missing)).ToList();
-        var share = matches.Sum(m => Credit(m.Use)) / matches.Count;
+        // Each skill weighs its share of roles (round 4, PR 11): missing C# (asked in 44% of .NET roles) costs far more
+        // than missing one asked in 6%.
+        var share = matches.Sum(m => m.Skill.Share * Credit(m.Use)) / matches.Sum(m => m.Skill.Share);
         var shown = matches.Count(m => m.Use is not (CvSkillUse.Missing or CvSkillUse.Learning));
         var inUse = matches.Count(m => m.Use is CvSkillUse.LatestJob or CvSkillUse.EarlierJob);
         var check = new CvCheck("market", CvPart.MarketMatch, share >= PassShare ? CvCheckStatus.Pass : CvCheckStatus.Fix,
             "The skills this market asks for",
             $"{shown} of the {matches.Count} most-asked essential skills appear in your CV, {inUse} of them inside a job.",
-            $"Counted from {benchmark.RolesRead:N0} live roles whose adverts Role Radar has read for skills, on {benchmark.AsOf:d MMM yyyy}. The National Careers Service advises using keywords from the job description, which applicant tracking software looks for.",
+            $"Counted from {benchmark.RolesNamingSkills:N0} live roles whose adverts name at least one skill (of {benchmark.RolesRead:N0} read for skills), on {benchmark.AsOf:d MMM yyyy}. Each skill counts by how often it's asked for. The National Careers Service advises using keywords from the job description, which applicant tracking software looks for.",
             CvSource.NationalCareersService);
         return new CvMarketMatch(benchmark, matches, share, check);
     }

@@ -81,10 +81,10 @@
                 <ul class="cv-parts">
                     @foreach (var p in g.Parts)
                     {
-                        <li><strong>@UiFormat.CvPartName(p.Part)</strong> @(p.Score is { } ps ? $"{p.Letter} ({ps})" : p.Part == CvPart.MarketMatch ? (_benchmark is { Enough: false } ? $"not graded: too few roles read for skills ({_benchmark.RolesRead} of {CvMarket.MinRoles} needed)" : "not graded: choose the jobs you're aiming for") : "not graded")</li>
+                        <li><strong>@UiFormat.CvPartName(p.Part)</strong> @(p.Score is { } ps ? $"{p.Letter} ({ps})" : p.Part == CvPart.MarketMatch ? (_benchmark is { Enough: false } ? $"not graded: too few roles name a skill ({_benchmark.RolesNamingSkills} of {CvMarket.MinRoles} needed)" : "not graded: choose the jobs you're aiming for") : "not graded")</li>
                     }
                 </ul>
-                @if (g.Limit == CvGradeLimit.TooShort) { <p class="small">@CvSense.Explain(g.Limit, r.Words)</p> }
+                @if (g.Limit is CvGradeLimit.TooShort or CvGradeLimit.DifferentJob) { <p class="small">@CvSense.Explain(g.Limit, r.Words)</p> }
                 <p class="muted small">Grades come from the checks below, each with its reason and source. A part that can't be graded doesn't count either way. No AI scores your CV.</p>
                 @if (g.TopFixes.Count > 0)
                 {
@@ -143,7 +143,7 @@
         {
             <section class="card">
                 <h2>Skills the market asks for</h2>
-                <p class="muted small">The @m.Benchmark.Skills.Count essential skills most often asked for in @UiFormat.Count(m.Benchmark.RolesRead, "live role") read for skills (@_targetName), @m.Benchmark.AsOf.ToString("d MMM yyyy"). Only skills you already have count: we'll never suggest adding one you don't.</p>
+                <p class="muted small">The @m.Benchmark.Skills.Count essential skills most often asked for in @UiFormat.Count(m.Benchmark.RolesNamingSkills, "live role") whose adverts name a skill (of @m.Benchmark.RolesRead.ToString("N0") read for skills, @_targetName), @m.Benchmark.AsOf.ToString("d MMM yyyy"). Each counts by how often it's asked for, and only skills you already have count: we'll never suggest adding one you don't.</p>
                 <ul class="cv-checks">
                     @foreach (var s in m.Skills)
                     {
@@ -162,7 +162,7 @@
         {
             <section class="card">
                 <h2>Skills the market asks for</h2>
-                <p class="small">Not shown: only @UiFormat.Count(b.RolesRead, "live role") for @_targetName @(b.RolesRead == 1 ? "has" : "have") been read for skills, and at least @CvMarket.MinRoles are needed to say what the market asks for. Try a wider area or any level.</p>
+                <p class="small">Not shown: only @UiFormat.Count(b.RolesNamingSkills, "live role") for @_targetName @(b.RolesNamingSkills == 1 ? "names" : "name") a skill in the advert, and at least @CvMarket.MinRoles are needed to say what the market asks for. Try a wider area or any level.</p>
             </section>
         }
         @if (_fits.Count > 0)

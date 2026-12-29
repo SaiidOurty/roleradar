@@ -262,6 +262,26 @@ public static class Categories
     public static JobCategory? Find(string? key) =>
         key is not null && ByKey.TryGetValue(key, out var c) ? c : null;
 
+    /// <summary>
+    /// The language each stack category is built on (round 4, PR 11). Its skill list leaves the language out, since every
+    /// advert in the category asks for it, so this says which skill "belongs" to which stack.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> Languages = new()
+    {
+        [DotNetKey] = ["C#"], ["java"] = ["Java"], ["python"] = ["Python"], ["javascript"] = ["JavaScript"],
+        ["go"] = ["Go"], ["rust"] = ["Rust"], ["php"] = ["PHP"], ["ruby"] = ["Ruby"], ["cpp"] = ["C++", "C / C++"],
+    };
+
+    /// <summary>
+    /// Whether a skill is another stack's language and not one of this category's own skills: C++ in a .NET advert
+    /// (round 4, PR 11). TypeScript stays in .NET, which lists it; job families (data, cloud) keep every language.
+    /// </summary>
+    public static bool BelongsElsewhere(string skill, JobCategory category) =>
+        Languages.ContainsKey(category.Key)
+        && !Languages[category.Key].Contains(skill)
+        && category.Skills.All(s => s.Name != skill)
+        && Languages.Any(l => l.Key != category.Key && l.Value.Contains(skill));
+
     /// <summary>Every skill of every category, once each by name, for "all categories" views.</summary>
     public static readonly IReadOnlyList<Skill> AllSkills =
         All.SelectMany(c => c.Skills).DistinctBy(s => s.Name).ToList();

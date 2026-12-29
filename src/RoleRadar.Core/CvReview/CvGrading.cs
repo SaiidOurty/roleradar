@@ -39,6 +39,9 @@ public static class CvGrading
             : (int)Math.Round((double)graded.Sum(p => p.Weight * p.Score!.Value) / graded.Sum(p => p.Weight), MidpointRounding.AwayFromZero);
         if (limit == CvGradeLimit.NotACv) return new CvGrade(0, LetterFor(0), parts, [], limit);
         if (limit == CvGradeLimit.TooShort) overall = Math.Min(overall, CvSense.ShortCap);
+        // Written for another kind of job (round 4, PR 11): the lower cap wins over a short CV's.
+        if (parts.Single(p => p.Part == CvPart.MarketMatch).Score < CvMarket.DifferentJobScore)
+            (limit, overall) = (CvGradeLimit.DifferentJob, Math.Min(overall, CvMarket.DifferentJobCap));
         return new CvGrade(overall, LetterFor(overall), parts, TopFixes(checks), limit);
     }
 

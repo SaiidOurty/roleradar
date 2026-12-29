@@ -14,7 +14,7 @@ public class CvCalibrationTests
     public void Every_check_is_listed_once_with_the_source_it_cites()
     {
         var cv = CvText.Read(CvFixtures.OneColumn());
-        var market = CvMarket.Match(cv, new CvBenchmark("dotnet", null, 40, 40, [new CvBenchmarkSkill("C#", 40, 1)], Today), Today)!;
+        var market = CvMarket.Match(cv, new CvBenchmark("dotnet", null, 40, 40, 40, [new CvBenchmarkSkill("C#", 40, 1)], Today), Today)!;
         IReadOnlyList<CvCheck> checks = [.. CvConventions.Check(cv, Today), market.Check, .. CvEvidence.Check(cv, Today)];
 
         Assert.Equal(CvRules.All.Count, CvRules.All.Select(r => r.Code).Distinct().Count());

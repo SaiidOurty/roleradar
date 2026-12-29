@@ -29,6 +29,7 @@ public static class CvSense
     {
         CvGradeLimit.NotACv => "We couldn't read this as a CV: most of the job bullets aren't sentences, so there's no grade. Write each achievement as a short sentence about what you did, then check again.",
         CvGradeLimit.TooShort => $"Only {words} words were read, under {MinWords}: too little for a recruiter to judge, so the grade is capped at {ShortCap}. Add a bullet or two about what you did in each job.",
+        CvGradeLimit.DifferentJob => $"This CV is written for a different kind of job: under {CvMarket.DifferentJobScore} out of 100 for the skills these roles ask for, so the grade is capped at a D. If these are the jobs you want, show where you've used their skills.",
         _ => "",
     };
 

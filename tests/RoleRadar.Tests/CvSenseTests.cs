@@ -7,7 +7,7 @@ public class CvSenseTests
 {
     private static readonly DateOnly Today = new(2026, 12, 28);
 
-    private static readonly CvBenchmark DotNet = new("dotnet", null, 200, 200,
+    private static readonly CvBenchmark DotNet = new("dotnet", null, 200, 200, 200,
     [
         new("C#", 88, 0.44), new("SQL Server", 40, 0.2), new("Azure", 30, 0.15), new("ASP.NET Core", 18, 0.09), new("Git", 12, 0.06),
         new("AI / LLMs", 12, 0.06), new("CI/CD", 10, 0.05),
@@ -85,6 +85,28 @@ public class CvSenseTests
         Assert.True(grade.Graded);
         Assert.Equal(CvGrading.Of(CvConventions.Check(cv, Today).Concat(CvEvidence.Check(cv, Today)).Append(CvMarket.Match(cv, DotNet, Today)!.Check).ToList(),
             CvMarket.Match(cv, DotNet, Today)).Score, grade.Score);
+    }
+
+    /// <summary>
+    /// The live .NET benchmark on 29 Dec 2026 (/api/cv-benchmark?category=dotnet, 141 roles) without C++ and JavaScript,
+    /// which round 4, PR 11 leaves out as other stacks' languages. The two skills that would take their places weren't in
+    /// that answer, so they're left out rather than guessed.
+    /// </summary>
+    private static readonly CvBenchmark LiveDotNet = new("dotnet", null, 141, 141, 141,
+    [
+        new("C#", 62, 0.44), new("Azure", 20, 0.142), new("SQL Server", 17, 0.121), new("ASP.NET Core", 14, 0.099),
+        new("Web API / REST", 14, 0.099), new("CI/CD", 13, 0.092), new("Git", 13, 0.092), new("SQL", 10, 0.071),
+    ], new DateOnly(2026, 12, 29));
+
+    [Fact]
+    public void The_good_cv_stays_an_a_against_the_live_dotnet_market()
+    {
+        var cv = Read(Good);
+        var match = CvMarket.Match(cv, LiveDotNet, Today)!;
+
+        var grade = CvGrading.Of([.. CvConventions.Check(cv, Today), match.Check, .. CvEvidence.Check(cv, Today)], match, CvSense.Limit(cv, Today));
+
+        Assert.Equal((CvGradeLimit.None, 'A'), (grade.Limit, grade.Letter));
     }
 
     [Fact]
