@@ -18,23 +18,26 @@ stops the old one. The CMS (Polaris) and the map download stay in the Compose ap
 - **One poll at a time.** Each poll takes a PostgreSQL advisory lock (`IngestionLock`) first. While the old and new
   copies overlap, the one that doesn't get it logs "Another copy of the app is polling; skipping this poll." and
   tries at its next interval. The lock is released when the poll ends, or when a copy dies.
+- **Draining.** Told to stop, a copy keeps answering for `RoleRadar:ShutdownDrainSeconds` (5) before it shuts down, so
+  requests the proxy still sends it during the hand-over get an answer. The proxy also retries a request that fails to
+  connect (the retry labels below).
 - **Migrations** run at start-up, before the copy is ready. They only add tables or columns, which the old copy
   ignores, so it keeps working against the new schema for the minute both run. A migration that drops or renames
   something must ship in two deploys: stop using it first, remove it in the next.
 
 ## The web app as its own Coolify app
 
-Set up once, in Coolify, in the same project and environment:
+Set up on 29 Dec 2026 as `roleradar-web`, in Coolify, in the same project and environment:
 
 | Setting | Value |
 |---|---|
 | Source | this repo, branch `main`, build pack **Dockerfile** (`/Dockerfile`) |
 | Port | `8080` |
-| Health check | on, path `/health`, port `8080` (the image's own `HEALTHCHECK` asks the same) |
+| Health check | **off** in Coolify: its own check needs curl, which the image doesn't have, and fails every deploy. With it off, Coolify uses the image's `HEALTHCHECK` (bash asks `/health`) and still does a rolling update |
 | Domains | `https://roleradar.uk`, `https://www.roleradar.uk`, `https://roleradar.75.119.130.52.sslip.io` |
 | Network | "Connect to predefined network" on, so it reaches the databases and Polaris on `coolify` |
-| Volume | `/srv/roleradar/map` → `/data/map`, read-only |
-| Custom labels | the five `roleradar-http-permanent` / `roleradar-https-permanent` labels from the Compose file |
+| Storage | a directory mount, `/srv/roleradar/map` → `/data/map` (Coolify's API offers no read-only option; the app only reads it) |
+| Custom labels | Coolify's generated ones, plus the http-to-https labels from the Compose file and a `retry` middleware on the https router, so a request that reaches a copy as it closes is sent again |
 | Environment | the `web` service's variables from `docker-compose.coolify.yml`, with the same values |
 
 `Polaris__ServerUrl` becomes the Polaris container's name on the shared `coolify` network, since the two are no
@@ -51,6 +54,12 @@ longer in one Compose app.
    the map download.
 
 To undo: put the domains back on the Compose app's `web` service and redeploy it.
+
+## Measured on the new app
+
+A deploy of the new app on its test address, checked once a second: Coolify started the new copy, waited for its
+health check (31 s) and removed the old one. 2 of 93 checks failed (about 7 s), as the old copy went. Draining on
+stop and the proxy retry are for that gap.
 
 ## Checking a deploy
 

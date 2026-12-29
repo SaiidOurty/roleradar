@@ -60,6 +60,25 @@ public sealed class DeployReadinessTests : IDisposable
     }
 
     [Fact]
+    public async Task Told_to_stop_it_keeps_answering_for_the_drain_time()
+    {
+        await using var app = await RealApp.StartAsync(new Dictionary<string, string>
+        {
+            ["ConnectionStrings:RoleRadar"] = $"Data Source={_file}",
+            ["RoleRadar:ShutdownDrainSeconds"] = "3",
+        });
+        var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
+
+        var stopping = Task.Run(lifetime.StopApplication);   // as Docker's stop signal does; it waits out the drain
+        await Task.Delay(500);
+        var during = await app.Http.GetAsync("/health");
+
+        Assert.True(lifetime.ApplicationStopping.IsCancellationRequested);
+        Assert.Equal(HttpStatusCode.OK, during.StatusCode);   // still serving the requests already on their way
+        await stopping.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
     public async Task On_sqlite_every_poll_gets_its_turn()
     {
         using var db = new TestDb(TestDatabase.Sqlite);

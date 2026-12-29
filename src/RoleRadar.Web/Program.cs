@@ -83,6 +83,12 @@ builder.Services.AddSingleton(new SiteAnalytics(builder.Configuration.GetSection
 
 var app = builder.Build();
 
+// Round 4, PR 08: told to stop, keep serving for a few seconds first, so the requests the proxy still sends to this copy
+// during a rolling deploy get an answer. The stopping callbacks run before the server stops listening.
+var drain = TimeSpan.FromSeconds(app.Services.GetRequiredService<IOptions<RoleRadarOptions>>().Value.ShutdownDrainSeconds);
+if (drain > TimeSpan.Zero)
+    app.Lifetime.ApplicationStopping.Register(() => Thread.Sleep(drain));
+
 await app.Services.InitialiseRoleRadarAsync();
 
 app.UseForwardedHeaders();
