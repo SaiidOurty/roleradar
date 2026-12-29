@@ -9,7 +9,10 @@
     {
         <p>
             <strong>@UiFormat.Percent(Summary.Share) of @Summary.Adverts.ToString("N0") live adverts state the pay.</strong>
-            Direct employers: @UiFormat.Percent(Summary.DirectShare). Agencies: @UiFormat.Percent(Summary.AgencyShare).
+            @foreach (var g in Summary.Groups)
+            {
+                <span>@UiFormat.AdvertiserGroup(g.Kind): @UiFormat.Percent(g.Share)@(g.Kind is AdvertiserKind.DirectEmployer or AdvertiserKind.Agency ? "" : $" of {g.Adverts:N0} adverts").</span>
+            }
         </p>
         <p class="muted small">
             The government has said it will make employers put pay in job adverts ("say what you pay"), but hasn't set a date.

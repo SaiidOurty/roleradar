@@ -14,7 +14,7 @@ public static class AdvertiserSort
         var sorted = order switch
         {
             AdvertiserOrder.Name => By(reports, a => a.Name, descending, StringComparer.InvariantCultureIgnoreCase),
-            AdvertiserOrder.Type => By(reports, a => TypeRank(a.Type), descending),
+            AdvertiserOrder.Type => By(reports, a => TypeRank(a.Kind), descending),
             AdvertiserOrder.Roles => By(reports, a => a.Roles, descending),
             AdvertiserOrder.RepostRate => By(reports, a => a.RepostRate, descending),
             AdvertiserOrder.SharedRate => By(reports, a => a.SharedRate, descending),
@@ -28,12 +28,14 @@ public static class AdvertiserSort
             .ToList();
     }
 
-    /// <summary>Agencies, then direct employers, then advertisers that couldn't be told apart: their labels' A to Z order.</summary>
-    private static int TypeRank(PosterType type) => type switch
+    /// <summary>By the label the Type column shows (round 4, PR 12), A to Z: agency, direct employer, job board, training provider, unknown.</summary>
+    private static int TypeRank(AdvertiserKind kind) => kind switch
     {
-        PosterType.Agency => 0,
-        PosterType.DirectEmployer => 1,
-        _ => 2,
+        AdvertiserKind.Agency => 0,
+        AdvertiserKind.DirectEmployer => 1,
+        AdvertiserKind.JobBoard => 2,
+        AdvertiserKind.TrainingOrUnclear => 3,
+        _ => 4,
     };
 
     private static IOrderedEnumerable<AdvertiserReport> By<T>(IEnumerable<AdvertiserReport> reports, Func<AdvertiserReport, T> key,

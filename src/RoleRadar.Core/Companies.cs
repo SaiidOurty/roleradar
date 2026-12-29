@@ -97,8 +97,11 @@ public static class CompanyChecks
     /// Score changes from the register, for every advertiser of a role. Each comes with the evidence,
     /// and the wording allows for a firm trading under a name that matches an old company.
     /// </summary>
-    public static IEnumerable<(SignalFlag Flag, int Penalty)> Flags(RoleCluster role, Func<string, CompanyRecord?> lookup, DateTimeOffset now)
+    /// <param name="kindOf">The kind of advertiser behind each advert (round 4, PR 12); null trusts the job board's flag.</param>
+    public static IEnumerable<(SignalFlag Flag, int Penalty)> Flags(RoleCluster role, Func<string, CompanyRecord?> lookup, DateTimeOffset now,
+        Func<JobListing, AdvertiserKind>? kindOf = null)
     {
+        kindOf ??= AdvertiserTypes.Plain;
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var seen = new HashSet<string>();
         foreach (var listing in role.Listings)
@@ -121,7 +124,7 @@ public static class CompanyChecks
                     $"{who} was registered on Companies House only {weeks} week{(weeks == 1 ? "" : "s")} ago ({born:d MMM yyyy}). " +
                     "New firms hire too, but fake ones are always new."), 10);
             }
-            else if (company.IsActive && listing.PosterType == PosterType.DirectEmployer)
+            else if (company.IsActive && kindOf(listing) == AdvertiserKind.DirectEmployer)
             {
                 if (company.IsEmploymentAgency)
                 {

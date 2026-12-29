@@ -74,4 +74,44 @@ public static class AdvertiserTypes
             _ => AdvertiserKind.Unknown,
         };
     }
+
+    /// <summary>
+    /// One advert's kind when nothing is known about its advertiser's other adverts: a known job board, or what the job board
+    /// says. Used only where the advertiser wasn't assessed, such as an advert with no advertiser name.
+    /// </summary>
+    public static AdvertiserKind Plain(JobListing advert) => Of(advert.Company, advert.PosterType, 0, false, null, DateTimeOffset.MinValue);
+
+    /// <summary>
+    /// One advertiser over its adverts and the roles they belong to (round 4, PR 12): its usual name and job board type,
+    /// the high-volume flag over <see cref="VolumeWindow"/> back from <paramref name="now"/> (null: every advert counts),
+    /// and its kind by <see cref="Of"/>.
+    /// </summary>
+    /// <param name="roles">Its roles, each with whether it's a training scheme (<see cref="TrainingScheme"/>).</param>
+    public static (string Name, PosterType Posted, bool HighVolume, AdvertiserKind Kind) Assess(IReadOnlyList<JobListing> adverts,
+        IReadOnlyList<(RoleCluster Cluster, bool Training)> roles, Func<string, CompanyRecord?>? company, DateTimeOffset? now)
+    {
+        var name = MostCommon(adverts, l => l.Company);
+        var posted = MostCommon(adverts, l => l.PosterType);
+        var from = now - VolumeWindow;
+        var recentKeys = adverts.Where(l => from is null || l.FirstSeenAt >= from).Select(l => l.SourceKey).ToHashSet(StringComparer.Ordinal);
+        var recentRoles = roles.Count(r => r.Cluster.Listings.Any(l => recentKeys.Contains(l.SourceKey)));
+        var highVolume = IsHighVolume(recentKeys.Count, recentRoles);
+        var kind = Of(name, posted, roles.Count == 0 ? 0 : (double)roles.Count(r => r.Training) / roles.Count, highVolume,
+            company?.Invoke(name)?.IncorporatedOn, now ?? DateTimeOffset.UtcNow);
+        return (name, posted, highVolume, kind);
+    }
+
+    /// <summary>
+    /// Every named advertiser's kind over these roles, by <see cref="Text.PosterKey"/> (round 4, PR 12): worked out once per
+    /// snapshot, so the Advertisers page, Insights and each role's score all say the same thing about an advertiser.
+    /// </summary>
+    public static Dictionary<string, AdvertiserKind> Kinds(IEnumerable<(RoleCluster Cluster, bool Training)> roles,
+        Func<string, CompanyRecord?>? company, DateTimeOffset? now) =>
+        roles.SelectMany(r => r.Cluster.Listings.Where(l => l.Company.Length > 0).Select(l => (Role: r, Listing: l)))
+            .GroupBy(x => Text.PosterKey(x.Listing.Company))
+            .ToDictionary(g => g.Key, g => Assess(g.Select(x => x.Listing).DistinctBy(l => l.SourceKey).ToList(),
+                g.Select(x => x.Role).DistinctBy(r => r.Cluster).ToList(), company, now).Kind, StringComparer.Ordinal);
+
+    private static T MostCommon<T>(IEnumerable<JobListing> adverts, Func<JobListing, T> value) =>
+        adverts.GroupBy(value).MaxBy(g => g.Count())!.Key;
 }

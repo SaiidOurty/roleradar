@@ -51,13 +51,19 @@ public static class SignalScorer
     /// <param name="typicalPay">Pay for similar roles in the same field, to spot pay that looks too good to be true.</param>
     /// <param name="spread">Set when one advertiser lists the role in many places (<see cref="PlaceSpread"/>).</param>
     /// <param name="sponsor">The employer behind an advert holds a visa sponsor licence (<see cref="VisaSponsors.SponsorsRole"/>).</param>
+    /// <param name="kindOf">
+    /// The kind of advertiser behind each advert (<see cref="MarketSnapshot.KindOf"/>, round 4, PR 12); null trusts the job
+    /// board's own flag, less known job boards (<see cref="AdvertiserTypes.Plain"/>).
+    /// </param>
     public static RoleSignal Score(RoleCluster cluster, DateTimeOffset now, Func<string, CompanyRecord?>? companies = null,
-        SalaryEstimate? typicalPay = null, PlaceSpread? spread = null, bool sponsor = false)
+        SalaryEstimate? typicalPay = null, PlaceSpread? spread = null, bool sponsor = false, Func<JobListing, AdvertiserKind>? kindOf = null)
     {
+        kindOf ??= AdvertiserTypes.Plain;
+        var direct = cluster.Listings.Any(l => kindOf(l) == AdvertiserKind.DirectEmployer);
         var flags = new List<SignalFlag>();
         void Add(string code, FlagSeverity severity, int points, string message) => flags.Add(new(code, severity, message, points));
 
-        if (cluster.HasDirectEmployer)
+        if (direct)
             Add("direct-employer", FlagSeverity.Positive, +10, "Advertised directly by the employer.");
         else if (cluster.AgencyPosterCount > 0)
             Add("agency-only", FlagSeverity.Info, -AgencyOnlyPenalty, "Only advertised by agencies, so the end client isn't named.");
@@ -66,7 +72,7 @@ public static class SignalScorer
         {
             Add("multi-agency", FlagSeverity.Warning, -Math.Min(15, 5 * (cluster.AgencyPosterCount - 1)),
                 $"The same role is advertised by {cluster.AgencyPosterCount} different agencies. " +
-                (cluster.HasDirectEmployer
+                (direct
                     ? "The employer also advertises it directly, so apply to them."
                     : "Apply once, through one of them, or you may be put forward twice."));
         }
@@ -117,7 +123,7 @@ public static class SignalScorer
             Add("visa-sponsor", FlagSeverity.Positive, +SponsorPoints, "The employer is on the Home Office register of visa sponsors.");
 
         if (companies is not null)
-            flags.AddRange(CompanyChecks.Flags(cluster, companies, now).Select(x => x.Flag with { Points = -x.Penalty }));
+            flags.AddRange(CompanyChecks.Flags(cluster, companies, now, kindOf).Select(x => x.Flag with { Points = -x.Penalty }));
 
         flags.AddRange(cluster.Listings
             .SelectMany(ScamDetector.ForListing)
