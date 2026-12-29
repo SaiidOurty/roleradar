@@ -39,7 +39,7 @@ jobs:
         run: dotnet test --no-build -c Release --filter "Database!=PostgreSQL" --logger "trx;LogFileName=results-postgres.trx"
       # What the browser scripts do with the pages (round 4, PR 13): plain Node, no packages.
       - name: Browser script tests
-        run: node tests/js/compare.test.mjs
+        run: for f in tests/js/*.test.mjs; do node "$f" || exit 1; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

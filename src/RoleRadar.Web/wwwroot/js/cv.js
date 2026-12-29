@@ -73,13 +73,27 @@ export async function read(input) {
     if (!file) return new TextEncoder().encode(JSON.stringify({ error: "Choose a PDF or Word (.docx) file first." }));
     if (file.size > MaxBytes) return new TextEncoder().encode(JSON.stringify({ error: "That file is over 5 MB. A CV is usually well under 1 MB." }));
     const name = file.name.toLowerCase();
+    const pdf = name.endsWith(".pdf");
     try {
         const data = new Uint8Array(await file.arrayBuffer());
         const result = name.endsWith(".pdf") ? await readPdf(data)
             : name.endsWith(".docx") ? await readDocx(data.buffer)
             : { error: "Choose a PDF or Word (.docx) file. Older .doc files: save as .docx or PDF first." };
         return new TextEncoder().encode(JSON.stringify(result));
-    } catch {
-        return new TextEncoder().encode(JSON.stringify({ error: "That file couldn't be read. If it has a password, save a copy without one." }));
+    } catch (e) {
+        return new TextEncoder().encode(JSON.stringify({ error: explain(e, pdf) }));
     }
+}
+
+// Round 4, PR 15: say which problem it was. pdf.js names its errors; an old browser fails to load or run the reader.
+export function explain(e, pdf) {
+    const name = e?.name ?? "";
+    if (name === "PasswordException") return "This PDF has a password. Save a copy without one, then choose that copy.";
+    if (name === "InvalidPDFException" || name === "FormatError" || name === "MissingPDFException")
+        return "This file looks damaged, or isn't really a PDF. Save it again as a PDF from the program you wrote it in, or paste the text below.";
+    if (e instanceof SyntaxError || e instanceof TypeError)
+        return "Your browser couldn't run the file reader: it may be out of date. Update it or try another browser, or paste the text below.";
+    return pdf
+        ? "That PDF couldn't be read. Save it again from the program you wrote it in, or paste the text below."
+        : "That Word file couldn't be read. Save it again as .docx or PDF, or paste the text below.";
 }
