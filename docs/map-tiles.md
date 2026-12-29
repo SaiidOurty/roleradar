@@ -20,13 +20,13 @@ of git and out of the Docker image, so deploys stay small. It lives on the serve
 
 ## Where the setting and the mount live
 
-Production is a Docker Compose deployment: Coolify reads `docker-compose.coolify.yml` from the repo, so both are in
-that file (#96), not in Coolify's settings:
+Since round 4, PR 08 the web app is its own Coolify app, `roleradar-web` (docs/deploys.md), so both are in its Coolify
+settings, recorded in `deploy/roleradar-web.env`:
 
-- the server folder `/srv/roleradar/map` is mounted read-only at `/data/map` in the container;
+- the server folder `/srv/roleradar/map` is a directory mount at `/data/map` in the container (the app only reads it);
 - `RoleRadar__MapFile` is set to `/data/map/uk.pmtiles`.
 
-Nothing needs adding in Coolify. Docker creates the server folder on the first deploy if it doesn't exist yet. Until
+The `map-fetch` step that puts the file there stays in `docker-compose.coolify.yml`. Docker creates the server folder on the first deploy if it doesn't exist yet. Until
 the file is in place the site runs as before, without the Map option, and logs the warning once.
 
 For a local run (`dotnet run`), set `RoleRadar__MapFile` to the file's full path.
@@ -74,6 +74,7 @@ it up within a day.
 
 ## Removing it
 
-In a PR, remove the `map-fetch` step and the `RoleRadar__MapFile` line from `docker-compose.coolify.yml`, then deploy.
+In a PR, remove the `map-fetch` step from `docker-compose.coolify.yml` and the `RoleRadar__MapFile` line from
+`deploy/roleradar-web.env`; remove that setting in Coolify too, then deploy.
 The Map option disappears and the "not configured" warning is logged. The file stays on the server's disk until someone
 with a server login deletes `/srv/roleradar/map`.

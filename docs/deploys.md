@@ -37,8 +37,8 @@ Set up on 29 Dec 2026 as `roleradar-web`, in Coolify, in the same project and en
 | Domains | `https://roleradar.uk`, `https://www.roleradar.uk`, `https://roleradar.75.119.130.52.sslip.io` |
 | Network | "Connect to predefined network" on, so it reaches the databases and Polaris on `coolify` |
 | Storage | a directory mount, `/srv/roleradar/map` → `/data/map` (Coolify's API offers no read-only option; the app only reads it) |
-| Custom labels | Coolify's generated ones, plus the http-to-https labels from the Compose file and a `retry` middleware on the https router, so a request that reaches a copy as it closes is sent again |
-| Environment | the `web` service's variables from `docker-compose.coolify.yml`, with the same values |
+| Custom labels | Coolify's generated ones, plus those in `deploy/roleradar-web.labels`: the http-to-https redirect and a `retry` middleware on each https router, so a request that reaches a copy as it closes is sent again |
+| Environment | as listed in `deploy/roleradar-web.env` (no secrets in the file: `${NAME}` marks a value set in Coolify) |
 
 `Polaris__ServerUrl` becomes the Polaris container's name on the shared `coolify` network, since the two are no
 longer in one Compose app.
@@ -53,7 +53,11 @@ longer in one Compose app.
 4. Remove the `web` service from `docker-compose.coolify.yml` (a separate PR) so the Compose app runs only Polaris and
    the map download.
 
-To undo: put the domains back on the Compose app's `web` service and redeploy it.
+Done on 29 Dec 2026: the new app took the domains while the old one still ran (161 checks, none failed), then the
+Compose app was deployed without `web`.
+
+To undo: revert the PR that removed `web` from the Compose file, put the domains back on its `web` service, take them
+off `roleradar-web` and redeploy both.
 
 ## Measured on the new app
 

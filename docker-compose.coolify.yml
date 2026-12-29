@@ -1,5 +1,6 @@
-# Production compose for Coolify (its docker_compose_location points here). Local runs use docker-compose.yml,
-# which bundles its own PostgreSQL.
+# Production compose for Coolify (its docker_compose_location points here): the blog's CMS and the map download. The web
+# app is a separate Coolify app (see below and docs/deploys.md). Local runs use docker-compose.yml, which bundles its own
+# PostgreSQL.
 #
 # The database is a standalone Coolify PostgreSQL ("roleradar-db"), so Coolify backs it up nightly to S3.
 # ROLERADAR_DB_CONNECTION is set in Coolify's environment variables, as an Npgsql connection string:
@@ -15,64 +16,14 @@
 #                            public by design, 8 to 128 letters, digits or dashes
 
 services:
-  web:
-    build: .
-    restart: unless-stopped
-    environment:
-      ConnectionStrings__RoleRadar: ${ROLERADAR_DB_CONNECTION}
-      Reed__ApiKey: ${REED_API_KEY:-}
-      Adzuna__AppId: ${ADZUNA_APP_ID:-}
-      Adzuna__AppKey: ${ADZUNA_APP_KEY:-}
-      CompaniesHouse__ApiKey: ${COMPANIES_HOUSE_API_KEY:-}
-      Claude__ApiKey: ${ANTHROPIC_API_KEY:-}
-      RoleRadar__IngestEveryHours: ${INGEST_EVERY_HOURS:-6}
-      # Coolify sets SERVICE_URL_WEB to the public address; RSS links use it rather than the request Host header.
-      RoleRadar__PublicUrl: ${SERVICE_URL_WEB:-}
-      # Other addresses, sent permanently to the public one with the same path and query: the old sslip address (#122)
-      # and www (#124), so each page has one URL. Coolify keeps both domains on the web service so they still have
-      # certificates to serve the redirect over https.
-      RoleRadar__RedirectHosts: roleradar.75.119.130.52.sslip.io,www.roleradar.uk
-      # The roles map's basemap (#88), uploaded to the server per docs/map-tiles.md; never in the image. Without the
-      # file the site works as before, minus the Map option.
-      RoleRadar__MapFile: /data/map/uk.pmtiles
-      # The blog's CMS (#152), by its service name. Not "polaris": that could be another app's service on the shared
-      # coolify network. Not a network alias either: Coolify rewrites networks and drops aliases (#154).
-      Polaris__ServerUrl: http://roleradar-polaris:4321
-      Polaris__ContentKey: ${POLARIS_CONTENT_KEY}
-      # The contact form (#188), sent from noreply@ to the inbox on the Scentro mail server, port 465 with TLS from the
-      # start. Set in Coolify by the site-mail-footer skill (coolify-mail-env.mjs). Without them the form says to write
-      # to the inbox directly. Read at send time, so a change needs only a restart.
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-465}
-      SMTP_SECURE: ${SMTP_SECURE:-true}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      CONTACT_FROM: ${CONTACT_FROM:-}
-      CONTACT_TO: ${CONTACT_TO:-}
-    volumes:
-      # Read-only: the app only reads the map file. Docker creates the server folder if it doesn't exist yet.
-      - /srv/roleradar/map:/data/map:ro
-    expose:
-      - "8080"
-    labels:
-      # http:// to https:// with a permanent redirect (#142). Coolify's own http router answers 302/307 and has no
-      # setting for it, so this router takes http for the public hosts first (higher priority) and only redirects;
-      # it never reaches the app (noop@internal). Coolify's generated labels are left as they are. To undo: delete
-      # these labels and redeploy.
-      - traefik.http.middlewares.roleradar-https-permanent.redirectscheme.scheme=https
-      - traefik.http.middlewares.roleradar-https-permanent.redirectscheme.permanent=true
-      - traefik.http.routers.roleradar-http-permanent.entrypoints=http
-      - traefik.http.routers.roleradar-http-permanent.rule=Host(`roleradar.uk`) || Host(`www.roleradar.uk`)
-      - traefik.http.routers.roleradar-http-permanent.priority=1000
-      - traefik.http.routers.roleradar-http-permanent.middlewares=roleradar-https-permanent
-      - traefik.http.routers.roleradar-http-permanent.service=noop@internal
-    networks:
-      # The app's own network, which Traefik routes through, and the shared one the standalone database is on.
-      - iubl3mgg6zn1bptx1ddee08l
-      - coolify
+  # The web app itself is not here any more (round 4, PR 08): it's its own Coolify app, "roleradar-web", built from the
+  # Dockerfile, so Coolify deploys it as a rolling update with no downtime. Its settings (environment, domains, the
+  # http-to-https and retry labels, the map folder) live in Coolify; docs/deploys.md lists them. It reaches Polaris below
+  # by its service name on the shared coolify network.
 
   # Polaris CMS (#152): the admin at /studio, the publishing API and uploaded images, all served through the web
-  # service (it passes those paths on), so this has no domain of its own. The site keeps working while it's down;
+  # app (it passes those paths on), so this has no domain of its own. The web app finds it as roleradar-polaris on the
+  # shared coolify network, which is why that network stays below. The site keeps working while it's down;
   # only the blog says it can't load the articles.
   roleradar-polaris:
     build:

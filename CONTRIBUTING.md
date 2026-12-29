@@ -240,10 +240,10 @@ The visa sponsor register needs no key: it is read from GOV.UK whenever live dat
 
 ## Deploying (Coolify)
 
-Create a **Docker Compose** resource from this repo, using `docker-compose.coolify.yml`. Coolify builds the `web` service, generates `SERVICE_PASSWORD_POSTGRES` for the database, and routes your domain to port 8080. Set the API keys as environment variables.
+Create a **Dockerfile** application from this repo for the web app, with the settings in `docs/deploys.md` (`deploy/roleradar-web.env` and `deploy/roleradar-web.labels`), and a **Docker Compose** resource using `docker-compose.coolify.yml` for the blog's CMS and the map download. The web app on its own gets Coolify's rolling updates, so deploys don't take the site down.
 
 - Production deploys by hand from `main` once CI is green, and takes a database backup first.
-- The public address is https://roleradar.uk (`RoleRadar__PublicUrl`, from Coolify's `SERVICE_URL_WEB`). Other addresses listed in `RoleRadar__RedirectHosts` (the old sslip address and `www.roleradar.uk`) get a permanent redirect to it, done by `LegacyHostRedirect` (#122, #124); keep them on the Coolify service so they still have a certificate.
+- The public address is https://roleradar.uk (`RoleRadar__PublicUrl`, set on the `roleradar-web` app). Other addresses listed in `RoleRadar__RedirectHosts` (the old sslip address and `www.roleradar.uk`) get a permanent redirect to it, done by `LegacyHostRedirect` (#122, #124); keep them on the Coolify service so they still have a certificate.
 - The roles map's basemap file is not in the image; how it is served and replaced is in [docs/map-tiles.md](docs/map-tiles.md).
 
 ### Health endpoints

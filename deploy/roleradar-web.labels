@@ -1,0 +1,18 @@
+# The labels added in Coolify to the roleradar-web app (round 4, PR 08), on top of the ones Coolify generates for its
+# domains. Coolify keeps them in its own settings; this file is the record, and tests check it. Keep the two in step.
+#
+# http:// to https:// with a permanent redirect (#142). Coolify's own http routers answer 302/307 and have no setting for
+# it, so this router takes http for the public hosts first (higher priority) and only redirects; it never reaches the
+# app (noop@internal). New names only, so Coolify's generated labels are left as they are.
+traefik.http.middlewares.roleradar-web-https-permanent.redirectscheme.scheme=https
+traefik.http.middlewares.roleradar-web-https-permanent.redirectscheme.permanent=true
+traefik.http.routers.roleradar-web-http-permanent.entrypoints=http
+traefik.http.routers.roleradar-web-http-permanent.rule=Host(`roleradar.uk`) || Host(`www.roleradar.uk`)
+traefik.http.routers.roleradar-web-http-permanent.priority=1000
+traefik.http.routers.roleradar-web-http-permanent.middlewares=roleradar-web-https-permanent
+traefik.http.routers.roleradar-web-http-permanent.service=noop@internal
+#
+# A request that reaches a copy as it closes during a rolling deploy is sent again (Traefik retries only when it got
+# no answer). Added to each generated https router's middlewares: gzip-no-media,roleradar-retry.
+traefik.http.middlewares.roleradar-retry.retry.attempts=3
+traefik.http.middlewares.roleradar-retry.retry.initialinterval=200ms
