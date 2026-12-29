@@ -11,6 +11,7 @@
 @implements IAsyncDisposable
 @inject SiteAnalytics Analytics
 @inject JobTypeIndex JobTypes
+@inject RoleRadar.Infrastructure.Places.PlaceReferenceData PlaceReference
 
 @* A category with an indexed /jobs page (round 4, PR 07a) gives that page as its canonical, so the two don't compete. *@
 <PageMeta Page="SitePages.Home" Path="@(_category is { } shown && _indexedTypes.Contains(shown) ? JobPages.TypePath(shown) : null)" />
@@ -209,6 +210,11 @@
                 }
             </p>
 
+            @if (_townSearch is { } split)
+            {
+                @* Round 4, PR 18: a town typed into the search box; offered, never switched, as a town can be a word too. *@
+                <p class="note" role="status"><Icon Name="pin" /><span>Search <strong>@split.Search</strong> near <strong>@split.Town</strong>? <a href="@TownSearchHref(split)" data-town-search>Yes, search near @split.Town</a></span></p>
+            }
             @if (_someWords)
             {
                 <p class="warn-text small" role="status">No roles have all these words; showing roles with some of them.</p>
@@ -586,6 +592,7 @@
         var roles = Shown(_snapshot!.Roles).ToList();
         var (found, someWords) = query.ApplyOrSomeWords(roles, _snapshot.PointOf);
         _someWords = someWords;
+        _townSearch = (someWords || found.Count == 0) && query.Near is null ? TownInSearch.Suggest(query.Q, KnownPlace) : null;
         _visible = query.PhraseFirst(Sorted(found, query)).ToList();
         _entries = AdvertCopies.Collapse(_visible);
         _unlocatedLeftOut = query.UnlocatedLeftOut(roles, _snapshot.PointOf);
@@ -640,6 +647,15 @@
 
     /// <summary>No title had every searched word, so roles with some of them are shown (round 3, PR 09).</summary>
     private bool _someWords;
+    private TownSearch? _townSearch;
+
+    /// <summary>A place in adverts with a stored point, or a UK council district from the files shipped with the site: never a lookup.</summary>
+    private GeoPoint? KnownPlace(string name) => _snapshot?.PointOf(name) ?? PlaceReference.DistrictFor(name)?.Centre;
+
+    /// <summary>This search with the town moved from the search box to the location box (round 4, PR 18).</summary>
+    private string TownSearchHref(TownSearch split) =>
+        CategoryLinks.Href("/", _category, null, [.. (CurrentQuery with { Q = split.Search }).ToParameters(null)
+            .Where(p => p.Name is not ("category" or "near")).Select(p => (p.Name, (string?)p.Value)), ("near", split.Town)]);
 
     private IEnumerable<RoleView> Sorted(IEnumerable<RoleView> roles, RoleQuery query)
     {

@@ -484,7 +484,7 @@ main:has(> .band:last-child) { padding-bottom: 0; }
 .page-hero .cat-nav { margin-top: var(--space-s); }
 a.chip { text-decoration: none; color: var(--ink); } a.chip:hover { color: var(--action); }
 ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
-.role-stack { margin: 0 0 .35rem; color: var(--action); font-weight: 700; font-size: var(--step--1); }
+.role-stack { margin: 0 0 .35rem; color: var(--link); font-weight: 700; font-size: var(--step--1); }
 .role-why { margin: .3rem 0 0; color: var(--ink-2); font-size: var(--step--1); font-weight: 600; }
 .category-card { display: grid; gap: .6rem; margin-bottom: var(--space-m); }
 .category-card h2 { margin: 0; }
@@ -563,7 +563,7 @@ ul.chips { list-style: none; padding: 0; margin: 0 0 var(--space-m); }
 .role-map__places { margin-top: var(--space-s); }
 /* Doubled class: Leaflet's own stylesheet (loaded after this one) sets markers to display: block. */
 .map-pin.map-pin, .map-cluster.map-cluster { display: grid; font: 800 .95rem/1 var(--font); place-items: center; border-radius: 50%; font-weight: 800; color: var(--on-action); background: var(--action); box-shadow: 0 0 0 3px var(--card); }
-.map-cluster.map-cluster { background: var(--ink); }
+.map-cluster.map-cluster { background: var(--ink); color: var(--ground); }   /* flips with --ink: readable in both themes (round 4, PR 14) */
 .map-pin:focus-visible, .map-cluster:focus-visible { outline: 3px solid var(--sunny); outline-offset: 2px; }
 .map-radius { fill: var(--action); fill-opacity: .06; stroke: var(--action); stroke-width: 1.5; }
 .map-visitor { fill: var(--sunny); fill-opacity: 1; stroke: var(--ink); stroke-width: 2; }
