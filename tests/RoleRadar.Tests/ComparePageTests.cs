@@ -51,6 +51,33 @@ public sealed class ComparePageTests : IAsyncLifetime
         Assert.Matches("<script defer src=\"/?js/compare[^\"]*\\.js\"", page);
     }
 
+    // Round 4, PR 13: plain /compare must not wipe the picks; compare.js reads data-compare-asked to tell the two apart.
+
+    [Fact]
+    public async Task The_page_says_whether_its_address_named_any_roles()
+    {
+        Assert.Contains("data-compare-asked=\"false\"", await _app.Http.GetStringAsync("/compare"));
+        Assert.Contains("data-compare-asked=\"true\"", await _app.Http.GetStringAsync("/compare?roles="));
+        Assert.Contains("data-compare-asked=\"true\"", await _app.Http.GetStringAsync($"/compare?roles={(await RoleIds(1))[0]}"));
+    }
+
+    [Fact]
+    public async Task Removing_the_last_role_links_to_an_empty_list_not_plain_compare()
+    {
+        var id = (await RoleIds(1))[0];
+
+        var page = await _app.Http.GetStringAsync($"/compare?roles={id}");
+
+        Assert.Contains("class=\"compare-remove\" href=\"/compare?roles=\"", page);
+    }
+
+    [Fact]
+    public async Task Role_lists_and_role_pages_have_a_place_for_the_compare_count()
+    {
+        Assert.Contains("data-compare-count", await _app.Http.GetStringAsync("/"));
+        Assert.Contains("data-compare-count", await _app.Http.GetStringAsync($"/roles/{(await RoleIds(1))[0]}"));
+    }
+
     [Fact]
     public async Task The_privacy_policy_names_where_the_picks_are_kept() =>
         Assert.Contains("roleradar.compare", await _app.Http.GetStringAsync("/privacy"));

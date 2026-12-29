@@ -37,6 +37,9 @@ jobs:
         env:
           ROLERADAR_TEST_DB: postgres
         run: dotnet test --no-build -c Release --filter "Database!=PostgreSQL" --logger "trx;LogFileName=results-postgres.trx"
+      # What the browser scripts do with the pages (round 4, PR 13): plain Node, no packages.
+      - name: Browser script tests
+        run: node tests/js/compare.test.mjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:
