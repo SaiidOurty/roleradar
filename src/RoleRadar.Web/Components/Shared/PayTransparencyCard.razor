@@ -11,7 +11,7 @@
             <strong>@UiFormat.Percent(Summary.Share) of @Summary.Adverts.ToString("N0") live adverts state the pay.</strong>
             @foreach (var g in Summary.Groups)
             {
-                <span>@UiFormat.AdvertiserGroup(g.Kind): @UiFormat.Percent(g.Share)@(g.Kind is AdvertiserKind.DirectEmployer or AdvertiserKind.Agency ? "" : $" of {g.Adverts:N0} adverts").</span>
+                <span>@UiFormat.AdvertiserGroup(g.Kind): @UiFormat.Percent(g.Share)@(g.Kind is AdvertiserKind.DirectEmployer or AdvertiserKind.Agency ? "" : $" of {g.Adverts:N0} adverts").</span>@(" ")
             }
         </p>
         <p class="muted small">
