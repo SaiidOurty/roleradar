@@ -5,6 +5,7 @@
 @inject RoleEnricher Enricher
 @inject TimeProvider Clock
 @inject SiteAnalytics Analytics
+@inject EmployerFacts Facts
 
 @if (_role is null)
 {
@@ -211,6 +212,10 @@ else
                                     @l.Company
                                     @if (_snapshot?.CompanyFor(l.Company) is { } co) { <br /><CompanyBadge Company="co" /> }
                                     @if (_snapshot?.EmployerSponsor(l) is { } sp) { <br /><SponsorBadge Sponsor="sp" /> }
+                                    @if (_snapshot?.AdvertiserFor(l.Company) is { } who && Facts.For(who.Kind, l.Company, _snapshot.CompanyFor(l.Company)) is { Any: true } facts)
+                                    {
+                                        <br /><EmployerFactsBadge Facts="facts" Year="Facts.PayGapYear" Listed="Facts.DisabilityConfidentListed" />
+                                    }
                                 </td>
                                 <td>
                                     @(_snapshot?.AdvertiserFor(l.Company) is { } ad ? UiFormat.Advertiser(ad.Kind) : UiFormat.Poster(l.PosterType))
