@@ -59,7 +59,7 @@ public static partial class CvEvidence
     /// Why the evidence checks couldn't run, said plainly (round 4, PR 02): no Experience heading was found; one was found
     /// but no jobs could be read under it; or jobs were read without bullets.
     /// </summary>
-    private static string NothingRead(CvReading cv, IReadOnlyList<(DateOnly Start, IReadOnlyList<string> Bullets)> jobs) =>
+    private static string NothingRead(CvReading cv, IReadOnlyList<CvJob> jobs) =>
         cv.Section(CvSectionKind.Experience) is not { } experience
             ? "We couldn't find an Experience section, so your jobs can't be checked. Use a plain heading such as \"Experience\" or \"Work experience\"."
             : jobs.Count == 0
@@ -73,13 +73,13 @@ public static partial class CvEvidence
 
     private const string LaddersWhy = "In the Ladders eye-tracking study, bold titles and bulleted accomplishments did well and long sentences did worse. A bullet that starts with what you did, with a number, is that kind of accomplishment.";
 
-    private static CvCheck Recent(IReadOnlyList<(DateOnly Start, IReadOnlyList<string> Bullets)> jobs)
+    private static CvCheck Recent(IReadOnlyList<CvJob> jobs)
     {
-        var dated = jobs.Where(j => j.Start != DateOnly.MinValue).ToList();
+        var dated = jobs.Where(j => j.Period is not null).ToList();
         if (dated.Count < 2)
             return new("recent", CvPart.Evidence, CvCheckStatus.Note, "Most detail on your latest job",
                 "Fewer than two dated jobs were found, so this can't be compared.", RecentWhy, CvSource.Ladders);
-        var latest = dated.MaxBy(j => j.Start);
+        var latest = CvJob.Latest(dated)!;
         var most = dated.Max(j => j.Bullets.Count);
         return new("recent", CvPart.Evidence, latest.Bullets.Count >= most ? CvCheckStatus.Pass : CvCheckStatus.Fix, "Most detail on your latest job",
             latest.Bullets.Count >= most ? $"Your latest job has the most bullets ({latest.Bullets.Count})."
@@ -91,20 +91,20 @@ public static partial class CvEvidence
     /// The jobs under Experience: each starts at a line with a period on it, and its bullets are the lines after it. When
     /// no line starts with a bullet mark, any line of five words or more counts as one.
     /// </summary>
-    public static IReadOnlyList<(DateOnly Start, IReadOnlyList<string> Bullets)> Jobs(CvReading cv, DateOnly today)
+    public static IReadOnlyList<CvJob> Jobs(CvReading cv, DateOnly today)
     {
         var lines = cv.Section(CvSectionKind.Experience)?.Lines ?? [];
         var marked = lines.Any(HasBulletMark);
-        var jobs = new List<(DateOnly Start, List<string> Bullets)>();
+        var jobs = new List<(CvDateRange? Period, List<string> Bullets)>();
         foreach (var line in lines)
         {
-            if (CvDates.In([line], today) is { Count: > 0 } dates) { jobs.Add((dates[0].Start, [])); continue; }
+            if (CvDates.In([line], today) is { Count: > 0 } dates) { jobs.Add((dates[0], [])); continue; }
             var isBullet = marked ? Mark().IsMatch(line) : line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 5;
             if (!isBullet) continue;
-            if (jobs.Count == 0) jobs.Add((DateOnly.MinValue, []));
+            if (jobs.Count == 0) jobs.Add((null, []));
             jobs[^1].Bullets.Add(Mark().Replace(line, "").Trim());
         }
-        return jobs.Select(j => (j.Start, (IReadOnlyList<string>)j.Bullets)).ToList();
+        return jobs.Select(j => new CvJob(j.Period, j.Bullets)).ToList();
     }
 
     public static bool StartsWithAction(string bullet)

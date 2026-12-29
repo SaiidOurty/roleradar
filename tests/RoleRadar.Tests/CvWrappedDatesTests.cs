@@ -32,7 +32,7 @@ public class CvWrappedDatesTests
         var jobs = CvEvidence.Jobs(Read(Wrapped), Today);
 
         Assert.Equal(3, jobs.Count);
-        Assert.Equal(new DateOnly(2019, 9, 1), jobs[1].Start);
+        Assert.Equal(new DateOnly(2019, 9, 1), jobs[1].Period?.Start);
         Assert.Equal(new[] { 2, 3, 1 }, jobs.Select(j => j.Bullets.Count));
         Assert.Contains("Wrote SQL Server reports for 300 fee earners.", jobs[1].Bullets);
     }
@@ -79,7 +79,7 @@ public class CvWrappedDatesTests
             """);
 
         var job = Assert.Single(CvEvidence.Jobs(cv, Today));
-        Assert.Equal(new DateOnly(2024, 3, 1), job.Start);
+        Assert.Equal(new DateOnly(2024, 3, 1), job.Period?.Start);
         Assert.Single(job.Bullets);
         Assert.Equal(new DateOnly(2026, 12, 1), CvDates.In(cv.Lines, Today).Single().End);
     }

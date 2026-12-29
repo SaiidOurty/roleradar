@@ -42,7 +42,8 @@ public static partial class CvRedaction
     public static IReadOnlyList<string> Employers(CvReading cv, DateOnly today) =>
         (cv.Section(CvSectionKind.Experience)?.Lines ?? [])
             .Where(l => CvDates.In([l], today).Count > 0)
-            .SelectMany(l => PartSplit().Split(DateRx().Replace(l, "")).Skip(1))
+            // Every date form the date checks read ("Sep 21 – Present" too), then any left in the older pattern.
+            .SelectMany(l => PartSplit().Split(DateRx().Replace(CvDates.In([l], today).Aggregate(l, (s, r) => s.Replace(r.Text, "")), "")).Skip(1))
             .Select(p => p.Trim(' ', '-', '–', '—', '|', '(', ')'))
             .Where(p => p.Length >= 2 && p.Any(char.IsLetter) && !OpenEnd().IsMatch(p))
             .Distinct(StringComparer.OrdinalIgnoreCase)

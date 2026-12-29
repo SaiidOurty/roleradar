@@ -42,8 +42,8 @@ public static class CvMarket
     {
         if (!benchmark.Enough || benchmark.Skills.Count == 0) return null;
         var jobs = CvEvidence.Jobs(cv, today);
-        var dated = jobs.Where(j => j.Start != DateOnly.MinValue).ToList();
-        IReadOnlyList<string> latest = dated.Count > 0 ? dated.MaxBy(j => j.Start).Bullets : jobs.Count > 0 ? jobs[0].Bullets : [];
+        // The latest job by end date, so an ongoing job counts as latest above a finished one that started later (round 4, PR 09).
+        IReadOnlyList<string> latest = CvJob.Latest(jobs)?.Bullets ?? (jobs.Count > 0 ? jobs[0].Bullets : []);
         // Only what the CV claims counts (round 4, PR 03): not skills it says it lacks or is learning, and a bullet that is
         // only a list of skills shows them listed, not used.
         var inLatest = Named(CvClaims.UsedInJobs(latest));

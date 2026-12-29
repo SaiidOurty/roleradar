@@ -14,6 +14,12 @@ public static partial class CvConventions
     /// <summary>A gap between jobs longer than this many months is worth a line explaining it.</summary>
     public const int GapMonths = 6;
 
+    /// <summary>A job's date line is at most this many words; longer lines are sentences, not dates.</summary>
+    private const int MaxDateLineWords = 12;
+
+    /// <summary>The most unread dates quoted back, so a CV full of them gets a short note.</summary>
+    private const int UnreadShown = 3;
+
     /// <summary>Stock phrases that say nothing a reader can check. Kept short and plain.</summary>
     public static readonly IReadOnlyList<string> Cliches =
     [
@@ -25,19 +31,23 @@ public static partial class CvConventions
     public static IReadOnlyList<CvCheck> Check(CvReading cv, DateOnly today)
     {
         var text = string.Join('\n', cv.Lines);
-        var jobs = CvDates.In((cv.Section(CvSectionKind.Experience)?.Lines ?? cv.Lines), today);
+        var jobLines = cv.Section(CvSectionKind.Experience)?.Lines ?? cv.Lines;
+        var jobs = CvDates.In(jobLines, today);
+        // A job's date line, not a bullet: short and unmarked, so "Cut costs in 2021 - saving £50k" isn't taken for a date.
+        var unread = CvDates.Unread(jobLines.Where(l => !CvEvidence.HasBulletMark(l) && Words(l) <= MaxDateLineWords), today);
         return
         [
             TextReadable(cv),
             OneColumn(cv),
             StandardHeadings(cv),
-            DatesConsistent(CvDates.In(cv.Lines, today)),
+            DatesConsistent(jobs, unread),
             ContactInBody(cv),
             Length(cv),
             PersonalDetails(cv, text),
             LinkedIn(text),
             NewestFirst(jobs),
             Gaps(jobs),
+            SinceLastJob(jobs, today),
             NoCliches(text),
         ];
     }
@@ -65,15 +75,23 @@ public static partial class CvConventions
             "The National Careers Service notes that applicant tracking software looks for standard section headings.", CvSource.NationalCareersService);
     }
 
-    private static CvCheck DatesConsistent(IReadOnlyList<CvDateRange> ranges)
+    /// <summary>
+    /// Whether the job dates are written one way (round 4, PR 09): only job dates count, not degree years, and May, June
+    /// and July fit either style. A date that looks like one but can't be read is quoted back, not guessed.
+    /// </summary>
+    private static CvCheck DatesConsistent(IReadOnlyList<CvDateRange> ranges, IReadOnlyList<string> unread)
     {
-        var styles = ranges.Select(r => r.Style).Distinct().ToList();
-        return ranges.Count == 0
-            ? new("dates", CvPart.Readable, CvCheckStatus.Note, "Dates in one format", "No dates like \"Jan 2020 – Present\" were found.",
-                "Recruiters skimmed a CV for about 7.4 seconds at first (Ladders); dates written one way are quicker to follow.", CvSource.Ladders)
-            : new("dates", CvPart.Readable, styles.Count == 1 ? CvCheckStatus.Pass : CvCheckStatus.Fix, "Dates in one format",
-                styles.Count == 1 ? (ranges.Count == 1 ? $"The one date is written as {styles[0]}." : $"All {ranges.Count} dates are written as {styles[0]}.") : $"Dates are written {styles.Count} ways: {string.Join(", ", styles)}.",
-                "Recruiters skimmed a CV for about 7.4 seconds at first (Ladders); dates written one way are quicker to follow.", CvSource.Ladders);
+        const string why = "Recruiters skimmed a CV for about 7.4 seconds at first (Ladders); dates written one way are quicker to follow.";
+        var unreadNote = unread.Count == 0 ? ""
+            : $" We couldn't read {(unread.Count == 1 ? "this date" : "these dates")}: {string.Join("; ", unread.Take(UnreadShown).Select(u => $"\"{u}\""))}{(unread.Count > UnreadShown ? $" and {unread.Count - UnreadShown} more" : "")}. Write {(unread.Count == 1 ? "it" : "them")} like \"Sep 2021 – Present\".";
+        if (ranges.Count == 0)
+            return new("dates", CvPart.Readable, CvCheckStatus.Note, "Dates in one format",
+                "No job dates like \"Jan 2020 – Present\" were found." + unreadNote, why, CvSource.Ladders);
+        var styles = CvDates.Consistent(ranges);
+        return new("dates", CvPart.Readable, styles.Count == 1 ? CvCheckStatus.Pass : CvCheckStatus.Fix, "Dates in one format",
+            (styles.Count == 1 ? (ranges.Count == 1 ? $"The one job date is written as {styles[0]}." : $"All {ranges.Count} job dates are written as {styles[0]}.")
+                : $"Job dates are written {styles.Count} ways: {string.Join(", ", styles)}.") + unreadNote,
+            why, CvSource.Ladders);
     }
 
     private static CvCheck ContactInBody(CvReading cv)
@@ -121,7 +139,8 @@ public static partial class CvConventions
         if (jobs.Count < 2)
             return new("order", CvPart.UkConventions, CvCheckStatus.Note, "Newest job first", "Fewer than two dated jobs were found, so the order can't be checked.",
                 "The National Careers Service says to put your most recent experience first.", CvSource.NationalCareersService);
-        var newestFirst = jobs.Zip(jobs.Skip(1)).All(p => p.First.Start >= p.Second.Start);
+        // By end date (Present is newest), then start date; jobs that overlap can come in either order (round 4, PR 09).
+        var newestFirst = jobs.Zip(jobs.Skip(1)).All(p => Overlap(p.First, p.Second) || CvDates.Recency(p.First).CompareTo(CvDates.Recency(p.Second)) >= 0);
         return new("order", CvPart.UkConventions, newestFirst ? CvCheckStatus.Pass : CvCheckStatus.Fix, "Newest job first",
             newestFirst ? $"{jobs.Count} dated jobs, newest first." : "The jobs aren't in order from newest to oldest.",
             "The National Careers Service says to put your most recent experience first.", CvSource.NationalCareersService);
@@ -144,6 +163,30 @@ public static partial class CvConventions
             gaps.Count == 0 ? $"No gap over {GapMonths} months between jobs." : $"A gap over {GapMonths} months: {string.Join("; ", gaps)}. If it isn't explained, add a line saying what you did.",
             "Gaps are normal (the National Careers Service says so), and a line on what you did answers the question before it's asked.", CvSource.NationalCareersService);
     }
+
+    /// <summary>
+    /// How long since the latest job ended (round 4, PR 09). Never marked: over <see cref="GapMonths"/> months, a kind
+    /// suggestion to say what you've done since, because a recruiter will wonder.
+    /// </summary>
+    private static CvCheck SinceLastJob(IReadOnlyList<CvDateRange> jobs, DateOnly today)
+    {
+        const string why = "Time out of work is normal (the National Careers Service says so), and a line on what you did answers the question before it's asked.";
+        if (jobs.Count == 0)
+            return new("since", CvPart.UkConventions, CvCheckStatus.Note, "Since your last job", "No dated jobs were found.", why, CvSource.NationalCareersService);
+        var latest = jobs.MaxBy(CvDates.Recency)!;
+        if (latest.Ongoing)
+            return new("since", CvPart.UkConventions, CvCheckStatus.Note, "Since your last job", "Your latest job is ongoing.", why, CvSource.NationalCareersService);
+        var months = (today.Year - latest.End.Year) * 12 + today.Month - latest.End.Month;
+        return new("since", CvPart.UkConventions, CvCheckStatus.Note, "Since your last job",
+            months > GapMonths
+                ? $"Your latest job ended in {latest.End:MMM yyyy}, {months} months ago. If you've been studying, building something, caring for someone or taking a break, a line saying so helps."
+                : $"Your latest job ended in {latest.End:MMM yyyy}.",
+            why, CvSource.NationalCareersService);
+    }
+
+    private static bool Overlap(CvDateRange a, CvDateRange b) => a.Start <= b.End && b.Start <= a.End;
+
+    private static int Words(string line) => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
 
     private static CvCheck NoCliches(string text)
     {
