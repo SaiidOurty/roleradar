@@ -34,7 +34,7 @@ public class CvSectionLayoutTests
 
     private static readonly string[] CareerExperience = [.. Good.Select(l => l == "*Experience" ? "*Career Experience" : l)];
 
-    private static readonly CvBenchmark DotNet = new("dotnet", null, 200, 200,
+    private static readonly CvBenchmark DotNet = new("dotnet", null, 200, 200, 200,
     [
         new("C#", 88, 0.44), new("SQL Server", 40, 0.2), new("Azure", 30, 0.15), new("ASP.NET Core", 18, 0.09), new("Git", 12, 0.06),
     ], new DateOnly(2026, 12, 28));

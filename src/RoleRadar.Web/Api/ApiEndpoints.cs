@@ -57,7 +57,7 @@ public static class ApiEndpoints
                 if (error is not null) return error;
                 return Results.Ok(CvBenchmarkDto.From(await benchmarks.ForAsync(query!, seniority, ct)));
             })
-            .WithSummary("What the market asks for, for checking a CV against: the 10 skills most often called essential in live roles of a category, level=junior|mid|senior|lead and area (near and radius, as /api/roles reads them), with how many roles ask for each and the share of roles read. rolesRead counts the live roles whose adverts have been read for skills; below 30, enough is false and skills is empty. Never takes CV text.");
+            .WithSummary("What the market asks for, for checking a CV against: the 10 skills most often called essential in live roles of a category, level=junior|mid|senior|lead and area (near and radius, as /api/roles reads them), with how many roles ask for each and their share of rolesNamingSkills. rolesRead counts the live roles whose adverts have been read for skills, and rolesNamingSkills those whose adverts name at least one; below 30 of those, enough is false and skills is empty. For a stack category, another stack's language (C++ for dotnet) is left out. Never takes CV text.");
 
         // RSS for any search: a saved search becomes an alert in any feed reader, with no accounts or emails.
         app.MapGet("/feed.xml", async (HttpContext http, MarketSnapshotService s, VisitorLocationService places, TimeProvider clock, IOptions<RoleRadarOptions> options,

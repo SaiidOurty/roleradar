@@ -54,6 +54,12 @@ public static partial class SkillNeeds
         .Select(s => Stricter.TryGetValue(s.Name, out var p) ? s with { Pattern = Pattern(p) } : s)
         .ToList();
 
+    /// <summary>
+    /// Skills no longer read, still stored on adverts read before: security clearance is a requirement
+    /// (<see cref="HardRequirements"/>), not a skill (round 4, PR 11).
+    /// </summary>
+    public static readonly IReadOnlySet<string> Retired = new HashSet<string>(StringComparer.Ordinal) { "Security clearance" };
+
     private enum Section { None, Essential, NiceToHave }
 
     /// <summary>The skills the advert asks for; a skill asked for as essential anywhere is essential.</summary>
@@ -97,7 +103,8 @@ public static partial class SkillNeeds
         string.IsNullOrEmpty(stored)
             ? []
             : stored.Split(';', StringSplitOptions.RemoveEmptyEntries)
-                .Where(c => c.Length > 1 && c[0] is '+' or '~')
+                // Not skills taken off the list (round 4, PR 11): an advert read before then still has them stored.
+                .Where(c => c.Length > 1 && c[0] is '+' or '~' && !Retired.Contains(c[1..]))
                 .Select(c => new SkillAsk(c[1..], c[0] == '+' ? SkillNeed.Essential : SkillNeed.NiceToHave))
                 .ToList();
 

@@ -27,7 +27,7 @@ public static class CvReport
         if (market is not null)
         {
             md.AppendLine("## Skills the market asks for").AppendLine();
-            md.AppendLine($"From {market.Benchmark.RolesRead:N0} live roles read for skills, {market.Benchmark.AsOf:d MMMM yyyy}.").AppendLine();
+            md.AppendLine($"From {market.Benchmark.RolesNamingSkills:N0} live roles whose adverts name a skill (of {market.Benchmark.RolesRead:N0} read for skills), each skill counted by how often it's asked for, {market.Benchmark.AsOf:d MMMM yyyy}.").AppendLine();
             foreach (var s in market.Skills) md.AppendLine($"- {s.Skill.Skill} ({s.Skill.Roles:N0} roles): {Use(s.Use)}");
             md.AppendLine();
         }
