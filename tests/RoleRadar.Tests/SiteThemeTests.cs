@@ -99,6 +99,40 @@ public sealed partial class SiteThemeTests : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// Round 4, PR 14: the colours real rules use, read from app.css (the last rule naming the selector wins, as in the
+    /// browser), measured in both themes. Map cluster numbers were 1.15 to 1 in dark mode, the skill line 2.56.
+    /// </summary>
+    [Theory]
+    [InlineData(".map-cluster.map-cluster", null)]   // its own background
+    [InlineData(".role-stack", "--card")]            // on a role card
+    public void Rules_that_were_unreadable_in_dark_mode_are_readable_in_both(string selector, string? on)
+    {
+        var css = File.ReadAllText(Path.Combine(RepoRoot(), "src", "RoleRadar.Web", "wwwroot", "app.css"));
+        var light = Variables(Block(css, ":root"));
+        var dark = new Dictionary<string, string>(light);
+        foreach (var (k, v) in Variables(Block(css, "[data-theme=\"dark\"]"))) dark[k] = v;
+        var text = Declared(css, selector, "color");
+        var background = on ?? Declared(css, selector, "background");
+
+        foreach (var (name, theme) in new[] { ("light", light), ("dark", dark) })
+        {
+            var ratio = Contrast(Colour(theme, text), Colour(theme, background));
+            Assert.True(ratio >= 4.5, $"{name}: {selector} is {text} on {background}, {ratio:0.00} to 1, below 4.5");
+        }
+    }
+
+    /// <summary>The variable a property is set to by the last rule whose selector list names this selector.</summary>
+    private static string Declared(string css, string selector, string property)
+    {
+        var found = Regex.Matches(css, @"([^{}]+)\{([^{}]*)\}")
+            .Where(m => m.Groups[1].Value.Split(',').Any(s => s.Trim() == selector))
+            .Select(m => Regex.Match(m.Groups[2].Value, $@"(?:^|;)\s*{Regex.Escape(property)}\s*:\s*var\((--[\w-]+)\)"))
+            .LastOrDefault(d => d.Success);
+        Assert.True(found is not null, $"No {property}: var(--…) for {selector} in app.css");
+        return found!.Groups[1].Value;
+    }
+
     private static string HtmlTag(string page) => HtmlOpen().Match(page).Value;
 
     private static string Block(string css, string selector)
