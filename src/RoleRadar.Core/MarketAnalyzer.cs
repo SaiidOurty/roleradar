@@ -137,6 +137,19 @@ public sealed record MarketSnapshot(
     public CompanyRecord? CompanyFor(string advertiser) =>
         Companies?.GetValueOrDefault(Text.PosterKey(advertiser));
 
+    /// <summary>
+    /// Every named advertiser's kind by <see cref="Text.PosterKey"/>, worked out once over every role before they were scored
+    /// (round 4, PR 12). Empty for a snapshot built without it.
+    /// </summary>
+    public IReadOnlyDictionary<string, AdvertiserKind> AdvertiserKinds { get; init; } = new Dictionary<string, AdvertiserKind>();
+
+    /// <summary>
+    /// The kind of advertiser behind an advert, as the Advertisers page labels it: eFinancialCareers is a job board and a
+    /// training provider isn't a direct employer, whatever the job board's own flag says (round 4, PR 12).
+    /// </summary>
+    public AdvertiserKind KindOf(JobListing advert) =>
+        AdvertiserKinds.TryGetValue(Text.PosterKey(advert.Company), out var kind) ? kind : AdvertiserTypes.Plain(advert);
+
     private IReadOnlyDictionary<string, AdvertiserReport>? _advertisers;
 
     /// <summary>
@@ -144,7 +157,7 @@ public sealed record MarketSnapshot(
     /// once per snapshot; null for a name with no adverts.
     /// </summary>
     public AdvertiserReport? AdvertiserFor(string advertiser) =>
-        (_advertisers ??= Insights.Advertisers(Roles, 1, CompanyFor, GeneratedAt).ToDictionary(a => a.Key, StringComparer.Ordinal))
+        (_advertisers ??= Insights.Advertisers(Roles, 1, CompanyFor, GeneratedAt, KindOf).ToDictionary(a => a.Key, StringComparer.Ordinal))
         .GetValueOrDefault(Text.PosterKey(advertiser));
 
     /// <summary>The advertiser's entry on the register of licensed visa sponsors, if it has one.</summary>
@@ -181,32 +194,40 @@ public static class MarketAnalyzer
             .Select(g => (Key: g.Key, Listings: (IReadOnlyList<JobListing>)g.ToList()))
             .ToList();
 
-        var roles = new List<RoleView>();
         var categoryStats = new Dictionary<string, MarketStats>();
         var allClusters = new List<RoleCluster>();
+        var prepared = new List<(string Key, RoleCluster Cluster, SalaryEstimate? Typical, PlaceSpread? Spread, bool Sponsored)>();
         foreach (var (key, members) in byCategory)
         {
             var clusters = DuplicateClusterer.Cluster(members, options, key);
             var salaryPool = SalaryEstimator.Prepare(clusters);
-            roles.AddRange(clusters
+            prepared.AddRange(clusters
                 .Select(c => (Cluster: c, Typical: SalaryEstimator.Estimate(c.Title, salaryPool), Spread: PlaceSpread.Of(c, PointOf)))
-                .Select(x => (x.Cluster, x.Typical, x.Spread, Sponsored: sponsors is not null && VisaSponsors.SponsorsRole(x.Cluster, sponsors, lookup)))
-                .Select(x => new RoleView(
-                    x.Cluster,
-                    SignalScorer.Score(x.Cluster, now, lookup, x.Typical, x.Spread, x.Sponsored),
-                    x.Cluster.DisclosedSalary is null ? x.Typical : null,
-                    Insights.StackOf(x.Cluster, Categories.Find(key)!.Skills),
-                    sponsors is null ? null : VisaChecks.For(x.Cluster, x.Sponsored),
-                    x.Spread)));
+                .Select(x => (key, x.Cluster, x.Typical, x.Spread, sponsors is not null && VisaSponsors.SponsorsRole(x.Cluster, sponsors, lookup))));
             categoryStats[key] = Stats(members, clusters);
             allClusters.AddRange(clusters);
         }
+
+        // Each advertiser's kind over every role, before any is scored (round 4, PR 12): a role's "direct employer" points
+        // go only to an advertiser the Advertisers page calls one, not to a job board or a training provider.
+        var kinds = AdvertiserTypes.Kinds(prepared.Select(x => (x.Cluster, TrainingScheme.Reason(x.Cluster, x.Spread) is not null)), lookup, now);
+        AdvertiserKind KindOf(JobListing advert) =>
+            kinds.TryGetValue(Text.PosterKey(advert.Company), out var kind) ? kind : AdvertiserTypes.Plain(advert);
+        var roles = prepared.Select(x => new RoleView(
+                x.Cluster,
+                SignalScorer.Score(x.Cluster, now, lookup, x.Typical, x.Spread, x.Sponsored, KindOf),
+                x.Cluster.DisclosedSalary is null ? x.Typical : null,
+                Insights.StackOf(x.Cluster, Categories.Find(x.Key)!.Skills),
+                sponsors is null ? null : VisaChecks.For(x.Cluster, x.Sponsored),
+                x.Spread))
+            .ToList();
 
         var classified = byCategory.SelectMany(g => g.Listings).ToList();
         var ordered = roles.OrderByDescending(r => r.Cluster.Listings.Count).ThenByDescending(r => r.Cluster.LastSeenAt).ToList();
         return new MarketSnapshot(now, Stats(classified, allClusters), ordered, categoryStats, companies, sponsors)
         {
             Places = places ?? new Dictionary<string, GeoPoint>(),
+            AdvertiserKinds = kinds,
         };
     }
 

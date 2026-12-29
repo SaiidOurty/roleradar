@@ -279,6 +279,16 @@ public static class UiFormat
     };
 
     /// <summary>An advertiser's kind in words (round 3, PR 06).</summary>
+    /// <summary>A kind of advertiser as a plural group name, for the pay transparency rows (round 4, PR 12).</summary>
+    public static string AdvertiserGroup(AdvertiserKind kind) => kind switch
+    {
+        AdvertiserKind.DirectEmployer => "Direct employers",
+        AdvertiserKind.Agency => "Agencies",
+        AdvertiserKind.JobBoard => "Job boards (employer not named)",
+        AdvertiserKind.TrainingOrUnclear => "Training providers / unclear employers",
+        _ => "Advertisers of unknown type",
+    };
+
     public static string Advertiser(AdvertiserKind kind) => kind switch
     {
         AdvertiserKind.Agency => "Agency",

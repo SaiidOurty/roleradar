@@ -6,7 +6,7 @@
             @foreach (var a in Advertisers)
             {
                 <tr>
-                    <td>@a.Name <span class="muted small">· @UiFormat.Poster(a.Type)</span></td>
+                    <td>@a.Name <span class="muted small">· @UiFormat.Advertiser(a.Kind)</span></td>
                     <td class="num">@a.Adverts</td>
                     <td class="num">@UiFormat.Percent(1 - a.HiddenSalaryShare)</td>
                 </tr>

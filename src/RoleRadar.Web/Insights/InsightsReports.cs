@@ -52,7 +52,7 @@ public sealed class InsightsReports(UkRegions regions)
         var live = snapshot.LiveRolesIn(category).ToList();
         // All of tech counts the one skills list (round 3, PR 05): every skill once, no second name for the same thing.
         var skills = Categories.Find(category)?.Skills ?? SkillNeeds.Vocabulary;
-        var mostOpen = Insights.PayStatedByAdvertiser(live).Take(PayBoardSize).ToList();
+        var mostOpen = Insights.PayStatedByAdvertiser(live, kindOf: snapshot.KindOf).Take(PayBoardSize).ToList();
         return new InsightsReport(
             Live: live,
             HasSponsors: snapshot.Sponsors is not null,
@@ -70,11 +70,11 @@ public sealed class InsightsReports(UkRegions regions)
             DayRatesByCategory: category is null ? Insights.DayRatesByCategory(live) : null,
             ByMode: Insights.SalaryByWorkMode(live),
             Ons: OnsBenchmarks.Compare(live),
-            PayStated: Insights.PayStated(live),
+            PayStated: Insights.PayStated(live, snapshot.KindOf),
             PayBySkill: Insights.PayStatedBySkill(live, skills).Take(20).ToList(),
             MostOpen: mostOpen,
             // The least open, leaving out any already listed as most open when few advertisers qualify.
-            LeastOpen: Insights.PayHiddenByAdvertiser(live).Where(a => !mostOpen.Contains(a)).Take(PayBoardSize).ToList(),
+            LeastOpen: Insights.PayHiddenByAdvertiser(live, kindOf: snapshot.KindOf).Where(a => !mostOpen.Contains(a)).Take(PayBoardSize).ToList(),
             SkillAreaTotals: category is null ? Insights.SkillAreaTotals(live) : null,
             RolesReadForSkills: Insights.RolesReadForSkills(live));
     }

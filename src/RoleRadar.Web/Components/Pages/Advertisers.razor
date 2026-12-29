@@ -145,6 +145,6 @@ else
         };
         _snapshot = await Snapshots.GetAsync();
         _companies = _snapshot.Companies is { Count: > 0 };
-        _reports = AdvertiserSort.Apply(Insights.Advertisers(_snapshot.RolesIn(_category).ToList(), MinAdverts, _snapshot.CompanyFor, _snapshot.GeneratedAt), _sort.Order, _descending);
+        _reports = AdvertiserSort.Apply(Insights.Advertisers(_snapshot.RolesIn(_category).ToList(), MinAdverts, _snapshot.CompanyFor, _snapshot.GeneratedAt, _snapshot.KindOf), _sort.Order, _descending);
     }
 }

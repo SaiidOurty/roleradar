@@ -43,7 +43,9 @@ public class InsightsReportsTests
 
         Assert.Equal(live.Count, report.Live.Count);
         Assert.Equal(Insights.Skills(live, Categories.AllSkills).Take(25).Select(s => s.Skill), report.Skills.Select(s => s.Skill));
-        Assert.Equal(Insights.PayStated(live), report.PayStated);
+        var pay = Insights.PayStated(live, snapshot.KindOf);   // by the snapshot's advertiser kinds (round 4, PR 12)
+        Assert.Equal((pay.Adverts, pay.Stated, pay.Share), (report.PayStated.Adverts, report.PayStated.Stated, report.PayStated.Share));
+        Assert.Equal(pay.Groups, report.PayStated.Groups);
         Assert.NotNull(report.ByCategory);                       // only for all of tech
         Assert.Null(new InsightsReports(Regions).Get(snapshot, "data").ByCategory);
     }

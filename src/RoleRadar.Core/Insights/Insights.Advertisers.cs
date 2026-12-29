@@ -36,23 +36,21 @@ public static partial class Insights
     /// <summary>Report cards for advertisers with at least <paramref name="minAdverts"/> adverts, most adverts first.</summary>
     /// <param name="company">The register entry for an advertiser, for its age; null when there's no register data.</param>
     /// <param name="now">When the figures are for; the high-volume window counts back from it. Null: every advert counts.</param>
+    /// <param name="kindOf">
+    /// Each advert's advertiser kind as the snapshot worked it out over every role (<see cref="MarketSnapshot.KindOf"/>,
+    /// round 4, PR 12), so a category's page can't label an advertiser differently; null works it out from these roles.
+    /// </param>
     public static IReadOnlyList<AdvertiserReport> Advertisers(IReadOnlyList<RoleView> roles, int minAdverts = 1,
-        Func<string, CompanyRecord?>? company = null, DateTimeOffset? now = null) =>
+        Func<string, CompanyRecord?>? company = null, DateTimeOffset? now = null, Func<JobListing, AdvertiserKind>? kindOf = null) =>
         roles.SelectMany(r => r.Cluster.Listings.Where(l => l.Company.Length > 0).Select(l => (Role: r, Listing: l)))
             .GroupBy(x => Text.PosterKey(x.Listing.Company))
             .Select(g =>
             {
                 var adverts = g.Select(x => x.Listing).DistinctBy(l => l.SourceKey).ToList();
                 var itsRoles = g.Select(x => x.Role).Distinct().ToList();
-                var name = MostCommon(adverts, l => l.Company);
-                var posted = MostCommon(adverts, l => l.PosterType);
-                var from = now - AdvertiserTypes.VolumeWindow;
-                var recent = adverts.Where(l => from is null || l.FirstSeenAt >= from).ToList();
-                var recentKeys = recent.Select(l => l.SourceKey).ToHashSet(StringComparer.Ordinal);
-                var recentRoles = itsRoles.Count(r => r.Cluster.Listings.Any(l => recentKeys.Contains(l.SourceKey)));
-                var highVolume = AdvertiserTypes.IsHighVolume(recent.Count, recentRoles);
-                var kind = AdvertiserTypes.Of(name, posted, (double)itsRoles.Count(r => r.TrainingScheme) / itsRoles.Count, highVolume,
-                    company?.Invoke(name)?.IncorporatedOn, now ?? DateTimeOffset.UtcNow);
+                var (name, posted, highVolume, assessed) = AdvertiserTypes.Assess(adverts,
+                    itsRoles.Select(r => (r.Cluster, r.TrainingScheme)).ToList(), company, now);
+                var kind = kindOf?.Invoke(adverts[0]) ?? assessed;
                 return new AdvertiserReport(
                     g.Key,
                     name,
@@ -70,9 +68,6 @@ public static partial class Insights
             .Where(a => a.Adverts >= minAdverts)
             .OrderByDescending(a => a.Adverts).ThenBy(a => a.Name)
             .ToList();
-
-    private static T MostCommon<T>(IEnumerable<JobListing> adverts, Func<JobListing, T> value) =>
-        adverts.GroupBy(value).MaxBy(g => g.Count())!.Key;
 
     /// <summary>Reposts of a role by one advertiser, by the same rule as <see cref="RoleCluster.RepostCount"/>.</summary>
     private static int RepostsBy(RoleCluster cluster, string posterKey) =>

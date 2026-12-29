@@ -1,7 +1,19 @@
 namespace RoleRadar.Core;
 
-/// <summary>How many adverts state their pay: overall, from direct employers and from agencies.</summary>
-public sealed record PayStatedSummary(int Adverts, int Stated, double Share, double DirectShare, double AgencyShare);
+/// <summary>
+/// How many adverts state their pay: overall and by kind of advertiser (round 4, PR 12), each kind as the Advertisers page
+/// labels it, so a job board or a training provider is never counted as a direct employer.
+/// </summary>
+public sealed record PayStatedSummary(int Adverts, int Stated, double Share, IReadOnlyList<PayStatedGroup> Groups)
+{
+    public double DirectShare => Of(AdvertiserKind.DirectEmployer);
+    public double AgencyShare => Of(AdvertiserKind.Agency);
+
+    private double Of(AdvertiserKind kind) => Groups.FirstOrDefault(g => g.Kind == kind)?.Share ?? 0;
+}
+
+/// <summary>One kind of advertiser's adverts and the share of them stating pay.</summary>
+public sealed record PayStatedGroup(AdvertiserKind Kind, int Adverts, double Share);
 
 /// <summary>
 /// The share of one group's adverts that state pay. <paramref name="Share"/> is the average of each advertiser's own share,
@@ -24,13 +36,21 @@ public static partial class Insights
     /// <summary>A skill needs adverts from at least this many advertisers before its share is ranked.</summary>
     public const int PayStatedMinimumAdvertisers = 5;
 
-    public static PayStatedSummary PayStated(IReadOnlyList<RoleView> roles)
+    /// <summary>The kinds shown, in order: direct employers and agencies always, the others when they have adverts.</summary>
+    private static readonly AdvertiserKind[] GroupOrder =
+        [AdvertiserKind.DirectEmployer, AdvertiserKind.Agency, AdvertiserKind.JobBoard, AdvertiserKind.TrainingOrUnclear, AdvertiserKind.Unknown];
+
+    /// <param name="kindOf">Each advert's advertiser kind (<see cref="MarketSnapshot.KindOf"/>); null trusts the job board's flag.</param>
+    public static PayStatedSummary PayStated(IReadOnlyList<RoleView> roles, Func<JobListing, AdvertiserKind>? kindOf = null)
     {
+        kindOf ??= AdvertiserTypes.Plain;
         var adverts = AdvertsOf(roles);
-        var stated = adverts.Count(l => l.HasDisclosedSalary);
-        return new(adverts.Count, stated, ShareStated(adverts),
-            ShareStated(adverts.Where(l => l.PosterType == PosterType.DirectEmployer).ToList()),
-            ShareStated(adverts.Where(l => l.PosterType == PosterType.Agency).ToList()));
+        var byKind = adverts.ToLookup(kindOf);
+        var groups = GroupOrder
+            .Where(k => k is AdvertiserKind.DirectEmployer or AdvertiserKind.Agency || byKind[k].Any())
+            .Select(k => new PayStatedGroup(k, byKind[k].Count(), ShareStated(byKind[k].ToList())))
+            .ToList();
+        return new(adverts.Count, adverts.Count(l => l.HasDisclosedSalary), ShareStated(adverts), groups);
     }
 
     /// <summary>
@@ -55,15 +75,15 @@ public static partial class Insights
     /// the most open first, ties to whoever advertises more. Reverse it for the least open.
     /// </summary>
     public static IReadOnlyList<AdvertiserReport> PayStatedByAdvertiser(IReadOnlyList<RoleView> roles,
-        int minAdverts = PayStatedMinimumAdverts) =>
-        Advertisers(roles, minAdverts)
+        int minAdverts = PayStatedMinimumAdverts, Func<JobListing, AdvertiserKind>? kindOf = null) =>
+        Advertisers(roles, minAdverts, kindOf: kindOf)
             .OrderBy(a => a.HiddenSalaryShare).ThenByDescending(a => a.Adverts).ThenBy(a => a.Name)
             .ToList();
 
     /// <summary>The least open advertisers: most hidden pay first, ties to whoever advertises more.</summary>
     public static IReadOnlyList<AdvertiserReport> PayHiddenByAdvertiser(IReadOnlyList<RoleView> roles,
-        int minAdverts = PayStatedMinimumAdverts) =>
-        Advertisers(roles, minAdverts)
+        int minAdverts = PayStatedMinimumAdverts, Func<JobListing, AdvertiserKind>? kindOf = null) =>
+        Advertisers(roles, minAdverts, kindOf: kindOf)
             .OrderByDescending(a => a.HiddenSalaryShare).ThenByDescending(a => a.Adverts).ThenBy(a => a.Name)
             .ToList();
 
