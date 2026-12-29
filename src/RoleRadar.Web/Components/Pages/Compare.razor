@@ -10,7 +10,7 @@
 <PageHero Title="Compare roles" Pose="PingPose.Think" Tint="lilac"
           Lead="@($"Up to {RoleComparison.MaxRoles} roles side by side. Add roles with the Compare button on a role's page; this page's address is the comparison, so you can share or bookmark it.")" />
 
-<div class="wrap section--tight" data-compare-page="@string.Join(RoleComparison.Separator, _comparison?.Columns.Where(c => !c.Missing).Select(c => c.Role!.Cluster.Key) ?? [])">
+<div class="wrap section--tight" data-compare-asked="@(RolesQuery is not null ? "true" : "false")" data-compare-page="@string.Join(RoleComparison.Separator, _comparison?.Columns.Where(c => !c.Missing).Select(c => c.Role!.Cluster.Key) ?? [])">
     @if (_comparison is not { Present: > 0 } comparison)
     {
         <div class="card empty">
@@ -106,7 +106,8 @@
     private string Without(string key)
     {
         var rest = _comparison!.Columns.Where(c => c.Key != key).Select(c => c.Key).ToList();
-        return rest.Count == 0 ? "/compare" : $"/compare?roles={Uri.EscapeDataString(string.Join(RoleComparison.Separator, rest))}";
+        // Removing the last role says so (roles= with nothing after it), so the page saves the empty list (round 4, PR 13).
+        return rest.Count == 0 ? "/compare?roles=" : $"/compare?roles={Uri.EscapeDataString(string.Join(RoleComparison.Separator, rest))}";
     }
 
     private static string Label(CompareRow row) => row switch
