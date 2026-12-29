@@ -73,6 +73,16 @@ public sealed class ServedPerformanceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_pay_rows_by_kind_of_advertiser_read_as_separate_sentences()
+    {
+        var page = await _app.Http.GetStringAsync("/insights");
+
+        // #315: Razor drops the line break between the rows, which ran them together as "20%.Agencies".
+        Assert.Contains("</span> <span>Agencies: ", page);
+        Assert.DoesNotContain("</span><span>Agencies", page);
+    }
+
+    [Fact]
     public async Task The_advert_table_has_no_inline_icon_per_row()
     {
         var snapshot = await _app.Services.GetRequiredService<RoleRadar.Infrastructure.Ingestion.MarketSnapshotService>().GetAsync();
