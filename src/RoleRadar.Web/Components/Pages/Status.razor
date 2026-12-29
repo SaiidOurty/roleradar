@@ -48,7 +48,7 @@ else
         <ul class="plain">
             @foreach (var s in Sources)
             {
-                <li><span class="dot @(s.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> @s.Source: @(s.IsConfigured ? "connected" : "not configured")</li>
+                <li><span class="dot @(s.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> @s.Source: @(s.IsConfigured ? "connected" : "not configured")@(s is IEmployerBoardSource { IsConfigured: true } b ? $", reading {UiFormat.Count(b.Boards.Count, "employer's own board", "employers' own boards")}" : "")</li>
             }
             <li><span class="dot @(Enricher.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Claude (role explanations): @(Enricher.IsConfigured ? "connected" : "not configured")</li>
             <li><span class="dot @(CompanyChecks.IsConfigured ? "pos" : "info")" aria-hidden="true"></span> Companies House: @(!CompanyChecks.IsConfigured ? "not configured" : details is null ? "connected" : $"connected, {details.CompaniesFound} of {details.CompaniesChecked} advertisers matched")</li>

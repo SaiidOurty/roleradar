@@ -1,6 +1,6 @@
 # Plan: adverts straight from employers' job boards
 
-Status: plan only (round 3, PR 13 item 3). Nothing here is built. Each step needs the owner's approval first.
+Status: Greenhouse built (round 4, PR 16): 20 hand-checked boards in `Sources/Data/employer-boards.csv`, switched on with `EmployerBoards__Enabled=true`. Lever, Ashby and SmartRecruiters are not built; each needs the owner's approval first.
 
 ## Why
 

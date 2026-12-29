@@ -44,6 +44,17 @@ public sealed class ListingStore(RoleRadarDbContext db)
                 current.ExpiresAt = l.ExpiresAt ?? current.ExpiresAt;
                 if (l.PosterType != PosterType.Unknown) current.PosterType = l.PosterType;
                 current.SearchCategory ??= l.SearchCategory;
+                // A source that reads each advert's text with the listing (an employer's board) keeps what it read current.
+                if (l.DetailsReadAt is not null)
+                {
+                    current.Company = l.Company;
+                    current.Description = l.Description;
+                    current.Url = l.Url;
+                    current.DetailsReadAt = l.DetailsReadAt;
+                    current.TextSignals = l.TextSignals;
+                    current.SkillNeeds = l.SkillNeeds;
+                    current.Fingerprint = l.Fingerprint;
+                }
                 updated++;
             }
             else
@@ -59,6 +70,19 @@ public sealed class ListingStore(RoleRadarDbContext db)
 
         await db.SaveChangesAsync(ct);
         return new(added, updated);
+    }
+
+    /// <summary>
+    /// Closes or reopens one employer board's stored adverts after a read of it (round 4, PR 16; see
+    /// <see cref="EmployerBoards.Reconcile"/>). <paramref name="listed"/> is null when the read failed. Returns how many it closed.
+    /// </summary>
+    public async Task<int> ReconcileBoardAsync(JobSource source, string board, IReadOnlySet<string>? listed, DateTimeOffset now, CancellationToken ct = default)
+    {
+        var prefix = board + ":";
+        var stored = await db.Listings.Where(l => l.Source == source && l.ExternalId.StartsWith(prefix)).ToListAsync(ct);
+        var closed = EmployerBoards.Reconcile(stored, listed, now);
+        await db.SaveChangesAsync(ct);
+        return closed;
     }
 
     /// <summary>

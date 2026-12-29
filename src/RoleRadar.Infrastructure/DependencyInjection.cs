@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddValidatedOptions<RoleRadarOptions>(config, "RoleRadar", OptionsValidation.Problems);
         services.AddValidatedOptions<ReedOptions>(config, "Reed", OptionsValidation.Problems);
         services.AddValidatedOptions<AdzunaOptions>(config, "Adzuna", OptionsValidation.Problems);
+        services.AddOptions<EmployerBoardOptions>().Bind(config.GetSection("EmployerBoards"));
         services.AddValidatedOptions<ClaudeOptions>(config, "Claude", OptionsValidation.Problems);
         services.AddValidatedOptions<CompaniesHouseOptions>(config, "CompaniesHouse", OptionsValidation.Problems);
 
@@ -49,6 +50,13 @@ public static class DependencyInjection
         // covers the whole call, retries and waits included, so it is the outer bound: three attempts plus two waits.
         services.AddHttpClient<ReedJobSource>(c => c.Timeout = JobBoardCallLimit).AddHttpMessageHandler(() => new RetryHandler());
         services.AddHttpClient<AdzunaJobSource>(c => c.Timeout = JobBoardCallLimit).AddHttpMessageHandler(() => new RetryHandler());
+        // Employers' own boards (round 4, PR 16): the same limits, named so their owners can see who is reading.
+        services.AddSingleton<IReadOnlyList<EmployerBoard>>(_ => EmployerBoardList.Load());
+        services.AddHttpClient<GreenhouseJobSource>(c =>
+        {
+            c.Timeout = JobBoardCallLimit;
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("RoleRadar/1.0 (+https://roleradar.uk)");
+        }).AddHttpMessageHandler(() => new RetryHandler());
         // A plain browser-like name: reed.co.uk answers HEAD for its job pages without one too, but some edges refuse blank ones.
         services.AddHttpClient<AdvertPageChecker>(c =>
         {
@@ -68,6 +76,7 @@ public static class DependencyInjection
         services.AddSingleton(_ => OverseasPlacesData.Load());   // the reviewed overseas places: adverts there are left out (#83)
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<ReedJobSource>());
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<AdzunaJobSource>());
+        services.AddTransient<IJobSource>(sp => sp.GetRequiredService<GreenhouseJobSource>());
 
         services.AddScoped<ListingStore>();
         services.AddScoped<IngestionService>();

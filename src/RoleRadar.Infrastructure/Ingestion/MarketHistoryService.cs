@@ -79,11 +79,12 @@ public sealed class MarketHistoryService(
 
     /// <summary>
     /// Relevant adverts from the job boards in use now. A board that has been switched off would
-    /// otherwise leave a jump in the history while its last adverts age out.
+    /// otherwise leave a jump in the history while its last adverts age out. Employers' own boards are left out (round 4,
+    /// PR 16): their adverts and pay would look like a change in the market on the day they were switched on.
     /// </summary>
     private async Task<IReadOnlyList<JobListing>> ListingsForHistoryAsync(DateTimeOffset now, CancellationToken ct)
     {
-        var boards = JobBoards.Configured(sources);
+        var boards = JobBoards.Configured(sources).Where(s => !s.IsEmployerBoard()).ToHashSet();
         var cutoff = now.AddDays(-options.Value.HistoryDays);
         return await db.Listings.AsNoTracking().Where(l => boards.Contains(l.Source) && l.LastSeenAt >= cutoff).ToListAsync(ct);
     }

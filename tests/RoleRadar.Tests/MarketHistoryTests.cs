@@ -172,6 +172,20 @@ public sealed class MarketHistoryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Adverts_from_employers_own_boards_are_left_out_even_when_switched_on()   // round 4, PR 16
+    {
+        _db.Listings.Add(Listing(firstSeenDaysAgo: 0, poster: PosterType.DirectEmployer, source: JobSource.Greenhouse, min: 150_000, max: 160_000));
+        _db.Listings.Add(Listing("WPF Developer", "Desk Tools", firstSeenDaysAgo: 0,
+            description: "Maintain WPF desktop tools and SQL reporting for logistics customers with travel each month."));
+        await _db.SaveChangesAsync();
+
+        await Service(Now, new Board(JobSource.Reed), new Board(JobSource.Greenhouse)).RecordAsync();
+
+        var today = Assert.Single(await _db.MarketDays.AsNoTracking().Where(d => d.Category == MarketDay.AllCategories).ToListAsync());
+        Assert.Equal(1, today.LiveAdverts);
+    }
+
+    [Fact]
     public async Task Pay_history_is_stored_and_read_back_and_older_rows_say_it_was_not_measured()
     {
         _db.MarketDays.Add(new MarketDay

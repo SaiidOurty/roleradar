@@ -1,0 +1,27 @@
+# Employers whose own job boards Role Radar reads (round 4, PR 16). Kept by hand: boards are never discovered by crawling.
+# One row per board. employer is the name shown on Role Radar; board is the system's board id.
+# checked: how the board was confirmed as that employer's on 2026-12-29: the board's own name from
+# boards-api.greenhouse.io/v1/boards/{board}, the company named on its postings, and where its job links lead.
+# Turned away on the same day: "wise" (named "Wise Worksite Field Sales", not the payments company), "cleo" ("Cleo (US)"),
+# "intercom" (named "Fin", not confirmed as Intercom).
+employer,system,board,checked
+Graphcore,Greenhouse,graphcore,"Board ""Graphcore""; postings name Graphcore; 76 of 135 in the UK"
+Deliveroo,Greenhouse,deliveroo,"Board ""Deliveroo""; postings name Deliveroo, many ""London, United Kingdom - Deliveroo"""
+GitLab,Greenhouse,gitlab,"Board ""GitLab""; postings name GitLab"
+Monzo,Greenhouse,monzo,"Board ""Monzo""; postings name Monzo; locations Cardiff, London, Remote (UK)"
+Roku,Greenhouse,roku,"Board ""Roku""; job links lead to weareroku.com"
+Elastic,Greenhouse,elastic,"Board ""Elastic""; job links lead to jobs.elastic.co"
+Stripe,Greenhouse,stripe,"Board ""Stripe""; job links lead to stripe.com"
+Isomorphic Labs,Greenhouse,isomorphiclabs,"Board ""Isomorphic Labs""; postings name Isomorphic Labs"
+FanDuel,Greenhouse,fanduel,"Board ""FanDuel""; job links lead to fanduel.careers"
+Auto Trader,Greenhouse,autotrader,"Board ""Autotrader"" on Greenhouse's EU host; postings cover UK postcode areas, so it is Auto Trader UK"
+Hudl,Greenhouse,hudl,"Board ""Hudl""; postings name Hudl"
+Tide,Greenhouse,tide,"Board ""Careers at Tide""; postings name Tide's careers board"
+GoCardless,Greenhouse,gocardless,"Board ""GoCardless""; postings name GoCardless"
+Datadog,Greenhouse,datadog,"Board ""Datadog""; job links lead to careers.datadoghq.com"
+Canonical,Greenhouse,canonical,"Board ""Canonical""; postings name Canonical"
+Ocado Group,Greenhouse,ocadogroup,"Board ""Ocado Group""; job links lead to careers.ocadogroup.com"
+SumUp,Greenhouse,sumup,"Board ""SumUp""; job links lead to sumup.com"
+Databricks,Greenhouse,databricks,"Board ""Databricks""; job links lead to databricks.com"
+Figma,Greenhouse,figma,"Board ""Figma""; postings name Figma"
+MongoDB,Greenhouse,mongodb,"Board ""MongoDB""; job links lead to mongodb.com"
