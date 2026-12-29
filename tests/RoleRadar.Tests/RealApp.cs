@@ -49,6 +49,7 @@ public sealed class RealApp : IAsyncDisposable
             "--environment=Production",
             "--urls=http://127.0.0.1:0",
             "--Logging:LogLevel:Default=None",
+            "--RoleRadar:ShutdownDrainSeconds=0",        // tests stop hundreds of apps; one that needs the wait sets it
             .. settings.Select(s => $"--{s.Key}={s.Value}"),
         ];
         var thread = new Thread(() =>

@@ -8,6 +8,12 @@ public sealed class RoleRadarOptions
     /// <summary>Hours between fetches: from 0.25 to 168, and shorter than the live window (checked at startup).</summary>
     public double IngestEveryHours { get; set; } = 6;
 
+    /// <summary>
+    /// Seconds the app keeps answering requests after it's told to stop, before it shuts down: 0 to 25 (round 4, PR 08).
+    /// During a rolling deploy the proxy can still send a request or two to the old copy as it goes; this lets them finish.
+    /// </summary>
+    public int ShutdownDrainSeconds { get; set; } = 5;
+
     /// <summary>Listings seen within this many days count as "live".</summary>
     public int LiveWindowDays { get; set; } = 3;
 

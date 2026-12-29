@@ -26,6 +26,8 @@ internal static class OptionsValidation
         // Compared only when the live window is valid itself, so one mistake is reported once.
         if (o.LiveWindowDays is >= 1 and <= 14 && o.IngestEveryHours >= o.LiveWindowDays * 24.0)
             yield return Invariant($"RoleRadar:IngestEveryHours is {o.IngestEveryHours} hours, which isn't shorter than RoleRadar:LiveWindowDays ({o.LiveWindowDays} days): every role would stop counting as live before the next fetch. Fetch more often or widen the live window.");
+        yield return Between("RoleRadar:ShutdownDrainSeconds", o.ShutdownDrainSeconds, 0, 25, "seconds",
+            "Docker gives a stopping container 30 seconds before killing it, and the app still has to shut down after the wait.");
         yield return Between("RoleRadar:VisitorLookupsPerMinute", o.VisitorLookupsPerMinute, 1, 600, "calls",
             "Visitors' place lookups share this many postcodes.io calls a minute; past it they're asked to try again.");
         yield return Between("RoleRadar:VisitorLookupsPerVisitorPerMinute", o.VisitorLookupsPerVisitorPerMinute, 1, 600, "calls",

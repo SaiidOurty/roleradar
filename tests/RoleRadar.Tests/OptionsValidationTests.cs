@@ -68,6 +68,8 @@ public sealed class OptionsValidationTests : IDisposable
     [InlineData("RoleRadar:IngestEveryHours", "0")]
     [InlineData("RoleRadar:IngestEveryHours", "-6")]
     [InlineData("RoleRadar:IngestEveryHours", "0.1")]
+    [InlineData("RoleRadar:ShutdownDrainSeconds", "-1")]
+    [InlineData("RoleRadar:ShutdownDrainSeconds", "26")]
     [InlineData("RoleRadar:IngestEveryHours", "NaN")]
     [InlineData("RoleRadar:PublicUrl", "http://roleradar.example")]
     [InlineData("RoleRadar:VisitorLookupsPerMinute", "0")]
