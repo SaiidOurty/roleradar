@@ -95,8 +95,11 @@ public sealed class RealApp : IAsyncDisposable
     {
         Http?.Dispose();
         if (_host is null) return;
-        // As Ctrl+C would: Program's app.Run() returns, and it disposes the host itself.
-        _host.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+        // As Ctrl+C would: Program's app.Run() returns, and it disposes the host itself. A test that already stopped the
+        // app (the drain test, #307) may find it gone: then there's nothing to stop, only its exit to wait for.
+        if (!_exited.Task.IsCompleted)
+            try { _host.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication(); }
+            catch (ObjectDisposedException) { }
         await _exited.Task.WaitAsync(StartLimit);
     }
 
