@@ -26,14 +26,16 @@ public class PolarisDeployTests
     public void The_site_reaches_polaris_by_its_service_name()
     {
         var compose = Read("docker-compose.coolify.yml");
+        var web = Read("deploy", "roleradar-web.env");   // the web app is its own Coolify app (round 4, PR 08)
 
         // The service name, not a network alias: Coolify rewrites networks and drops aliases (#154).
-        Assert.Contains("Polaris__ServerUrl: http://roleradar-polaris:4321", compose);
+        Assert.Contains("Polaris__ServerUrl=http://roleradar-polaris:4321", web);
+        Assert.Contains("      - coolify", compose);   // the shared network the web app reaches it on
         Assert.Matches(new Regex("^  roleradar-polaris:$", RegexOptions.Multiline), compose);
         Assert.DoesNotContain("aliases:", compose);
         Assert.Contains("\"ServerUrl\": \"http://roleradar-polaris:4321\"", Read("src", "RoleRadar.Web", "appsettings.json"));
         // Both sides take the same key; neither file holds a secret.
-        Assert.Contains("Polaris__ContentKey: ${POLARIS_CONTENT_KEY}", compose);
+        Assert.Contains("Polaris__ContentKey=${POLARIS_CONTENT_KEY}", web);
         Assert.Contains("POLARIS_CONTENT_KEY: ${POLARIS_CONTENT_KEY}", compose);
     }
 
