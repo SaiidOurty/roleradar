@@ -16,7 +16,9 @@ public class CvConventionsTests
     {
         var checks = CvConventions.Check(CvText.Read(CvFixtures.OneColumn()), Today);
 
-        Assert.All(checks.Where(c => c.Part == CvPart.Readable), c => Assert.Equal(CvCheckStatus.Pass, c.Status));
+        // The spelling note is never graded, so it's a note even on a clean CV (round 4, PR 10); every other readable check passes.
+        Assert.All(checks.Where(c => c.Part == CvPart.Readable && c.Code != "spelling"), c => Assert.Equal(CvCheckStatus.Pass, c.Status));
+        Assert.Equal(CvCheckStatus.Note, checks.Single(c => c.Code == "spelling").Status);
         Assert.All(checks, c => Assert.StartsWith("https://", c.Source.Url));
         Assert.All(checks, c => Assert.False(string.IsNullOrWhiteSpace(c.Why)));
     }
