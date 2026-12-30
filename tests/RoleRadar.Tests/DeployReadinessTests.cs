@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using RoleRadar.Infrastructure.Data;
 using RoleRadar.Infrastructure.Ingestion;
 using RoleRadar.Web.Health;
@@ -39,7 +40,7 @@ public sealed class DeployReadinessTests : IDisposable
         var details = await app.Http.GetStringAsync("/health/details");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, starting.StatusCode);
-        Assert.Equal("Unhealthy", await starting.Content.ReadAsStringAsync());
+        Assert.Equal("Starting", await starting.Content.ReadAsStringAsync());
         Assert.DoesNotContain(HealthEndpoints.Ready, details);   // the details report is about the data, not start-up
 
         app.Services.GetRequiredService<StartupReadiness>().MarkReady();
@@ -47,6 +48,39 @@ public sealed class DeployReadinessTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
         Assert.Equal("Healthy", await ready.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>
+    /// Starting isn't a fault: it must not be logged as an error ("fail:"), which the CI page check counts as a failure and
+    /// which made CI fail now and then when Docker asked /health during the warm-up.
+    /// </summary>
+    [Fact]
+    public async Task Starting_is_not_logged_as_an_error()
+    {
+        var logs = new CapturingLoggerProvider();
+        var services = new ServiceCollection().AddLogging(b => b.AddProvider(logs)).AddSingleton(new StartupReadiness(false));
+        services.AddHealthChecks().AddCheck<StartupReadinessCheck>(HealthEndpoints.Ready, tags: [HealthEndpoints.Ready]);
+        await using var provider = services.BuildServiceProvider();
+        var health = provider.GetRequiredService<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckService>();
+
+        var starting = await health.CheckHealthAsync();
+        provider.GetRequiredService<StartupReadiness>().MarkReady();
+        var ready = await health.CheckHealthAsync();
+
+        Assert.Equal(Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded, starting.Status);
+        Assert.Equal(Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy, ready.Status);
+        Assert.DoesNotContain(logs.Levels, l => l >= Microsoft.Extensions.Logging.LogLevel.Error);
+        Assert.Contains(Microsoft.Extensions.Logging.LogLevel.Warning, logs.Levels);   // still visible in the log, as a warning
+    }
+
+    private sealed class CapturingLoggerProvider : Microsoft.Extensions.Logging.ILoggerProvider, Microsoft.Extensions.Logging.ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentBag<Microsoft.Extensions.Logging.LogLevel> Levels { get; } = [];
+        public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Levels.Add(logLevel);
+        public void Dispose() { }
     }
 
     [Fact]
