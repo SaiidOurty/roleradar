@@ -1,6 +1,6 @@
 namespace RoleRadar.Core;
 
-public enum JobSource { Reed, Adzuna, Demo }
+public enum JobSource { Reed, Adzuna, Demo, Greenhouse }
 
 public enum PosterType { Unknown, Agency, DirectEmployer }
 

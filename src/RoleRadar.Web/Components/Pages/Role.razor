@@ -218,7 +218,9 @@ else
                                     }
                                 </td>
                                 <td>
-                                    @(_snapshot?.AdvertiserFor(l.Company) is { } ad ? UiFormat.Advertiser(ad.Kind) : UiFormat.Poster(l.PosterType))
+                                    @* Read from the employer's own board (round 4, PR 16): who advertised it is known, not inferred. *@
+                                    @(l.Source.IsEmployerBoard() ? "Advertised by the employer"
+                                        : _snapshot?.AdvertiserFor(l.Company) is { } ad ? UiFormat.Advertiser(ad.Kind) : UiFormat.Poster(l.PosterType))
                                     @if (_snapshot?.AdvertiserFor(l.Company) is { HighVolume: true } hv) { <br /><span class="chip chip--need" title="@UiFormat.HighVolumeTitle(hv)">High-volume poster</span> }
                                 </td>
                                 <td>@l.Title</td>
@@ -230,7 +232,7 @@ else
                                     @if (!string.IsNullOrEmpty(l.Url))
                                     {
                                         @* A CSS icon, not an inline SVG: a role can list hundreds of adverts (#140). *@
-                                        <a class="ext-link" href="@l.Url" target="_blank" rel="noopener nofollow" data-track="@Analytics.Track(AnalyticsEvents.AdvertClick)" data-track-source="@Analytics.Track(l.Source.ToString().ToLowerInvariant())">@l.Source<span class="visually-hidden"> (opens in a new tab)</span></a>
+                                        <a class="ext-link" href="@l.Url" target="_blank" rel="noopener nofollow" data-track="@Analytics.Track(AnalyticsEvents.AdvertClick)" data-track-source="@Analytics.Track(l.Source.ToString().ToLowerInvariant())" title="@(l.Source.IsEmployerBoard() ? $"From {EmployerBoards.Describe(l.Source)}" : null)">@(l.Source.IsEmployerBoard() ? "Employer's own page" : l.Source.ToString())<span class="visually-hidden"> (opens in a new tab)</span></a>
                                     }
                                     @if (l.ApplicationCount is { } count)
                                     {

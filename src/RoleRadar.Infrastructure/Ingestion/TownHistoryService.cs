@@ -29,7 +29,9 @@ public sealed class TownHistoryService(
             log.LogInformation("Town history: no analysis in memory yet, nothing recorded");
             return;
         }
-        var counts = towns.RolesByTown(snapshot.LiveRoles, snapshot.PointOf);
+        // Only roles a job board advertises: employers' own boards are newer (round 4, PR 16), and counting their roles would
+        // look like towns growing.
+        var counts = towns.RolesByTown(snapshot.LiveRoles.Where(r => EmployerBoards.CountsInHistory(r.Cluster)), snapshot.PointOf);
 
         var existing = await db.TownDays.Where(d => d.Day == today).ToDictionaryAsync(d => d.Town, ct);
         foreach (var (town, roles) in counts)
