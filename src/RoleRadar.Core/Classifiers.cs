@@ -57,6 +57,9 @@ public static partial class ScamDetector
             "Employers need these only once they've offered you the job."),
         (NoInterview(), FlagSeverity.Warning, "scam.no-interview",
             "Offers the job without an interview. Real employers meet the people they hire."),
+        (MoneyMule(), FlagSeverity.High, "scam.money-mule",
+            "Asks you to receive money into your own bank account and pass it on. That is money laundering: the people " +
+            "who do it (\"money mules\") can be prosecuted and lose their bank accounts."),
         (CryptoPayment(), FlagSeverity.High, "scam.crypto",
             "Mentions payment in cryptocurrency or gift cards."),
         (PersonalEmail(), FlagSeverity.Warning, "scam.personal-email",
@@ -130,13 +133,29 @@ public static partial class ScamDetector
             "Unrealistic pay is a common sign of a fake job.", -Penalty(FlagSeverity.Warning));
     }
 
-    [GeneratedRegex(@"\b(paid|payment|salary)\b.{0,30}\b(crypto|cryptocurrency|bitcoin|usdt|gift ?cards?)\b")]
+    /// <summary>
+    /// Money into your own account, then passed on (round 4, PR 20), in either order. "Your" account: a payments
+    /// company's advert talks about its customers' money, not the reader's.
+    /// </summary>
+    [GeneratedRegex(@"\b(receive|accept|collect|take)\s+(the\s+)?(payments?|funds|money|transfers?|deposits?)\s+(in|into|to|through|via)\s+your\s+(own\s+|personal\s+)?(bank\s+)?account\b.{0,80}\b(forward|transfer|send|pass|move|withdraw)\b|\b(forward|transfer|send|pass on)\s+(the\s+)?(payments?|funds|money)\s+(you\s+)?(receive|received)\s+(in|into)\s+your\s+(own\s+|personal\s+)?(bank\s+)?account\b")]
+    private static partial Regex MoneyMule();
+
+    /// <summary>
+    /// You are paid in, or asked to pass money on in, crypto or gift cards. Either order (round 4, PR 20), but only
+    /// about your pay or the money you move: "a crypto payments platform" is how real crypto employers describe themselves.
+    /// </summary>
+    [GeneratedRegex(@"\b(paid|payment|salary|wages?)\b.{0,30}\b(crypto|cryptocurrency|bitcoin|usdt|gift ?cards?)\b|\b(forward|send|transfer|move|convert)\s+(them|it|the (money|funds|payments?))\s+(in|into|as|to|via)\s+(crypto|cryptocurrency|bitcoin|usdt|gift ?cards?)\b|\b(crypto|cryptocurrency|bitcoin|usdt|gift ?cards?)\s+(as\s+(your\s+)?)?(salary|wages|pay)\b")]
     private static partial Regex CryptoPayment();
 
     [GeneratedRegex(@"[a-z0-9._%+-]+@(gmail|googlemail|outlook|hotmail|yahoo|icloud|proton)\.")]
     private static partial Regex PersonalEmail();
 
-    [GeneratedRegex(@"\bno experience (needed|required|necessary)\b.{0,80}£\s?\d{3,}\s?(per|a|/)\s?(day|week)|earn £\s?\d{3,}\s?(per|a|/)\s?(day|week)\s+from home")]
+    /// <summary>
+    /// High pay with no experience, or earned from home. A sum may be in £, in GBP or a bare number after "earn"
+    /// (round 4, PR 20), and "no experience" may come before or after it. A bare number needs "earn" or "make" in
+    /// front, so "500 calls a day, no experience needed" isn't pay.
+    /// </summary>
+    [GeneratedRegex(@"\bno experience (needed|required|necessary)\b.{0,80}(\b(earn|make|making)\s+(up to\s+)?(£\s?|gbp\s?)?\d[\d,]{2,}(\s?gbp)?|£\s?\d[\d,]{2,}|\b\d[\d,]{2,}\s?gbp)\s?(per|a|/)\s?(day|week)\b|(\b(earn|make|making)\s+(up to\s+)?(£\s?|gbp\s?)?\d[\d,]{2,}(\s?gbp)?|£\s?\d[\d,]{2,}|\b\d[\d,]{2,}\s?gbp)\s?(per|a|/)\s?(day|week)\b.{0,80}\bno experience (needed|required|necessary)\b|\b(earn|make|making)\s+(up to\s+)?(£\s?|gbp\s?)?\d[\d,]{2,}(\s?gbp)?\s?(per|a|/)\s?(day|week)\s+(from|at) home\b")]
     private static partial Regex TooGood();
 
     [GeneratedRegex(@"\b(act now|limited (spaces|places|spots)|apply immediately or|only \d+ (spaces|places) left)\b")]

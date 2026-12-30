@@ -23,8 +23,8 @@ public static class SitePages
         "Paste a job advert from LinkedIn, Indeed or an email to check it for common UK job-scam signs and find the same role among the adverts Ping tracks.",
         Image: "/og/check.png");
 
-    public static readonly SitePage Cv = new("/cv", "Check your CV: what a parser sees · Role Radar",
-        "See your CV the way a recruiter's applicant tracking system reads it: the text in order, the sections found, and warnings for columns, scans and headers.");
+    public static readonly SitePage Cv = new("/cv", "Free CV checker for UK tech jobs, no sign-up · Role Radar",
+        "Free CV checker for UK tech jobs: see what a parser reads, which skills live adverts ask for, and get a graded report. No sign-up, nothing stored.");
 
     public static readonly SitePage About = new("/about", "How it works · Role Radar",
         "How Role Radar works: where its UK tech adverts come from, how it decides two adverts are one job, and how each role's signal score is worked out.",
