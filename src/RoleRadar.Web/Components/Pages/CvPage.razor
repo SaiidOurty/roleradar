@@ -9,10 +9,10 @@
 @inject NavigationManager Nav
 @inject CvBulletRewriter Rewriter
 
-<PageMeta Page="SitePages.Cv" />
+<PageMeta Page="SitePages.Cv" JsonLd="@StructuredData.FaqScript(CvFaq.All)" />
 
-<PageHero Title="Check your CV" Pose="PingPose.Read" Tint="mint"
-          Lead="See your CV the way a recruiter's applicant tracking system reads it: the text in the order it comes out, the sections it finds, and anything likely to be read wrongly." />
+<PageHero Title="Free CV checker for UK tech jobs" Pose="PingPose.Read" Tint="mint"
+          Lead="No sign-up. See your CV the way a recruiter's applicant tracking system reads it, compare its skills with what live UK tech adverts ask for, and get a graded report with the fixes worth most." />
 
 <div class="wrap section--tight">
     <section class="card card--big">
@@ -22,7 +22,9 @@
         </p>
         <div class="field">
             <label for="cv-file">Your CV (PDF or Word .docx, up to 5 MB)</label>
-            <input id="cv-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" @ref="_file" />
+            <input id="cv-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" @ref="_file" disabled="@(!_ready)" />
+            @* Round 4, PR 15: a file chosen before the page is live could be lost when the page comes alive and redraws. *@
+            @if (!_ready) { <p class="small muted" role="status">Getting the checker ready…</p> }
         </div>
         <fieldset class="cv-target">
             <legend>The jobs you're aiming for (optional: compares your skills with what their adverts ask for)</legend>
@@ -49,7 +51,7 @@
         {
             <p class="small muted">Last time you checked: <strong>@last</strong>@(saved.LastScore is { } ls ? $" ({ls} out of 100)" : "")@(saved.CheckedOn is { } on ? $" on {on:d MMM yyyy}" : ""). Only your target and grade are kept in this browser, never your CV. <button class="link-button" @onclick="ForgetAsync">Forget them</button></p>
         }
-        <button class="btn" @onclick="ReadFileAsync" disabled="@_busy">@(_busy ? "Reading…" : "Read my CV")</button>
+        <button class="btn" @onclick="ReadFileAsync" disabled="@(_busy || !_ready)">@(_busy ? "Reading…" : "Read my CV")</button>
         <details class="cv-paste">
             <summary>Or paste the text</summary>
             <div class="field">
@@ -228,6 +230,34 @@
             }
         </section>
     }
+
+    @* Round 4, PR 15: what the page does, before anyone uploads anything. *@
+    <section class="card prose" aria-labelledby="cv-about-title">
+        <h2 id="cv-about-title">What the CV checker looks at</h2>
+        <ul>
+            <li><strong>Readable (@CvGrading.Weights[CvPart.Readable] points):</strong> whether the text comes out cleanly, in one column, under standard headings, with dates in one format and contact details in the main text, plus words to check for spelling (a note, never marked).</li>
+            <li><strong>Market match (@CvGrading.Weights[CvPart.MarketMatch]):</strong> the skills live UK tech adverts for your target most often call essential, and where your CV shows them: in your latest job, an earlier one, or only in a list.</li>
+            <li><strong>Evidence (@CvGrading.Weights[CvPart.Evidence]):</strong> bullets that start with what you did, show results rather than duties, have numbers for the result, and the most detail on your latest job.</li>
+            <li><strong>UK conventions (@CvGrading.Weights[CvPart.UkConventions]):</strong> about two pages, no photo or personal details, a LinkedIn profile, newest job first, gaps explained and no stock phrases.</li>
+        </ul>
+        <h3>What the grade means, and doesn't</h3>
+        <p>
+            The grade, A to E, adds up the parts that could be graded. It isn't an employer's "ATS score": employers use many
+            different systems, and none publishes one. It shows how well your CV follows rules that are written down, each with
+            its source on the <a href="/methodology#cv">methodology page</a>. No AI scores your CV.
+        </p>
+        <h3>Your CV stays yours</h3>
+        <p>
+            Your browser reads the text out of your file, and only that text is sent. It's checked while you wait, then dropped:
+            it isn't stored or logged. See the <a href="/privacy">privacy policy</a>.
+        </p>
+        <h2 id="cv-faq">Questions people ask</h2>
+        @foreach (var f in CvFaq.All)
+        {
+            <h3>@f.Question</h3>
+            <p>@f.Answer</p>
+        }
+    </section>
 </div>
 
 @code {
@@ -260,9 +290,14 @@
     }
     private CvSaved? _lastTime;   // as it was when the page opened, not the result being shown
 
+    /// <summary>Set once the page is live, so the file box only takes a file it will keep (round 4, PR 15).</summary>
+    private bool _ready;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || await Store.LoadAsync() is not { } saved) return;
+        if (!firstRender) return;
+        _ready = true;
+        if (await Store.LoadAsync() is not { } saved) { StateHasChanged(); return; }
         _lastTime = saved;
         _category = Categories.Find(saved.Category)?.Key ?? "";
         _level = CvBenchmarks.ParseLevel(saved.Level) is ({ } l, true) ? l.ToString().ToLowerInvariant() : "";
