@@ -40,8 +40,20 @@ public sealed class IngestionService(
         try
         {
             var fetched = new List<JobListing>();
-            foreach (var source in configured) fetched.AddRange(await SearchBoardAsync(source, run, problems, ct));
+            var boardReads = new List<(IEmployerBoardSource Source, EmployerBoard Board, IReadOnlySet<string>? Listed)>();
+            foreach (var source in configured)
+                fetched.AddRange(source is IEmployerBoardSource boards
+                    ? await ReadBoardsAsync(boards, run, problems, boardReads, ct)
+                    : await SearchBoardAsync(source, run, problems, ct));
             run.Fetched = fetched.Count;
+
+            // Employers' own boards list every open advert, so one they stopped listing is closed (round 4, PR 16). Before the
+            // store, so an advert listed again is reopened and counts as seen.
+            foreach (var (source, board, listed) in boardReads)
+            {
+                var closed = await store.ReconcileBoardAsync(source.Source, board.Board, listed, clock.GetUtcNow(), ct);
+                if (closed > 0) log.LogInformation("{Source} {Board}: closed {Count} adverts no longer listed", source.Source, board.Board, closed);
+            }
 
             // Searches overlap ("React developer" and "Front end developer"); the first search to find an advert keeps it.
             var unique = fetched.DistinctBy(l => l.SourceKey).ToList();
@@ -124,6 +136,44 @@ public sealed class IngestionService(
             run.SearchesFailed += skipped;
             problems.Insert(firstProblem, $"{source.Source}: {skipped} searches skipped after {FailuresInARowBeforeSkipping} failed in a row");
             log.LogWarning("{Source}: skipped its last {Skipped} searches after {Failures} failed in a row", source.Source, skipped, FailuresInARowBeforeSkipping);
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// Every board of an employer-board source, one request each, counted into the run like searches. A failed board
+    /// costs only itself; its stored adverts stay open for a day (<see cref="EmployerBoards.KeepWhenUnread"/>).
+    /// </summary>
+    private async Task<List<JobListing>> ReadBoardsAsync(IEmployerBoardSource source, IngestionRun run, List<string> problems,
+        List<(IEmployerBoardSource, EmployerBoard, IReadOnlySet<string>?)> reads, CancellationToken ct)
+    {
+        var found = new List<JobListing>();
+        foreach (var board in source.Boards)
+        {
+            BoardRead read;
+            try
+            {
+                read = await source.ReadAsync(board, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                log.LogError(ex, "{Source}: board {Board} threw", source.Source, board.Board);
+                read = BoardRead.Failed(JobBoardPage.Reason(ex) ?? "unexpected error", 0);
+            }
+            run.Retries += read.Retries;
+            reads.Add((source, board, read.Listed));
+            found.AddRange(read.Listings);
+            if (read.Complete)
+            {
+                run.SearchesSucceeded++;
+                log.LogInformation("{Source}: {Count} UK adverts on {Employer}'s board", source.Source, read.Listings.Count, board.Employer);
+            }
+            else
+            {
+                run.SearchesFailed++;
+                problems.Add($"{source.Source} board '{board.Board}': {read.Error}");
+                log.LogWarning("{Source}: board {Board} failed ({Reason})", source.Source, board.Board, read.Error);
+            }
         }
         return found;
     }
