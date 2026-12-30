@@ -1,4 +1,5 @@
 @page "/about"
+@inject EmployerFacts Facts
 
 <PageMeta Page="SitePages.About" JsonLd="@StructuredData.FaqScript(SiteFaq.All)" />
 
@@ -138,6 +139,16 @@
         Pay by region on Insights puts each place in its region or nation using the Office for National Statistics outlines
         Regions (December 2024) Boundaries EN BUC and Countries (December 2024) Boundaries UK BUC. Source: Office for National
         Statistics, licensed under the Open Government Licence v3.0. Contains OS data (c) Crown copyright and database right 2024.
+    </p>
+
+    <p id="employer-facts-credits">
+        A direct employer's size and gender pay gap come from its report on the government's
+        <a href="https://gender-pay-gap.service.gov.uk/viewing/download">gender pay gap service</a> (snapshot date 5 April
+        @Facts.PayGapYear), matched by Companies House number only. Disability Confident levels come from the government's
+        <a href="https://www.gov.uk/government/publications/disability-confident-employers-that-have-signed-up">list of
+        Disability Confident employers</a> (@Facts.DisabilityConfidentListed.ToString("MMMM yyyy")), matched by exact name; a
+        name that isn't an exact match shows nothing, and recruitment agencies are left out. Neither is shown for agencies.
+        Both contain public sector information licensed under the Open Government Licence v3.0.
     </p>
 
     <h3 id="map-credits">The roles map</h3>

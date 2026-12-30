@@ -1,0 +1,32 @@
+@* Facts about a direct employer from two official lists (round 4, PR 19), each with its source and date. Agencies, job
+   boards and unclear advertisers get nothing: the caller passes facts only for a direct employer. *@
+
+@if (Facts.PayGap is { } gap)
+{
+    <span class="employer-fact small">
+        Employs @gap.Size@(gap.MedianHourlyGap is { } median ? $" · median hourly pay gap {Gap(median)}" : "")
+        · <a href="@gap.Url" target="_blank" rel="noopener" title="@($"{gap.Name}'s gender pay gap report for the snapshot date 5 April {Year}, from the government's gender pay gap service (Open Government Licence v3.0).")">gender pay gap report, April @Year<span class="visually-hidden"> (opens in a new tab)</span></a>
+    </span>
+}
+@if (Facts.DisabilityConfident is { } dc)
+{
+    @if (Facts.PayGap is not null) { <br /> }
+    <span class="employer-fact small">
+        <span class="chip chip--good">Disability Confident @dc.Level</span>
+        <a href="@EmployerFacts.DisabilityConfidentSource" target="_blank" rel="noopener" title="@($"Listed as \"{dc.Name}\" on the government's list of Disability Confident employers ({Listed:MMMM yyyy}, Open Government Licence v3.0). Matched by exact name.")">list of @Listed.ToString("MMM yyyy")<span class="visually-hidden"> (opens in a new tab)</span></a>
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public EmployerFactsFound Facts { get; set; } = new(null, null);
+    [Parameter, EditorRequired] public int Year { get; set; }
+    [Parameter, EditorRequired] public DateOnly Listed { get; set; }
+
+    /// <summary>"8.7% (men paid more)", "-2.1% (women paid more)" or "0%".</summary>
+    private static string Gap(decimal percent) => percent switch
+    {
+        > 0 => $"{percent:0.#}% (men paid more)",
+        < 0 => $"{-percent:0.#}% (women paid more)",
+        _ => "0%",
+    };
+}

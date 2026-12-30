@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddSingleton(_ => PlaceReferenceData.Load());   // read once from the embedded files
         services.AddSingleton(_ => UkRegionsData.Load());        // the region outlines, for pay by region
         services.AddSingleton(_ => OverseasPlacesData.Load());   // the reviewed overseas places: adverts there are left out (#83)
+        services.AddSingleton(_ => RoleRadar.Infrastructure.Employers.EmployerFactsData.Load());   // pay gap reports and Disability Confident (round 4, PR 19)
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<ReedJobSource>());
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<AdzunaJobSource>());
         services.AddTransient<IJobSource>(sp => sp.GetRequiredService<GreenhouseJobSource>());
