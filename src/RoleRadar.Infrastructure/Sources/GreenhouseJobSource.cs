@@ -69,5 +69,9 @@ public sealed class GreenhouseJobSource(
         return found;
     }
 
-    private static DateTimeOffset? Date(string? text) => DateTimeOffset.TryParse(text, out var d) ? d : null;
+    /// <summary>
+    /// In UTC: Greenhouse writes dates in the employer's time zone ("-05:00"), and PostgreSQL's driver refuses any other
+    /// offset, which failed every fetch's save from the first Greenhouse read on (#332).
+    /// </summary>
+    private static DateTimeOffset? Date(string? text) => DateTimeOffset.TryParse(text, out var d) ? d.ToUniversalTime() : null;
 }

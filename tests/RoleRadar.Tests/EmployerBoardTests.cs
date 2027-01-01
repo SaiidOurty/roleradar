@@ -111,7 +111,7 @@ public class GreenhouseParseTests
 
     // Made up, in the shape boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true returns: the advert is HTML
     // written out as text.
-    private const string Answer = """
+    internal const string Answer = """
         {"jobs":[
           {"id":101,"title":"Senior Backend Engineer","location":{"name":"London, United Kingdom"},
            "absolute_url":"https://jobs.example-bank.test/roles/101","first_published":"2026-11-02T09:00:00-05:00",
@@ -136,6 +136,7 @@ public class GreenhouseParseTests
         Assert.Equal("https://jobs.example-bank.test/roles/101", first.Url);
         Assert.Equal("Build our payments platform in Go. Message us on WhatsApp to apply.", first.Description);
         Assert.Equal(new DateTimeOffset(2026, 11, 2, 14, 0, 0, TimeSpan.Zero), first.PostedAt);
+        Assert.Equal(TimeSpan.Zero, first.PostedAt!.Value.Offset);   // in UTC, which PostgreSQL insists on (#332)
         Assert.Null(first.SalaryMin);   // pay unknown: not read from the text
         Assert.Contains("scam.messaging-app", AdvertText.Codes(first.TextSignals));   // the text was read for signals
         Assert.Equal("United Kingdom", found[1].Location);
@@ -173,6 +174,58 @@ public class GreenhouseParseTests
 public sealed class EmployerBoardIngestionTests : IDisposable
 {
     private readonly TestDb _db = new();
+
+    /// <summary>
+    /// #332: a real Greenhouse answer, with its dates in the employer's time zone, stored through a whole fetch. On
+    /// PostgreSQL the "-05:00" date used to fail the save, and with it the whole fetch, Reed's adverts included.
+    /// </summary>
+    [Fact]
+    public async Task A_greenhouse_answer_with_a_time_zone_is_stored()
+    {
+        var source = new FakeBoards((board, _) =>
+        {
+            using var doc = JsonDocument.Parse(GreenhouseParseTests.Answer);
+            var listed = new HashSet<string>();
+            return new BoardRead(GreenhouseJobSource.Parse(doc.RootElement, board, listed, n => n == "London", Now), listed);
+        });
+
+        var run = await Ingestion(source).RunAsync(CancellationToken.None);
+
+        Assert.Equal((IngestionOutcome.Complete, null), (run.Outcome, run.Error));
+        var stored = Stored().Single(l => l.ExternalId == "alpha:101");
+        Assert.Equal(new DateTimeOffset(2026, 11, 2, 14, 0, 0, TimeSpan.Zero), stored.PostedAt);
+    }
+
+    /// <summary>
+    /// #332: when storing the adverts fails, the fetch is still recorded as failed, so /status shows it. Before, the run's own
+    /// record failed with the adverts, and fetches stopped appearing at all.
+    /// </summary>
+    [Fact]
+    public async Task A_fetch_whose_adverts_fail_to_save_is_still_recorded_as_failed()
+    {
+        using var context = _db.NewContext(new FailListingSaves());
+        var ingestion = new IngestionService([new FakeBoards((board, _) => Read(Ad($"{board.Board}:1")))],
+            new PostcodeTowns(new HttpClient(), new PostcodeCache(), NullLogger<PostcodeTowns>.Instance), new ListingStore(context),
+            context, Options.Create(new RoleRadarOptions()), new FixedClock(Now), NullLogger<IngestionService>.Instance);
+
+        var run = await ingestion.RunAsync(CancellationToken.None);
+
+        Assert.Equal(IngestionOutcome.Failed, run.Outcome);
+        var recorded = Assert.Single(_db.NewContext().IngestionRuns.ToList());
+        Assert.Equal(IngestionOutcome.Failed, recorded.Outcome);
+        Assert.Empty(Stored());
+    }
+
+    /// <summary>Fails any save that carries adverts, as PostgreSQL did with a date it couldn't write.</summary>
+    private sealed class FailListingSaves : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
+            eventData.Context!.ChangeTracker.Entries<JobListing>().Any()
+                ? throw new InvalidOperationException("could not write an advert")
+                : base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
 
     [Fact]
     public async Task Each_board_is_read_once_and_its_adverts_stored_as_the_employers()

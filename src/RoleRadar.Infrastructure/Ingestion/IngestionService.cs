@@ -85,6 +85,9 @@ public sealed class IngestionService(
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             log.LogError(ex, "Ingestion failed");
+            // Whatever failed to save is still tracked, and would fail this run's own record too, leaving no trace of the
+            // failure on /status (#332). Nothing tracked was saved, so dropping it loses nothing.
+            db.ChangeTracker.Clear();
             run.Outcome = IngestionOutcome.Failed;
             run.Error = Truncate(ex.Message);
         }
