@@ -46,7 +46,22 @@ public static class HealthEndpoints
 
     public static IEndpointRouteBuilder MapRoleRadarHealthChecks(this IEndpointRouteBuilder app)
     {
-        app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = c => c.Tags.Contains(Ready) });
+        // Anything but Healthy is 503, so traffic waits for the warm-up; the body says "Healthy" or "Starting".
+        app.MapHealthChecks("/health", new HealthCheckOptions
+        {
+            Predicate = c => c.Tags.Contains(Ready),
+            ResponseWriter = (http, report) =>
+            {
+                http.Response.ContentType = "text/plain; charset=utf-8";
+                return http.Response.WriteAsync(report.Status == HealthStatus.Healthy ? "Healthy" : "Starting");
+            },
+            ResultStatusCodes =
+            {
+                [HealthStatus.Healthy] = StatusCodes.Status200OK,
+                [HealthStatus.Degraded] = StatusCodes.Status503ServiceUnavailable,
+                [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
+            },
+        });
         app.MapHealthChecks("/health/details", new HealthCheckOptions
         {
             Predicate = c => !c.Tags.Contains(Ready),
